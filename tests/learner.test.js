@@ -61,4 +61,22 @@ const fi = plan.weeks.flatMap(w => w.sessions.flatMap(s => s.items)).filter(i =>
 ok(fi.indexOf('m-fractions') < fi.indexOf('m-fdp') || fi.indexOf('m-fdp') === -1, 'prerequisites scheduled first');
 ok(L.planToday({ ...c, plan }) != null, 'today\'s plan resolves');
 ok(L.pace(c).label && L.confidence(c, 'm-fractions').label, 'pace and confidence reported');
+// year-group standards and catch-up
+const y6 = kid(['kent'], 6), y4 = kid(['kent'], 4);
+ok(L.expectedLevel(y6) === 3 && L.expectedLevel(kid(['kent'], 5)) === 2 && L.expectedLevel(y4) === 1, 'expected level follows the year group (Y4→1, Y5→2, Y6→3)');
+ok(L.diagnosticItems(y6, 'maths')[0].level === 3, 'Year 6 check-up starts at the Year 6 / 11+ standard');
+L.startDiagnostic(y6); const dres = { answers: [], correct: 0, total: 0 };
+for (const t of ['m-fractions', 'm-ratio']) { const q1 = question(t, 3); const q2 = question(t, 2); const good = t === 'm-ratio';
+  L.observe(y6, q1, { correct: good, level: 3, mode: 'diagnostic' }); L.observe(y6, q2, { correct: true, level: 2, mode: 'diagnostic' });
+  dres.answers.push({ q: q1, correct: good, secs: 30 }, { q: q2, correct: true, secs: 30 }); dres.total += 2; dres.correct += good ? 2 : 1; }
+L.finishDiagnosticPart(y6, 'maths', dres);
+ok(L.placement(y6, 'm-fractions').status === 'below' && L.minLevel(y6, 'm-fractions') === 2, 'wrong at Year 6 level but right at Year 5 → placed below, practises at Year 5');
+ok(L.placement(y6, 'm-ratio').status !== 'below' && L.minLevel(y6, 'm-ratio') === 3, 'secure at Year 6 level → stays at Year 6 level and above');
+ok(L.minLevel(kid(['kent'], 6), 'm-area') === 3, 'without a check-up, practice never drops below the year standard');
+for (let i = 0; i < 8; i++) L.observe(y6, question('m-fractions', 2), { correct: true, level: 2 });
+ok(L.mastery(y6, 'm-fractions') <= 0.69 && L.stage(y6, 'm-fractions').key !== 'confident', 'below-standard work alone cannot make a topic "confident"');
+ok(L.recommend(y6, 10).some(r => r.topic === 'm-fractions' && /Catching up|Below/.test(r.reason)), 'path explains the catch-up to the year standard');
+const yplan = L.buildPlan(y6); ok(yplan.catchUp.includes('m-fractions') && yplan.phases[0].label.startsWith('Catch-up'), 'plan starts with catch-up to the year standard');
+let lu = null; for (let i = 0; i < 6 && !lu; i++) lu = L.observe(y6, question('m-fractions', 3), { correct: true, level: 3 }).levelUp;
+ok(lu === 3 && !L.belowExpected(y6, 'm-fractions'), 'reliable at the Year 6 standard → floor rises to it');
 console.log(`\n${passed} learner-model checks passed`);

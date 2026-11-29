@@ -1,7 +1,7 @@
 // Offline-first service worker: the whole app works without a connection once installed.
-const CACHE = 'studywise-v3';
+const CACHE = 'studywise-v4';
 const ASSETS = ['./', 'index.html', 'app.html', 'manifest.webmanifest', 'assets/css/styles.css', 'assets/icons/icon.svg', 'assets/icons/icon-192.png',
-  'assets/js/app.js', 'assets/js/learner.js', 'assets/js/data/skills.js', 'assets/js/api.js', 'assets/js/pricing.js', 'assets/js/util.js', 'assets/js/store.js', 'assets/js/ui.js', 'assets/js/session.js', 'assets/js/kid.js', 'assets/js/parent.js', 'assets/js/tutor.js', 'assets/js/landing.js',
+  'assets/js/app.js', 'assets/js/learner.js', 'assets/js/explain.js', 'assets/js/data/skills.js', 'assets/js/api.js', 'assets/js/pricing.js', 'assets/js/util.js', 'assets/js/store.js', 'assets/js/ui.js', 'assets/js/session.js', 'assets/js/kid.js', 'assets/js/parent.js', 'assets/js/tutor.js', 'assets/js/landing.js',
   'assets/js/data/exams.js', 'assets/js/data/syllabus.js', 'assets/js/gen/maths.js', 'assets/js/gen/english.js', 'assets/js/gen/vr.js', 'assets/js/gen/nvr.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -9,7 +9,7 @@ Studywise is a website and installable app (PWA) that works like a school, but o
 
 ```bash
 npm start                 # http://localhost:8080 — website, app, API and SQLite database (Node 22.13+, no installs)
-npm test                  # question generators, 30 learner-model checks, 56 API/billing/AI checks (fake Stripe & Claude)
+npm test                  # question generators, 39 learner-model checks, 56 API/billing/AI checks (fake Stripe & Claude)
 npm run stripe:setup      # create/update Stripe products & prices from assets/js/pricing.js
 ```
 
@@ -40,7 +40,10 @@ Studywise keeps a model of what each child knows (`assets/js/learner.js`) and us
 
 | Feature | How it works |
 |---|---|
-| **Diagnostic check-up** | Two questions per topic in each exam subject. The second question adapts: harder after a right answer, easier after a wrong one. Children rate how sure they feel. Results set the starting point, list strengths and gaps per subject, and become the baseline for measuring improvement. It can be retaken after 4 weeks. |
+| **Year-group standards** | Difficulty levels map to school-year standards: Year 3–4, Year 5, and Year 6 / 11+ exam standard. Each child is taught and tested **at their own year's standard and above**. The year group comes from the date of birth when one is given, and moves up each September. |
+| **Catch-up route** | If the check-up finds a topic below the year standard (wrong at year level, right one level down), that topic starts one level lower. Its mastery is capped below "confident", and it goes first in the plan ("Catch-up & foundations") with extra sessions. It steps up automatically once answers at the higher level are reliable (70%+ of the last 6), with the aim of reaching the year standard and going beyond it. |
+| **Explained numbers** | Hover over (or tap, or tab to) any figure, such as exam ready, predicted score, trend, accuracy, mastery, confidence, speed, percentile, streak, coins, house points, year group or plan totals, to see what it means and exactly how it was calculated from the child's own data (`assets/js/explain.js`). |
+| **Diagnostic check-up** | Two questions per topic in each exam subject, starting at the child's year standard. The second adapts: one level harder after a right answer, one level easier after a wrong one. Children rate how sure they feel. Results set the starting point, list strengths and gaps per subject, and become the baseline for measuring improvement. It can be retaken after 4 weeks. |
 | **Mastery tracking** | Bayesian Knowledge Tracing per topic **and per subtopic** (e.g. *Rounding decimals*, *Inference*). It weighs difficulty level, hints used and speed. One slip never wipes out progress. |
 | **Stages** | Not started → Knowledge gap → Improving → Confident → **Mastered**. Mastery is confirmed by a 5-question mastery check (4/5, no hints), then kept fresh with spaced reviews at 3, 7, 15 and 33+ days. |
 | **What a child doesn't understand** | Wrong answers are matched to known **misconceptions** (e.g. *"Rounds the wrong way"*, *"Confuses rotation with reflection"*). Repeated ones trigger a "fix it" lesson: Pip's animated explanation of that mix-up, followed by guided practice. |

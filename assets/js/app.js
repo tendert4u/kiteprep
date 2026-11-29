@@ -1,7 +1,8 @@
 // Studywise app shell + router
 import { esc } from './util.js';
 import * as st from './store.js';
-import { $, go, toast, modal, LOGO } from './ui.js';
+import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
+import * as X from './explain.js';
 import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic } from './kid.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 
@@ -10,7 +11,7 @@ const app = $('#app');
 function topbar() {
   const s = st.state().session; const f = st.family(); const c = st.activeChild();
   let right = '';
-  if (c) right = `<span class="who"><span class="kav xs">${c.avatar}</span>${esc(c.name)}</span><span class="coinchip">🪙 ${c.coins}</span><button class="btn sm ghost" data-parent>👤 Parent</button>`;
+  if (c) right = `<span class="who"${tip(X.pupil(c))}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c))}>🪙 ${c.coins}</span><button class="btn sm ghost" data-parent>👤 Parent</button>`;
   else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div><button class="btn sm ghost" data-logout>Log out</button>`;
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
   return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>Studywise</span></a><span class="mode">${c ? 'Pupil' : s ? 'Parent' : ''}</span><div class="top-r">${right}<button class="btn sm ghost theme" data-theme aria-label="Toggle dark mode">🌓</button></div></div></header>`;
@@ -90,6 +91,7 @@ window.addEventListener('studywise:sync', e => {
   if (d.type === 'signedout') { toast('Your session has ended. Please log in again.'); go('#/login'); }
   if (d.type === 'error' && Date.now() - lastSyncErr > 60e3) { lastSyncErr = Date.now(); toast(d.offline ? '📴 Offline: your work is saved and will sync later.' : 'Couldn\'t save to the server. Retrying…', 'bad'); }
 });
+initTips();
 window.addEventListener('hashchange', route);
 st.init().then(route).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>Studywise couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

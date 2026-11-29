@@ -9,9 +9,10 @@
 import { esc, strip, shuffle } from './util.js';
 import { TOPICS, question } from './data/syllabus.js';
 import { recordAnswer, persist, aiHint, serverMode, serverInfo } from './store.js';
-import { stage } from './learner.js';
+import { stage, expectedLevel, minLevel, LEVELS } from './learner.js';
 import { fixVideo, playVideo, confetti } from './tutor.js';
-import { toast, showCert, ask } from './ui.js';
+import { toast, showCert, ask, tip } from './ui.js';
+import { sessionStat } from './explain.js';
 import { NVR_DEFS } from './gen/nvr.js';
 
 const clean = s => String(s ?? '').toLowerCase().replace(/[£°%,]/g, '').replace(/\b(cm³|cm²|cm|mm|km|kg|g|ml|m|p|pence|minutes|mins|min|degrees|litres|l)\b/g, '').replace(/\s+/g, ' ').trim().replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
@@ -56,12 +57,14 @@ export function runSession(root, opts) {
   const plan = []; (opts.items || []).forEach(it => { for (let i = 0; i < it.n; i++) plan.push({ topic: it.topic, section: it.section, level: it.level, sub: it.sub }); });
   if (opts.shuffle) plan.sort(() => Math.random() - .5);
   const level = {}; const answers = []; let idx = 0, q = null, qStart = 0, sessStart = Date.now(), tick = null, locked = false, streak = 0, hintsShown = 0, hintList = [], conf = null, aiUsed = false, offered = false;
-  const lvl = t => level[t] ?? (M.startLevel || (stage(child, t).key === 'gap' || stage(child, t).key === 'new' ? 1 : 2));
+  const E = expectedLevel(child); const floor = t => minLevel(child, t);
+  // Start at the child's year standard (or their catch-up level); guided learning starts there too, with hints open.
+  const lvl = t => level[t] ?? floor(t);
 
   function next() {
     if (idx >= plan.length) return finish();
-    const p = plan[idx]; let L = p.level === 'adapt' ? (answers[idx - 1]?.q.topic === p.topic ? (answers[idx - 1].correct ? 3 : 1) : 2) : (p.level || lvl(p.topic));
-    if (mode === 'check') L = idx % 2 ? 3 : 2;
+    const p = plan[idx]; let L = p.level === 'adapt' ? (answers[idx - 1]?.q.topic === p.topic ? (answers[idx - 1].correct ? Math.min(3, E + 1) : Math.max(1, E - 1)) : E) : (p.level || lvl(p.topic));
+    if (mode === 'check') L = idx % 2 ? Math.min(3, E + 1) : E; // mastery is checked at the year standard and above
     q = question(p.topic, L, p.sub); q.section = p.section; q.level = L; locked = false; qStart = Date.now(); hintsShown = 0; hintList = M.hints ? hintsFor(q) : []; conf = null; aiUsed = false; offered = false;
     render(); if (M.hints === 'open') showHint();
   }
@@ -79,7 +82,7 @@ export function runSession(root, opts) {
     const modeTag = { guided: '🧭 Guided practice', fix: '🔧 Fixing a mix-up', check: '🏅 Mastery check: no hints', diagnostic: '🧭 Check-up', review: '🔁 Review' }[mode];
     root.innerHTML = `${NVR_DEFS}<div class="sess s-${t.subject}">${header()}
       <div class="qwrap ${q.passage ? 'has-passage' : ''}">${q.passage ? `<article class="passage"><h3>${esc(q.passage.title)}</h3>${q.passage.text}</article>` : ''}
-      <div class="qcard"><div class="q-top"><span class="lvl">${t.title}</span>${modeTag ? `<span class="chip c-prog">${modeTag}</span>` : ''}${!exam && mode !== 'diagnostic' ? `<span class="muted sm">Level ${q.level} · target ${q.target}s</span>` : ''}</div>
+      <div class="qcard"><div class="q-top"><span class="lvl">${t.title}</span>${modeTag ? `<span class="chip c-prog">${modeTag}</span>` : ''}${!exam && mode !== 'diagnostic' ? `<span class="muted sm" data-tip="${esc(`<b>${LEVELS[q.level].name}</b><br>Questions start at your year's standard (${LEVELS[E].short}) and get harder when you answer well. Target time: ${q.target} seconds, about the pace needed in the exam.`)}" tabindex="0">${LEVELS[q.level].short} level · target ${q.target}s</span>` : ''}</div>
       <div class="prompt">${q.prompt}</div>${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
       ${M.conf ? `<div class="confrow" role="group" aria-label="How sure are you?"><span>How sure are you?</span>${[['unsure', '😟', 'Not sure'], ['ok', '🙂', 'Fairly sure'], ['sure', '😎', 'Very sure']].map(([k, e, l]) => `<button class="confb" data-conf="${k}" aria-pressed="false" title="${l}">${e}<small>${l}</small></button>`).join('')}</div>` : ''}
       ${choices}
@@ -118,8 +121,9 @@ export function runSession(root, opts) {
   function answer(given, btn) {
     if (locked) return; locked = true; const secs = (Date.now() - qStart) / 1000; const ok = isCorrect(q, given);
     answers[idx] = { q, given, correct: ok, secs, hints: hintsShown, conf };
-    if (M.adapt === 'full') { const lv = q.level; level[q.topic] = ok ? (streak >= 1 && !hintsShown ? Math.min(3, lv + 1) : lv) : Math.max(1, lv - 1); }
-    if (M.adapt === 'gentle') { level[q.topic] = ok && !hintsShown && streak >= 1 ? 2 : 1; }
+    // Never drop below the child's floor (their year standard, or catch-up level); climb when answers are secure.
+    if (M.adapt === 'full') { const lv = q.level; level[q.topic] = ok ? (streak >= 1 && !hintsShown ? Math.min(3, lv + 1) : lv) : Math.max(floor(q.topic), lv - 1); }
+    if (M.adapt === 'gentle') { level[q.topic] = Math.max(floor(q.topic), ok && !hintsShown && streak >= 1 ? Math.min(3, q.level + 1) : q.level); }
     streak = ok ? streak + 1 : 0;
     let events = [];
     if (!exam) events = recordAnswer(child, q, ok, secs, { level: q.level, hints: hintsShown, given, conf, mode });
@@ -135,6 +139,7 @@ export function runSession(root, opts) {
         <p class="eyebrow">Written explanation</p><ol class="steps">${q.explain.map(s => `<li>${s}</li>`).join('')}</ol>
         <div class="cta"><button class="btn video" data-video>▶ Watch Pip explain it (animated)</button><button class="btn primary" data-next>${idx + 1 < plan.length ? 'Next question →' : 'See results'}</button></div></div>`;
     if (ok) confetti(fb, 18);
+    const lu = events.find(e => e.levelUp); if (lu) toast(`🎒 ${TOPICS[q.topic].title}: now working at <b>${LEVELS[lu.levelUp].name}</b>!`, 'gold');
     if (up) toast(`📈 ${TOPICS[q.topic].title}: you're now <b>${up.stageUp.kid}</b>!`, 'gold');
     events.forEach(e => { if (e.badge) toast(`${e.badge.icon} New badge: <b>${e.badge.name}</b>!`, 'gold'); if (e.cert) setTimeout(() => showCert(e.cert), 400); });
     fb.querySelector('[data-next]').onclick = () => { idx++; next(); }; fb.querySelector('[data-next]').focus();
@@ -165,7 +170,7 @@ export function renderResults(root, res, { child, onBack, extra = '', title = nu
   const wrong = res.answers.filter(a => !a.correct);
   root.innerHTML = `${NVR_DEFS}<div class="sess"><div class="panel results"><div class="medal">${pct >= 90 ? '🏆' : pct >= 70 ? '🌟' : '💪'}</div>
     <h2>${title || (pct >= 90 ? 'Outstanding work!' : pct >= 70 ? 'Great effort!' : 'Good practice. Keep going!')}</h2><div class="score">${res.correct}<small>/${res.total}</small></div>
-    <div class="stats"><div><b>${pct}%</b><small>Accuracy</small></div><div><b>${avg}s</b><small>Avg per question</small></div><div><b>${Math.floor(res.seconds / 60)}m ${Math.round(res.seconds % 60)}s</b><small>Time taken</small></div><div><b>${res.hints || 0}</b><small>Hints used</small></div></div>${extra}
+    <div class="stats"><div${tip(sessionStat('acc', res))}><b>${pct}%</b><small>Accuracy</small></div><div${tip(sessionStat('avg', res))}><b>${avg}s</b><small>Avg per question</small></div><div${tip(sessionStat('time', res))}><b>${Math.floor(res.seconds / 60)}m ${Math.round(res.seconds % 60)}s</b><small>Time taken</small></div><div${tip(sessionStat('hints', res))}><b>${res.hints || 0}</b><small>Hints used</small></div></div>${extra}
     <div class="cta center">${next ? `<button class="btn primary" data-nextstep>${esc(next.label)}</button>` : ''}<button class="btn ${next ? '' : 'primary'}" data-back>${esc(backLabel)}</button></div></div>
     ${wrong.length && res.mode !== 'diagnostic' ? `<div class="card"><h3>Let's review ${wrong.length} question${wrong.length > 1 ? 's' : ''}</h3><p class="muted">Read the written explanation, or watch Pip's animated walkthrough for each one.</p>
       <div class="review">${wrong.map((a, i) => `<details class="rv s-${TOPICS[a.q.topic].subject}"><summary><span class="stag s-${TOPICS[a.q.topic].subject}">${TOPICS[a.q.topic].title}</span> ${esc(strip(a.q.prompt).slice(0, 90))}${strip(a.q.prompt).length > 90 ? '…' : ''}</summary>

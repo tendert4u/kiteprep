@@ -14,6 +14,16 @@ const FIG = [['The wind whispered through the trees.', 'personification', 'The w
 const PUNCT_SUBS = ['apostrophes', 'speech', 'commas', 'apostrophes', 'commas', 'colons', 'commas'];
 const FIG_TYPES = ['simile', 'metaphor', 'personification', 'alliteration', 'onomatopoeia', 'hyperbole'];
 
+// Word difficulty: 1 = Year 3–4, 2 = Year 5, 3 = Year 6 / 11+ (anything not listed is Year 5).
+const WORD_LV = { ancient: 1, furious: 1, enormous: 1, timid: 1, vacant: 2, swift: 1, weary: 1, conceal: 2, frail: 1, vivid: 1, peculiar: 2, commence: 2, abundant: 2, gleeful: 1, fragile: 1, reluctant: 2, tranquil: 2, diligent: 2,
+  obstinate: 3, meagre: 3, lethargic: 3, candid: 3, jubilant: 3, scrutinise: 3, benevolent: 3,
+  generous: 1, victory: 1, expand: 1, courageous: 2, vertical: 1, shallow: 1, sturdy: 1, include: 1, frequent: 2, ascend: 2, reveal: 2, scarce: 2, permanent: 2, innocent: 2, praise: 2,
+  transparent: 3, humble: 3, inferior: 3, optimistic: 3,
+  necessary: 2, separate: 2, definitely: 2, believe: 1, achieve: 1, queue: 1, vehicle: 2, foreign: 2, temperature: 2, curiosity: 2, government: 2, environment: 2,
+  accommodate: 3, rhythm: 3, embarrass: 3, conscience: 3, restaurant: 2, occasionally: 3, recommend: 2, sincerely: 2, privilege: 3, committee: 3, mischievous: 3, parliament: 3, silhouette: 3 };
+/** Pick from a word list at the requested level (nearest level if none). */
+function pickLv(list, level = 2) { const lv = x => WORD_LV[x[0]] || 2; for (const d of [0, 1, -1, 2, -2]) { const pool = list.filter(x => lv(x) === level + d); if (pool.length) return pick(pool); } return pick(list); }
+
 export const PASSAGES = [
   {
     title: 'The Lighthouse Keeper\'s Daughter',
@@ -63,13 +73,13 @@ export const WRITING_CHECKLIST = ['Clear beginning, middle and end (or introduct
 export const ENGLISH = [
   { id: 'e-spelling', title: 'Spelling', strand: 'Spelling & vocabulary',
     lesson: { ideas: ['Many tricky words follow rules: "i before e except after c" (receive), but watch exceptions (weird, science).', 'Double consonants hide in words like necessary (1 collar, 2 sleeves: one c, two s).', 'Break long words into syllables: en-vi-ron-ment.'], tip: 'Make up a silly sentence to remember a spelling — Rhythm Helps Your Two Hips Move!' },
-    gen() { const [w, wrong] = pick(SPELL); return Q({ prompt: 'Which word is spelt <b>correctly</b>?', ...mc(w, wrong, 4), explain: [`The correct spelling is <b>${w}</b>.`, `Break it into syllables to remember it.`, `Common mistakes: ${wrong.join(', ')}.`], target: 20 }); } },
+    gen(level = 2) { const [w, wrong] = pickLv(SPELL, level); return Q({ prompt: 'Which word is spelt <b>correctly</b>?', ...mc(w, wrong, 4), explain: [`The correct spelling is <b>${w}</b>.`, `Break it into syllables to remember it.`, `Common mistakes: ${wrong.join(', ')}.`], target: 20 }); } },
   { id: 'e-synonyms', title: 'Vocabulary: synonyms', strand: 'Spelling & vocabulary',
     lesson: { ideas: ['A synonym is a word with the same or a very similar meaning.', 'Try the answer in a sentence — does the meaning stay the same?', 'Watch for antonym traps: opposite words are often placed in the options!'], tip: 'Read widely and keep a "wow word" notebook.' },
-    gen() { const [w, s, d] = pick(SYN); return Q({ prompt: `Which word is closest in meaning to <b>${w}</b>?`, ...mc(s, d), mis: { [d[0]]: 'Picks the opposite meaning (antonym trap)' }, explain: [`"${w}" means ${s}.`, `Test it in a sentence: "The ${w} house" ≈ "the ${s} house".`, `"${d[0]}" is a trap — it means the opposite.`], target: 20 }); } },
+    gen(level = 2) { const [w, s, d] = pickLv(SYN, level); return Q({ prompt: `Which word is closest in meaning to <b>${w}</b>?`, ...mc(s, d), mis: { [d[0]]: 'Picks the opposite meaning (antonym trap)' }, explain: [`"${w}" means ${s}.`, `Test it in a sentence: "The ${w} house" ≈ "the ${s} house".`, `"${d[0]}" is a trap — it means the opposite.`], target: 20 }); } },
   { id: 'e-antonyms', title: 'Vocabulary: antonyms', strand: 'Spelling & vocabulary',
     lesson: { ideas: ['An antonym is a word with the opposite meaning.', 'Synonyms are often included as traps — make sure you pick the OPPOSITE.', 'Prefixes can make antonyms: happy → unhappy, possible → impossible.'], tip: 'Say "the opposite of ___ is ___" out loud to check.' },
-    gen() { const [w, a, d] = pick(ANT); return Q({ prompt: `Which word is most <b>opposite</b> in meaning to <b>${w}</b>?`, ...mc(a, d), mis: Object.fromEntries(d.map(x => [x, 'Picks a word with the same meaning (synonym trap)'])), explain: [`The opposite of "${w}" is <b>${a}</b>.`, `"${d[0]}" is a synonym trap — it means almost the same as "${w}".`], target: 20 }); } },
+    gen(level = 2) { const [w, a, d] = pickLv(ANT, level); return Q({ prompt: `Which word is most <b>opposite</b> in meaning to <b>${w}</b>?`, ...mc(a, d), mis: Object.fromEntries(d.map(x => [x, 'Picks a word with the same meaning (synonym trap)'])), explain: [`The opposite of "${w}" is <b>${a}</b>.`, `"${d[0]}" is a synonym trap — it means almost the same as "${w}".`], target: 20 }); } },
   { id: 'e-grammar', title: 'Word classes & grammar', strand: 'Grammar & punctuation',
     lesson: { ideas: ['Nouns name things; verbs are actions or states; adjectives describe nouns; adverbs describe verbs.', 'Pronouns replace nouns (he, they, it). Prepositions show position or time (under, after).', 'Conjunctions join clauses (and, but, because, although).'], tip: 'Ask "what job is this word doing in THIS sentence?" — the same word can change class.' },
     gen() { const [s, c] = pick(WORDCLASS); return Q({ prompt: `What word class is the word in bold?<div class="sentence">${s}</div>`, ...mc(c, shuffle(CLASSES.filter(x => x !== c)), 5), sub: c, mis: { adjective: c === 'adverb' ? 'Mixes up adjectives and adverbs' : undefined, adverb: c === 'adjective' ? 'Mixes up adjectives and adverbs' : undefined, verb: c === 'noun' ? 'Mixes up nouns and verbs' : undefined, noun: c === 'verb' ? 'Mixes up nouns and verbs' : undefined, preposition: c === 'conjunction' ? 'Mixes up prepositions and conjunctions' : undefined, conjunction: c === 'preposition' ? 'Mixes up prepositions and conjunctions' : undefined }, explain: [`Look at the job the word does in the sentence.`, ({ noun: 'It names a thing, person, place or idea.', verb: 'It is the action — what someone or something does.', adjective: 'It describes a noun.', adverb: 'It describes HOW the action is done.', preposition: 'It shows where or when something is in relation to something else.', conjunction: 'It joins two parts (clauses) of the sentence.', pronoun: 'It replaces a noun.' })[c], `So it is a <b>${c}</b>.`], target: 25 }); } },

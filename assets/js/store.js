@@ -108,21 +108,31 @@ export function enterChild(id, pin) {
   const c = S.children[id]; if (!c) throw new Error('Child not found');
   if (c.pin && pin !== c.pin) throw new Error('That PIN isn\'t right. Ask a grown-up!');
   if (family().access === false) throw new Error('The free trial has ended. Ask a grown-up to choose a plan in Plan & billing.');
-  S.session.role = 'child'; S.session.childId = id; touchStreak(c); ensureHomework(c); persist(); return c;
+  syncYear(c); S.session.role = 'child'; S.session.childId = id; touchStreak(c); ensureHomework(c); persist(); return c;
 }
 export function exitChild() { if (S.session) { S.session.role = 'parent'; delete S.session.childId; persist(); } }
 export const activeChild = () => S.session && S.session.role === 'child' ? S.children[S.session.childId] : null;
 
 export function seatInfo(f = family()) { const p = f.plan; const seats = PLANS[p.tier].seats + (p.tier === 'family' ? p.extraSeats : 0); return { used: f.children.length, seats, free: seats - f.children.length }; }
 
+/** UK school year from date of birth: Year N = age on 1 September of the current school year − 4. */
+export function yearFromDob(dob, now = new Date()) {
+  if (!dob) return null; const b = new Date(dob); if (isNaN(b)) return null;
+  const start = new Date(now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1, 8, 1);
+  let age = start.getFullYear() - b.getFullYear(); if (b.getMonth() > 8 || (b.getMonth() === 8 && b.getDate() > 1)) age--;
+  return age - 4;
+}
+export function ageOf(dob) { if (!dob) return null; const b = new Date(dob), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--; return a; }
+/** Keep the year group current: from date of birth when known (moves up every September). */
+function syncYear(c) { const y = yearFromDob(c.dob); if (y && y >= 2 && y <= 7 && y !== c.year) { c.year = y; c.today = null; } }
 export const AVATARS = ['🦊', '🐼', '🦁', '🐯', '🐨', '🐸', '🦉', '🐙', '🦄', '🐲', '🐵', '🐧'];
 export const HOUSES = [{ id: 'ember', name: 'Ember', color: '#E8553A' }, { id: 'tide', name: 'Tide', color: '#1677C9' }, { id: 'grove', name: 'Grove', color: '#1D8F52' }, { id: 'summit', name: 'Summit', color: '#7A4FD6' }];
 
-export function addChild({ name, year, avatar, pin, exams, schools }) {
+export function addChild({ name, year, avatar, pin, exams, schools, dob }) {
   const f = family(); const id = uid('c_');
   const house = HOUSES[Object.keys(S.children).length % 4].id;
   S.children[id] = { id, familyId: f.id, name: name.trim(), year: +year, avatar: avatar || pick(AVATARS), pin: pin || '', exams: exams && exams.length ? exams : ['universal'], schools: schools || [], house,
-    created: Date.now(), coins: 50, xp: 0, housePoints: 0, streak: 0, lastDay: null, progress: {}, log: [], homework: [], certificates: [], badges: [], mocks: [], owned: ['bg-sky'], equipped: { bg: 'bg-sky', hat: null }, writing: [], dailyMins: 30 };
+    dob: dob || null, created: Date.now(), coins: 50, xp: 0, housePoints: 0, streak: 0, lastDay: null, progress: {}, log: [], homework: [], certificates: [], badges: [], mocks: [], owned: ['bg-sky'], equipped: { bg: 'bg-sky', hat: null }, writing: [], dailyMins: 30 };
   f.children.push(id); ensureHomework(S.children[id]); persist(); return S.children[id];
 }
 export function updateChild(id, patch) { Object.assign(S.children[id], patch); persist(); }
@@ -157,6 +167,7 @@ export function recordAnswer(c, q, correct, seconds, meta = {}) {
   const events = [];
   const obs = L.observe(c, q, { correct, seconds, level: meta.level || q.level || 2, hints: meta.hints || 0, given: meta.given ?? null, conf: meta.conf || null, mode: meta.mode || 'practice' });
   if (obs.misconception) events.push({ misconception: obs.misconception });
+  if (obs.levelUp) events.push({ levelUp: obs.levelUp });
   if (obs.after !== obs.before && ['improving', 'confident'].includes(obs.after) && L.STAGES[obs.after].step > L.STAGES[obs.before].step) events.push({ stageUp: L.STAGES[obs.after] });
   if (correct && meta.mode !== 'diagnostic') { const bonus = !meta.hints && seconds <= (q.target || 40) * .8 ? 5 : 0; const base = meta.hints ? 5 : 10; c.coins += base + bonus; c.xp += base + bonus; c.housePoints += 1; events.push({ coins: base + bonus, speedBonus: !!bonus }); }
   L.snapshot(c); checkBadges(c, events); persist(); return events;
@@ -203,7 +214,7 @@ export const BADGES = [
 function checkBadges(c, events) { for (const b of BADGES) if (!c.badges.includes(b.id) && b.test(c)) { c.badges.push(b.id); c.coins += 25; events.push({ badge: b }); } }
 function touchStreak(c) {
   const today = new Date().toDateString(); if (c.lastDay === today) return;
-  const y = new Date(Date.now() - DAY).toDateString(); c.streak = c.lastDay === y ? c.streak + 1 : 1; c.lastDay = today; checkBadges(c, []);
+  const y = new Date(Date.now() - DAY).toDateString(); c.streak = c.lastDay === y ? c.streak + 1 : 1; c.bestStreak = Math.max(c.bestStreak || 0, c.streak); c.lastDay = today; checkBadges(c, []);
 }
 export function subjectSummary(c, subject) {
   const list = SYLLABUS[subject].filter(t => !t.writing); const st = list.map(t => topicStats(c, t.id)); const started = st.filter(s => s.answered);

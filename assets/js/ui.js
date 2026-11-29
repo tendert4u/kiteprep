@@ -19,6 +19,31 @@ export const date = (d, o = { day: 'numeric', month: 'short' }) => new Date(d).t
 export const dateTime = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export function rel(d) { const s = (d - Date.now()) / 1000; const a = Math.abs(s); const u = a < 3600 ? [Math.round(a / 60), 'min'] : a < 86400 ? [Math.round(a / 3600), 'hour'] : [Math.round(a / 86400), 'day']; const t = `${u[0]} ${u[1]}${u[0] === 1 ? '' : 's'}`; return s > 0 ? `in ${t}` : `${t} ago`; }
 
+/* ---------- explanatory tooltips ----------
+   Any element with data-tip="<html>" shows an explanation on hover, keyboard focus or tap.
+   tip(html) returns the attributes to add (the HTML is escaped into the attribute). */
+export const tip = html => ` data-tip="${esc(html)}" tabindex="0"`;
+let tipEl = null, tipFor = null;
+function showTip(el) {
+  if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tipbox'; tipEl.setAttribute('role', 'tooltip'); tipEl.id = 'sw-tip'; document.body.appendChild(tipEl); }
+  tipFor = el; tipEl.innerHTML = el.dataset.tip; tipEl.hidden = false; el.setAttribute('aria-describedby', 'sw-tip');
+  const r = el.getBoundingClientRect(); const w = Math.min(340, window.innerWidth - 24); tipEl.style.maxWidth = w + 'px';
+  const tw = tipEl.offsetWidth, th = tipEl.offsetHeight; let x = r.left + r.width / 2 - tw / 2; x = Math.max(12, Math.min(window.innerWidth - tw - 12, x));
+  let y = r.bottom + 8; if (y + th > window.innerHeight - 8) y = Math.max(8, r.top - th - 8);
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+}
+function hideTip() { if (tipEl) tipEl.hidden = true; if (tipFor) tipFor.removeAttribute('aria-describedby'); tipFor = null; }
+export function initTips() {
+  if (window.__swTips) return; window.__swTips = true;
+  const hoverable = matchMedia('(hover: hover)').matches;
+  document.addEventListener('mouseover', e => { if (!hoverable) return; const el = e.target.closest('[data-tip]'); if (el && el !== tipFor) showTip(el); else if (!el && tipFor) hideTip(); });
+  document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el) showTip(el); });
+  document.addEventListener('focusout', e => { if (e.target.closest('[data-tip]')) hideTip(); });
+  document.addEventListener('click', e => { const el = e.target.closest('[data-tip]'); if (el && !e.target.closest('a,button:not([data-tip]),input,select')) { tipFor === el ? hideTip() : showTip(el); } else if (!e.target.closest('.tipbox')) hideTip(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+  window.addEventListener('scroll', hideTip, { passive: true }); window.addEventListener('hashchange', hideTip);
+}
+
 export function toast(msg, kind = '') {
   let host = $('.toasts'); if (!host) { host = document.createElement('div'); host.className = 'toasts'; host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.innerHTML = msg; host.appendChild(t); setTimeout(() => t.classList.add('out'), 3200); setTimeout(() => t.remove(), 3700);
