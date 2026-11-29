@@ -1,6 +1,10 @@
 // "Pip" — the animated child tutor. Builds short (< 6 min) animated video lessons from syllabus content
 // and plays them with speech (Web Speech API, child-pitched voice), captions, pop-ups and confetti.
 import { esc, strip, pick } from './util.js';
+import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
+
+// Put a staged diagram beside the scene text (the diagram builds up one step at a time as Pip talks).
+const withDgm = (html, spec, stage, anim = 'new') => { const d = spec ? renderDiagram(spec, stage, { anim }) : ''; return d ? `<div class="v-split"><div class="v-txt">${html}</div><div class="v-dgm">${d}</div></div>` : html; };
 
 const MAX_SECONDS = 6 * 60;
 export const PIP_SVG = (cls = '') => `
@@ -24,24 +28,24 @@ const POPS = ['⭐', '🌟', '✨', '💡', '🎉', '🧠', '🚀', '👏'];
 export function lessonVideo(topic, example) {
   const sc = [];
   sc.push({ mood: 'wave', title: topic.title, show: `<div class="v-title"><small>${esc(topic.strand || '')}</small><h2>${esc(topic.title)}</h2></div>`, say: `Hi! I'm Pip, your Studywise buddy! Today we're learning ${topic.title}. Let's go!`, pop: '👋' });
-  topic.lesson.ideas.forEach((idea, i) => sc.push({ mood: i % 2 ? 'think' : 'happy', title: `Big idea ${i + 1}`, show: `<div class="v-idea"><span class="v-num">${i + 1}</span><p>${idea}</p></div>`, say: speakable(idea), pop: POPS[i % POPS.length] }));
+  topic.lesson.ideas.forEach((idea, i) => sc.push({ mood: i % 2 ? 'think' : 'happy', title: `Big idea ${i + 1}`, show: withDgm(`<div class="v-idea"><span class="v-num">${i + 1}</span><p>${idea}</p></div>`, CONCEPT[topic.id]?.[i], 99, 'all'), say: speakable(idea), pop: POPS[i % POPS.length] }));
   if (example) {
-    sc.push({ mood: 'think', title: 'Let\'s try one together', show: `<div class="v-q">${example.visualHtml || ''}<div class="v-qp">${example.prompt}</div></div>`, say: `Let's try one together. ${speakable(example.prompt)}`, pop: '🤔' });
-    example.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: `<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, say: speakable(st) }));
-    sc.push({ mood: 'wow', title: 'The answer', show: `<div class="v-ans">Answer: <b>${esc(strip(example.answerLabel || example.answer))}</b></div>`, say: `So the answer is ${speakable(example.answerLabel || example.answer)}. Brilliant!`, confetti: true, pop: '🎉' });
+    sc.push({ mood: 'think', title: 'Let\'s try one together', show: withDgm(`<div class="v-q">${example.diagram ? '' : example.visualHtml || ''}<div class="v-qp">${example.prompt}</div></div>`, example.diagram, 0), say: `Let's try one together. ${speakable(example.prompt)}`, pop: '🤔' });
+    example.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: withDgm(`<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, example.diagram, i + 1), say: speakable(st) }));
+    sc.push({ mood: 'wow', title: 'The answer', show: withDgm(`<div class="v-ans">Answer: <b>${esc(strip(example.answerLabel || example.answer))}</b></div>`, example.diagram, 99, 'none'), say: `So the answer is ${speakable(example.answerLabel || example.answer)}. Brilliant!`, confetti: true, pop: '🎉' });
   }
-  sc.push({ mood: 'happy', title: 'Top tip', show: `<div class="v-tip"><b>Top tip</b><p>${topic.lesson.tip}</p></div>`, say: `Here's my top tip. ${speakable(topic.lesson.tip)}`, pop: '💡' });
+  sc.push({ mood: 'happy', title: 'Top tip', show: withDgm(`<div class="v-tip"><b>Top tip</b><p>${topic.lesson.tip}</p></div>`, TIP_DIAGRAM[topic.id], 99, 'all'), say: `Here's my top tip. ${speakable(topic.lesson.tip)}`, pop: '💡' });
   sc.push({ mood: 'wave', title: 'You\'ve got this', show: `<div class="v-title"><h2>You've got this! 🙌</h2><small>Now try some practice questions.</small></div>`, say: `You've got this! Now let's try some practice questions. See you soon!`, pop: '🙌' });
   return trim(sc);
 }
 export function fixVideo(topic, q, given, misLabel = null) {
   const sc = [];
   sc.push({ mood: 'happy', title: 'Let\'s fix it together', show: `<div class="v-title"><small>${esc(topic.title)}</small><h2>Mistakes help us learn! 💪</h2></div>`, say: `Ooh, that one was tricky! Don't worry, mistakes help your brain grow. Let's fix it together.`, pop: '💪' });
-  sc.push({ mood: 'think', title: 'The question', show: `<div class="v-q">${q.visualHtml || ''}<div class="v-qp">${q.prompt}</div>${given != null && !q.pics ? `<div class="v-given">You answered: <s>${esc(strip(given))}</s></div>` : ''}</div>`, say: `Here's the question. ${speakable(q.prompt)}`, pop: '🔍' });
+  sc.push({ mood: 'think', title: 'The question', show: withDgm(`<div class="v-q">${q.diagram ? '' : q.visualHtml || ''}<div class="v-qp">${q.prompt}</div>${given != null && !q.pics ? `<div class="v-given">You answered: <s>${esc(strip(given))}</s></div>` : ''}</div>`, q.diagram, 0), say: `Here's the question. ${speakable(q.prompt)}`, pop: '🔍' });
   if (misLabel || (given != null && q.mis && q.mis[given])) { const lab = misLabel || q.mis[given]; sc.push({ mood: 'think', title: 'A common mix-up', show: `<div class="v-idea"><span class="v-num">⚠️</span><p>Lots of people get caught out here: <b>${esc(lab)}</b>. Let's see why.</p></div>`, say: `Here's a really common mix-up: ${speakable(lab)}. Let's see why that trips us up.`, pop: '⚠️' }); }
   sc.push({ mood: 'think', title: 'Remember the foundation', show: `<div class="v-idea"><span class="v-num">💡</span><p>${topic.lesson.ideas[0]}</p></div>`, say: `First, remember the foundation. ${speakable(topic.lesson.ideas[0])}` });
-  q.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: `<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, say: speakable(st) }));
-  sc.push({ mood: 'wow', title: 'The answer', show: `<div class="v-ans">${q.pics ? 'The correct figure:' : 'Correct answer:'} <b>${q.pics ? q.answer : esc(strip(q.answerLabel || q.answer))}</b></div>`, say: q.pics ? `And that's the correct figure. Nice work sticking with it!` : `So the correct answer is ${speakable(q.answerLabel || q.answer)}. Nice work sticking with it!`, confetti: true, pop: '🎉' });
+  q.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: withDgm(`<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, q.diagram, i + 1), say: speakable(st) }));
+  sc.push({ mood: 'wow', title: 'The answer', show: withDgm(`<div class="v-ans">${q.pics ? 'The correct figure:' : 'Correct answer:'} <b>${q.pics ? q.answer : esc(strip(q.answerLabel || q.answer))}</b></div>`, q.diagram, 99, 'none'), say: q.pics ? `And that's the correct figure. Nice work sticking with it!` : `So the correct answer is ${speakable(q.answerLabel || q.answer)}. Nice work sticking with it!`, confetti: true, pop: '🎉' });
   sc.push({ mood: 'wave', title: 'Top tip', show: `<div class="v-tip"><b>Remember next time</b><p>${topic.lesson.tip}</p></div>`, say: `Remember next time: ${speakable(topic.lesson.tip)} You've got this!`, pop: '🌟' });
   return trim(sc);
 }

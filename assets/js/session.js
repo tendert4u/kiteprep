@@ -14,6 +14,12 @@ import { fixVideo, playVideo, confetti } from './tutor.js';
 import { toast, showCert, ask, tip } from './ui.js';
 import { sessionStat } from './explain.js';
 import { NVR_DEFS } from './gen/nvr.js';
+import { renderDiagram } from './diagrams.js';
+
+// Shape questions get their picture up front (stage 0 shows only what the question gives you).
+const Q_PICTURE = new Set(['rect', 'tri-area', 'cuboid', 'lshape', 'line-angles', 'iso', 'polygon']);
+/** Written method: the full diagram beside the numbered steps. */
+export const methodHTML = q => `<div class="method${q.diagram ? ' has-dgm' : ''}">${q.diagram ? `<div class="m-dgm">${renderDiagram(q.diagram, 99)}</div>` : ''}<ol class="steps">${q.explain.map(s => `<li>${s}</li>`).join('')}</ol></div>`;
 
 const clean = s => String(s ?? '').toLowerCase().replace(/[£°%,]/g, '').replace(/\b(cm³|cm²|cm|mm|km|kg|g|ml|m|p|pence|minutes|mins|min|degrees|litres|l)\b/g, '').replace(/\s+/g, ' ').trim().replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 export function isCorrect(q, given) {
@@ -83,7 +89,7 @@ export function runSession(root, opts) {
     root.innerHTML = `${NVR_DEFS}<div class="sess s-${t.subject}">${header()}
       <div class="qwrap ${q.passage ? 'has-passage' : ''}">${q.passage ? `<article class="passage"><h3>${esc(q.passage.title)}</h3>${q.passage.text}</article>` : ''}
       <div class="qcard"><div class="q-top"><span class="lvl">${t.title}</span>${modeTag ? `<span class="chip c-prog">${modeTag}</span>` : ''}${!exam && mode !== 'diagnostic' ? `<span class="muted sm" data-tip="${esc(`<b>${LEVELS[q.level].name}</b><br>Questions start at your year's standard (${LEVELS[E].short}) and get harder when you answer well. Target time: ${q.target} seconds, about the pace needed in the exam.`)}" tabindex="0">${LEVELS[q.level].short} level · target ${q.target}s</span>` : ''}</div>
-      <div class="prompt">${q.prompt}</div>${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
+      <div class="prompt">${q.prompt}</div>${q.visual ? `<div class="visual">${q.visual}</div>` : q.diagram && Q_PICTURE.has(q.diagram.type) ? `<div class="visual qdgm">${renderDiagram(q.diagram, 0)}</div>` : ''}
       ${M.conf ? `<div class="confrow" role="group" aria-label="How sure are you?"><span>How sure are you?</span>${[['unsure', '😟', 'Not sure'], ['ok', '🙂', 'Fairly sure'], ['sure', '😎', 'Very sure']].map(([k, e, l]) => `<button class="confb" data-conf="${k}" aria-pressed="false" title="${l}">${e}<small>${l}</small></button>`).join('')}</div>` : ''}
       ${choices}
       ${M.hints ? `<div class="hintbar"><button class="btn sm hintbtn" data-hint>💡 Hint <span data-hc>(${hintList.length} available)</span></button>${serverMode() && serverInfo()?.ai ? '<button class="btn sm ghost" data-ai hidden>🤖 Ask Pip a question</button>' : ''}<div class="hints" data-hints aria-live="polite"></div></div>` : ''}
@@ -134,9 +140,9 @@ export function runSession(root, opts) {
     const coins = events.find(e => e.coins); const mis = events.find(e => e.misconception); const up = events.find(e => e.stageUp);
     const fb = root.querySelector('[data-fb]'); const showMethod = mode === 'guided' || mode === 'fix';
     fb.innerHTML = ok ? `<div class="feedback ok"><div class="fb-h"><span class="fb-ico">✓</span><div><b>${pickPraise()}</b>${coins ? ` <span class="coinpop">+${coins.coins} 🪙${coins.speedBonus ? ' ⚡ speed bonus!' : ''}</span>` : ''}${hintsShown ? ` <span class="muted sm">(with ${hintsShown} hint${hintsShown > 1 ? 's' : ''}: next time try it on your own!)</span>` : ''}
-        ${showMethod ? `<ol class="steps">${q.explain.map(s => `<li>${s}</li>`).join('')}</ol>` : `<details><summary>See the method</summary><ol class="steps">${q.explain.map(s => `<li>${s}</li>`).join('')}</ol></details>`}</div></div><div class="cta"><button class="btn primary" data-next>${idx + 1 < plan.length ? 'Next question →' : 'See results'}</button></div></div>`
+        ${showMethod ? `${methodHTML(q)}` : `<details><summary>See the method</summary>${methodHTML(q)}</details>`}</div></div><div class="cta"><button class="btn primary" data-next>${idx + 1 < plan.length ? 'Next question →' : 'See results'}</button></div></div>`
       : `<div class="feedback no"><div class="fb-h"><span class="fb-ico">!</span><div><b>Not quite. Let's learn from it.</b><p>The correct answer is <b>${q.pics ? '' : esc(strip(q.answer))}</b>${q.pics ? `<span class="inline-fig">${q.answer}</span>` : ''}.</p>${mis ? `<p class="misbox">💡 <b>Common mix-up:</b> ${esc(mis.misconception)}</p>` : ''}</div></div>
-        <p class="eyebrow">Written explanation</p><ol class="steps">${q.explain.map(s => `<li>${s}</li>`).join('')}</ol>
+        <p class="eyebrow">Written explanation</p>${methodHTML(q)}
         <div class="cta"><button class="btn video" data-video>▶ Watch Pip explain it (animated)</button><button class="btn primary" data-next>${idx + 1 < plan.length ? 'Next question →' : 'See results'}</button></div></div>`;
     if (ok) confetti(fb, 18);
     const lu = events.find(e => e.levelUp); if (lu) toast(`🎒 ${TOPICS[q.topic].title}: now working at <b>${LEVELS[lu.levelUp].name}</b>!`, 'gold');
@@ -175,7 +181,7 @@ export function renderResults(root, res, { child, onBack, extra = '', title = nu
     ${wrong.length && res.mode !== 'diagnostic' ? `<div class="card"><h3>Let's review ${wrong.length} question${wrong.length > 1 ? 's' : ''}</h3><p class="muted">Read the written explanation, or watch Pip's animated walkthrough for each one.</p>
       <div class="review">${wrong.map((a, i) => `<details class="rv s-${TOPICS[a.q.topic].subject}"><summary><span class="stag s-${TOPICS[a.q.topic].subject}">${TOPICS[a.q.topic].title}</span> ${esc(strip(a.q.prompt).slice(0, 90))}${strip(a.q.prompt).length > 90 ? '…' : ''}</summary>
         <div class="rv-b"><div class="prompt sm-prompt">${a.q.prompt}</div>${a.q.visual || ''}<p>Your answer: ${a.q.pics ? (a.given ? `<span class="inline-fig">${a.given}</span>` : '—') : `<s>${esc(strip(a.given || '—'))}</s>`} · Correct: ${a.q.pics ? `<span class="inline-fig">${a.q.answer}</span>` : `<b>${esc(strip(a.q.answer))}</b>`}</p>
-        ${a.q.mis && a.q.mis[a.given] ? `<p class="misbox">💡 <b>Common mix-up:</b> ${esc(a.q.mis[a.given])}</p>` : ''}<ol class="steps">${a.q.explain.map(s => `<li>${s}</li>`).join('')}</ol><button class="btn video sm" data-vid="${i}">▶ Watch Pip explain</button></div></details>`).join('')}</div></div>` : ''}</div>`;
+        ${a.q.mis && a.q.mis[a.given] ? `<p class="misbox">💡 <b>Common mix-up:</b> ${esc(a.q.mis[a.given])}</p>` : ''}${methodHTML(a.q)}<button class="btn video sm" data-vid="${i}">▶ Watch Pip explain</button></div></details>`).join('')}</div></div>` : ''}</div>`;
   if (pct >= 70) confetti(root.querySelector('.panel'), 70);
   root.querySelector('[data-back]').onclick = onBack;
   const nx = root.querySelector('[data-nextstep]'); if (nx) nx.onclick = next.go;
