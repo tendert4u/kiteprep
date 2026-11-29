@@ -378,3 +378,26 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .hw.overdue, .hw.late { border-left: 4px solid var(--bad); } .hw.ontime { border-left: 4px solid var(--good); } .hw.todo { border-left: 4px solid var(--sun); }
 
 .goalchip { display: inline-flex; align-items: center; background: var(--good-bg); color: var(--good); font-weight: 800; padding: 3px 10px; border-radius: 99px; font-size: .85rem; }
+
+/* houses */
+.housechip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; font-weight: 800; font-size: .85rem; text-decoration: none; color: var(--hc); background: color-mix(in srgb, var(--hc) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--hc) 35%, transparent); }
+.houseline { font-size: .9rem; margin: 2px 0 0; color: var(--muted); }
+.housebanner { display: flex; gap: 16px; align-items: center; border-top: 6px solid var(--hc); background: linear-gradient(135deg, color-mix(in srgb, var(--hc) 12%, var(--card)), var(--card)); } .hb-emoji { font-size: 3.4rem; }
+.race { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.race li { display: grid; grid-template-columns: 110px 140px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--soft); }
+.race li.mine { background: color-mix(in srgb, var(--hc) 14%, var(--card)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hc) 45%, transparent); }
+.race .rp { font-weight: 800; font-size: .85rem; } .race .rn { font-weight: 800; } .race .rn small { color: var(--muted); }
+.race .rbar { height: 12px; border-radius: 99px; background: color-mix(in srgb, var(--hc) 12%, var(--card)); overflow: hidden; } .race .rbar i { display: block; height: 100%; border-radius: 99px; background: var(--hc); }
+.race.compact li { padding: 6px 8px; grid-template-columns: 96px 110px 1fr; }
+@media (max-width: 560px) { .race li, .race.compact li { grid-template-columns: 1fr 1fr; } .race .rbar { grid-column: 1 / -1; } }
+.encourage { background: var(--good-bg); border-radius: 12px; padding: 10px 12px; margin: 8px 0 0; }
+.fair summary { cursor: pointer; font-weight: 800; margin-top: 10px; }
+.awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; } .award { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--hc) 10%, var(--card)); border-top: 4px solid var(--hc); } .award span { font-size: 1.8rem; } .award small { color: var(--muted); font-weight: 700; }
+.moods { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; } .mood input { position: absolute; opacity: 0; } .mood span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 1.8rem; padding: 8px 12px; border-radius: 14px; border: 2px solid var(--line); cursor: pointer; min-width: 92px; } .mood small { font-size: .72rem; font-weight: 700; color: var(--muted); text-align: center; }
+.mood input:checked + span { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); } .mood input:focus-visible + span { outline: 3px solid var(--sun); }
+.moods.mini { margin: 0; } .moods.mini .btn { font-size: 1.3rem; padding: 4px 8px; }
+.vtags { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 12px; margin-bottom: 8px; }
+.voiceprompt { border-left: 5px solid var(--hc); }
+.togetherbar { height: 16px; border-radius: 99px; background: var(--soft); overflow: hidden; margin: 8px 0; } .togetherbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #E8553A, #1677C9, #1D8F52, #7A4FD6); }
+.helplist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; } .helplist li { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--hc) 7%, var(--soft)); } .helplist .hi { font-size: 1.5rem; text-align: center; } .helplist small { display: block; color: var(--muted); } .hpts { font-weight: 800; color: var(--hc); white-space: nowrap; font-size: .85rem; }
+@media (max-width: 560px) { .helplist li { grid-template-columns: 32px 1fr; } .helplist .hpts, .helplist .btn { grid-column: 2; justify-self: start; } }

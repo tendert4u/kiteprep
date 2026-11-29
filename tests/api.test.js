@@ -84,6 +84,9 @@ r = await A('GET', '/api/cohort?childId=c_maya123'); ok(r.body.topics['m-fractio
 await B('POST', '/api/signup', { name: 'Bo', email: 'bo@example.com', password: 'correct-horse' });
 ok((await B('GET', '/api/cohort?childId=c_maya123')).status === 404, 'another family cannot read this child');
 ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hijack') })).status === 404, 'another family cannot overwrite this child');
+const today = new Date(); const dk = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+await A('PUT', '/api/children/c_maya123', { doc: { ...childDoc('c_maya123', 'Maya'), house: 'tide', ledger: [{ d: dk, r: 'Correct answers', c: 70, h: 7, n: 7 }] } });
+r = await A('GET', '/api/houses'); ok(r.body.houses.length === 4 && r.body.houses.find(h => h.id === 'tide').points === 7 && r.body.houses.find(h => h.id === 'tide').active === 1, 'house standings: this week\'s points per house, anonymous');
 ok((await A('POST', '/api/mocks', { id: 'mock1', childId: 'c_maya123', exam: 'kent', correct: 20, total: 32, seconds: 1500 })).status === 200, 'mock stored');
 
 // billing

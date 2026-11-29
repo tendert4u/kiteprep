@@ -100,6 +100,17 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   /* ---------- routes ---------- */
   const routes = {
     'GET /api/health': () => ({ ok: true, stripe: stripeEnabled(), ai: aiEnabled(), time: Date.now() }),
+    // Anonymous weekly house standings: average house points per pupil who took part this week (demo accounts excluded).
+    'GET /api/houses': req => {
+      need(req); const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const key = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; const from = key(d), to = key(new Date(d.getTime() + 7 * DAY));
+      const out = Object.fromEntries(['ember', 'tide', 'grove', 'summit'].map(h => [h, { id: h, active: 0, points: 0 }]));
+      for (const r of D.q('SELECT c.doc FROM children c JOIN families f ON f.id = c.family_id WHERE f.is_demo = 0').all()) {
+        let doc; try { doc = JSON.parse(r.doc); } catch { continue; } const h = out[doc.house]; if (!h) continue;
+        const pts = (doc.ledger || []).filter(x => x.d >= from && x.d < to).reduce((a, x) => a + (x.h || 0), 0); if (pts > 0) { h.active++; h.points += pts; }
+      }
+      return { week: from, houses: Object.values(out) };
+    },
     'POST /api/ai/hint': async req => {
       const u = need(req); aiGuard(u); const b = await json(req);
       if (typeof b.prompt !== 'string' || !b.prompt.trim()) bad('Missing question');

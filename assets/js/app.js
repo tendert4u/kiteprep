@@ -4,7 +4,7 @@ import * as st from './store.js';
 import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
 import * as X from './explain.js';
 import { renderDetail } from './detail.js';
-import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic } from './kid.js';
+import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse } from './kid.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 
 const app = $('#app');
@@ -64,6 +64,7 @@ async function route() {
       case 'subjects': return kidSubjects(m, kid, c);
       case 'explain': await st.loadCohort(kid); return renderDetail(m, kid, parts.slice(2), { base: '#/kid' });
       case 'path': return kidPath(m, kid);
+      case 'house': return kidHouse(m, kid);
       case 'diagnostic': return kidDiagnostic(m, kid, c);
       case 'topic': await st.loadCohort(kid); return kidTopic(m, kid, c);
       case 'homework': return kidHomework(m, kid, c, d, params);

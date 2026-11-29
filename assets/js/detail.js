@@ -18,6 +18,7 @@ export function renderDetail(root, c, parts, { base, parent = false }) {
   const [kind, arg, section] = parts; if (!c) return go(base || '#/');
   if (kind === 'homework') return go(parent ? `${base}/homework` : '#/kid/homework');
   if (kind === 'plan') return go(`${base}/plan`);
+  if (kind === 'house') return go(parent ? `${base}/rewards` : '#/kid/house');
   const body = ({ readiness, streak, rewards, year, topic, subject, activity, percentile, profile })[kind];
   if (!body) return go(base);
   const who = parent ? esc(c.name) : 'you';

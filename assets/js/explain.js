@@ -4,6 +4,7 @@ import { esc } from './util.js';
 import { TOPICS, SYLLABUS } from './data/syllabus.js';
 import { SUBJECTS } from './data/exams.js';
 import * as st from './store.js';
+import * as H from './houses.js';
 
 const L = st.L; const pct = x => Math.round(x) + '%';
 const foot = t => `<span class="tf">${t}</span>`;
@@ -33,6 +34,10 @@ export function streak(c) {
 }
 export const goal = c => { const g = L.goalInfo(c); const r = L.readinessModel(c); return `<b>Goal: 11+ ready by ${new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</b><br>Studywise aims for every child to reach the 11+ exam standard in every topic by the end of Year 5, even starting in Year 2 or 3 or below the expected level. The levels climb on the way: Foundation (Years 2–3), then Year 4, then the 11+ standard.${foot(`Now: ${r.readiness}% exam ready, ${r.daysLeft} days to go.`)}`; };
 export const coins = c => `<b>${c.coins} coins</b> 🪙<br>Earned by learning: +10 for a correct answer (+5 if a hint was used), +5 speed bonus, +100 for mastering a topic, +30 for on-time homework, +150 for a mock, +50 per check-up part, +25 per badge.${foot('Spend them in the avatar shop, or save up for a reward goal set at home.')}`;
+export function house(c) {
+  const s = H.standings(c); const h = H.houseOf(c);
+  return `<b>${h.emoji} ${h.name} House</b><br>“${esc(h.motto)}”. Every correct answer earns a point for your house.${H.showRace(c) ? `<table>${s.rows.map(x => `<tr><td>${H.placeLabel(x.rank)}</td><td>${x.emoji} ${x.name}${x.id === c.house ? ' (you)' : ''}</td><td class="n">${x.avgR} pts/pupil</td></tr>`).join('')}</table>` : ''}${foot(`This week you've added <b>${s.me.pts}</b> point${s.me.pts === 1 ? '' : 's'} to ${h.name}. ${H.showRace(c) ? H.encouragement(s).replace(/<[^>]+>/g, '') : ''} Tip: ${H.waysToHelp(c, st.L, st.hwStatus)[0].text}. Click to see your house.`)}`;
+}
 export const housePoints = c => { const h = st.HOUSES.find(x => x.id === c.house); return `<b>${c.housePoints} house points</b> for ${h.name}<br>+1 per correct answer, +5 for on-time homework, +10 for mastering a topic, +15 for a mock.${foot('Every pupil in the house adds to the monthly House Cup.')}`; };
 export function pupil(c) {
   const pr = st.profile(c); const E = L.expectedLevel(c); const age = st.ageOf(c.dob);

@@ -5,6 +5,7 @@ import { SUBJECTS, EXAMS, SCHOOLS, LEARNING_OUTCOMES } from './data/exams.js';
 import * as st from './store.js';
 import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, modal, showCert, activityChart, go, ask, tip, $, $$ } from './ui.js';
 import * as X from './explain.js';
+import * as H from './houses.js';
 import { homeworkDetailHTML } from './kid.js';
 
 const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child']].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
@@ -213,7 +214,11 @@ function rewards(T, c) {
   T.innerHTML = `<div class="two"><section class="card"><h3>🎁 Real-world reward goals</h3><p class="muted sm">Link a treat at home to coins earned in Studywise. ${esc(c.name)} sees the progress bar on their Rewards page.</p>
     ${goals.map(g => `<div class="goal-row"><b>${esc(g.title)}</b>${bar(c.coins / g.coins * 100)}<small>${Math.min(c.coins, g.coins)} / ${g.coins} coins ${c.coins >= g.coins ? '— <b>Unlocked!</b>' : ''}</small></div>`).join('') || '<p class="muted">No goals yet.</p>'}
     <form class="form inline" data-g><input name="title" placeholder="e.g. Trip to the zoo" required><select name="coins">${[500, 1000, 1500, 2500, 5000].map(n => `<option>${n}</option>`).join('')}</select><button class="btn primary sm">Add goal</button></form></section>
-  <section class="card"><h3>🏅 Badges (${c.badges.length}/${st.BADGES.length})</h3><div class="badges sm">${st.BADGES.map(b => `<div class="badge ${c.badges.includes(b.id) ? 'got' : ''}"><span>${b.icon}</span><b>${b.name}</b></div>`).join('')}</div><p>🪙 <b>${c.coins}</b> coins · 🏠 <b>${c.housePoints}</b> house points</p></section></div>`;
+  <section class="card"><h3>${H.houseOf(c).emoji} ${H.houseOf(c).name} House</h3><p class="muted sm">${esc(c.name)} has earned <b>${H.myWeek(c).pts}</b> house points this week (${c.housePoints} all-time). Houses race weekly on <b>average points per pupil</b> and start fresh every Monday, with awards for improvement and taking part, so it stays friendly. Lower places are shown as "climbing", never "last".</p>
+    <label class="chk"><input type="checkbox" data-race ${H.showRace(c) ? 'checked' : ''}> Show the house race on ${esc(c.name)}'s dashboard</label>
+    <h4>💬 How ${esc(c.name)} feels about their house</h4>${(c.houseVoice || []).length ? `<ul class="prio">${c.houseVoice.slice(0, 6).map(v => { const fe = H.FEELINGS.find(x => x[0] === v.mood) || ['', '', '']; return `<li><span style="font-size:1.4rem">${fe[1]}</span><div><b>${fe[2]}</b> <small class="muted">${date(v.d)}</small>${v.tags.length ? `<p>${v.tags.map(esc).join(' · ')}</p>` : ''}${v.note ? `<p>“${esc(v.note)}”</p>` : ''}</div></li>`; }).join('')}</ul>${c.houseVoice.slice(0, 4).some(v => v.mood === 'sad' || v.tags.includes('The race feels unfair')) ? `<p class="misbox">${esc(c.name)} isn't enjoying the house race at the moment. You could talk about it together, or untick the box above to hide the race. Their points still count either way.</p>` : ''}` : `<p class="muted sm">${esc(c.name)} hasn't shared yet. They're asked once a week on their dashboard, and can say more on their house page.</p>`}
+    <h3>🏅 Badges (${c.badges.length}/${st.BADGES.length})</h3><div class="badges sm">${st.BADGES.map(b => `<div class="badge ${c.badges.includes(b.id) ? 'got' : ''}"><span>${b.icon}</span><b>${b.name}</b></div>`).join('')}</div><p>🪙 <b>${c.coins}</b> coins · 🏠 <b>${c.housePoints}</b> house points</p></section></div>`;
+  const rc = $('[data-race]', T); if (rc) rc.onchange = () => { H.setShowRace(c, rc.checked); toast(rc.checked ? 'House race shown' : 'House race hidden'); };
   $('[data-g]', T).onsubmit = e => { e.preventDefault(); const d = new FormData(e.target); st.addRewardGoal(f, { childId: c.id, title: d.get('title'), coins: +d.get('coins') }); toast('🎁 Goal added'); rewards(T, c); };
 }
 function certificates(T, c) {
