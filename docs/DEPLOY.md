@@ -34,7 +34,7 @@ On the 1st of each month (from 7am, server time), the server builds last month's
 
 Emails are sent through [Resend](https://resend.com):
 - Create an account, verify your sending domain, and create an API key.
-- Set  and .
+- Set `RESEND_API_KEY=re_…` and `EMAIL_FROM="Studywise <reports@your-domain>"`.
 
 Without a key, reports are still built and shown on the dashboard, and marked "email not configured". If the server was off on the 1st, it catches up the next time it runs, and never sends a report twice.
 
@@ -56,7 +56,7 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 - [ ] `PUBLIC_URL` is your https domain
 - [ ] Privacy policy, terms and a children's data (UK GDPR / Age Appropriate Design Code) review done
 - [ ] Daily database backups scheduled
-- [ ] Resend domain verified and  /  set for monthly report emails
+- [ ] Resend domain verified and `RESEND_API_KEY` / `EMAIL_FROM` set for monthly report emails
 
 ## What's stored where
 
