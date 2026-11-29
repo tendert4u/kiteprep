@@ -1,0 +1,210 @@
+// Parent dashboard: family overview, per-child reports, cohort comparison, homework setting, rewards, billing.
+import { esc } from './util.js';
+import { SYLLABUS, TOPICS } from './data/syllabus.js';
+import { SUBJECTS, EXAMS, SCHOOLS, LEARNING_OUTCOMES } from './data/exams.js';
+import * as st from './store.js';
+import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, modal, showCert, activityChart, go, $, $$ } from './ui.js';
+
+const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child']].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
+
+export function parentHome(root) {
+  const f = st.family(); const kids = st.kids(); const p = f.plan; const trialLeft = Math.ceil((p.trialEnds - Date.now()) / st.DAYMS);
+  root.innerHTML = `${nav('home')}
+  ${p.status === 'trial' ? `<div class="banner"><div><b>🎁 Free trial: ${Math.max(0, trialLeft)} day${trialLeft === 1 ? '' : 's'} left.</b> No card needed until you choose a plan. We'll email you 3 days before any charge.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
+  ${p.status === 'cancelling' ? `<div class="banner"><div>Your plan is cancelled and stays active until <b>${date(p.cancelAt)}</b>. You won't be charged again.</div><a class="btn sm" href="#/parent/billing">Undo</a></div>` : ''}
+  <div class="page-h"><p class="eyebrow">Parent dashboard</p><h1>Hello, ${esc(f.parentName.split(' ')[0])} 👋</h1><p class="muted">Every child's progress, homework and how they compare with children of the same age sitting the same exam.</p></div>
+  ${kids.length ? `<div class="kidcards">${kids.map(c => kidCard(c)).join('')}</div>` : `<div class="card empty"><h3>Add your first child</h3><p class="muted">Tell us their year group and target schools, and we'll build their personalised 11+ plan.</p><a class="btn primary" href="#/parent/add">Add a child</a></div>`}
+  <section class="card"><h3>🎯 Our two 11+ learning outcomes</h3><div class="los">${LEARNING_OUTCOMES.map(lo => `<div class="lo"><span class="lo-code">${lo.code}</span><div><b>${lo.title}</b><p class="muted sm">${lo.text}</p><ul class="ticks sm">${lo.measures.map(m => `<li>${m}</li>`).join('')}</ul></div></div>`).join('')}</div></section>`;
+  $$('[data-enter]', root).forEach(b => b.onclick = () => enterAs(b.dataset.enter));
+}
+function kidCard(c) {
+  const pr = st.profile(c); const hw = c.homework.filter(h => h.status !== 'done'); const over = hw.filter(h => st.hwStatus(h) === 'Overdue').length; const wk = st.activity(c, 7); const co = st.cohortOverall(c);
+  return `<article class="card kidcard"><div class="kc-top"><span class="kav sm">${c.avatar}</span><div><h3>${esc(c.name)}</h3><small class="muted">Year ${c.year} · ${esc(pr.name)}</small></div>${ring(st.readiness(c), { size: 62 })}</div>
+    <div class="kc-stats"><div><b>${wk.reduce((a, d) => a + d.n, 0)}</b><small>Questions this week</small></div><div><b>${wk.reduce((a, d) => a + d.mins, 0)}m</b><small>Study time</small></div><div><b>${co ? co.pct + '<sup>th</sup>' : '—'}</b><small>Percentile</small></div><div><b class="${over ? 'bad' : ''}">${hw.length}${over ? ` (${over} late)` : ''}</b><small>Homework open</small></div></div>
+    ${pr.subjects.map(s => { const sm = st.subjectSummary(c, s); return `<div class="kc-sub s-${s}"><span>${SUBJECTS[s].short}</span>${bar(sm.complete / sm.total * 100)}<small>${sm.complete}/${sm.total}</small></div>`; }).join('')}
+    <div class="cta"><a class="btn primary sm" href="#/parent/child/${c.id}">View report</a><button class="btn sm" data-enter="${c.id}">Open ${esc(c.name)}'s school</button></div></article>`;
+}
+export function enterAs(id) {
+  const c = st.child(id);
+  if (!c.pin) { st.enterChild(id); return go('#/kid'); }
+  const m = modal(`<h2>${c.avatar} ${esc(c.name)}'s PIN</h2><form class="form" data-f><label>4-digit PIN<input inputmode="numeric" maxlength="4" pattern="\\d{4}" required autocomplete="off"></label><p class="err" hidden></p><button class="btn primary">Enter</button></form>`);
+  m.el.querySelector('[data-f]').onsubmit = e => { e.preventDefault(); try { st.enterChild(id, m.el.querySelector('input').value); m.close(); go('#/kid'); } catch (err) { const p = m.el.querySelector('.err'); p.hidden = false; p.textContent = err.message; } };
+}
+
+/* ---------- child report ---------- */
+export function childReport(root, id, tab = 'overview') {
+  const c = st.child(id); if (!c) return go('#/parent');
+  const pr = st.profile(c); const tabs = [['overview', 'Overview'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['settings', 'Settings']];
+  root.innerHTML = `${nav('')}<p class="crumb"><a class="link" href="#/parent">← Family</a></p>
+  <section class="topic-h"><div class="hello-l"><span class="kav">${c.avatar}</span><div><p class="eyebrow">Year ${c.year} · ${esc(pr.name)}</p><h1>${esc(c.name)}'s report</h1><p class="muted sm">${c.schools.length ? 'Target schools: ' + c.schools.map(esc).join(', ') : 'No schools chosen yet: following the All-Rounder plan'}</p></div></div>${ring(st.readiness(c), { size: 84 })}</section>
+  <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}</div><div data-tab></div>`;
+  const T = $('[data-tab]', root); ({ overview, syllabus, compare, homework, mocks, rewards, certificates, settings })[tab](T, c, pr);
+}
+function overview(T, c, pr) {
+  const days = st.activity(c, 14); const weak = st.weakest(c, 4); const strong = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id) })).filter(o => o.x.answered).sort((a, b) => b.x.perf - a.x.perf).slice(0, 3);
+  const tot = c.log.length, ok = c.log.filter(l => l.c).length; const co = st.cohortOverall(c);
+  T.innerHTML = `<div class="kpis"><div><b>${tot}</b><small>Questions answered</small></div><div><b>${tot ? Math.round(ok / tot * 100) : 0}%</b><small>Overall accuracy</small></div><div><b>${c.streak}🔥</b><small>Day streak</small></div><div><b>${co ? co.pct + 'th' : '—'}</b><small>Cohort percentile</small></div></div>
+  <div class="two"><section class="card"><h3>Activity — last 14 days</h3>${activityChart(days)}</section>
+  <section class="card"><h3>Subjects</h3>${pr.subjects.map(s => { const sm = st.subjectSummary(c, s); return `<div class="subline s-${s}"><b>${SUBJECTS[s].icon} ${SUBJECTS[s].name}</b><span class="muted sm">${sm.complete}/${sm.total} topics complete · ${sm.acc}% accuracy · weight ${pr.weights[s]}%</span>${bar(sm.complete / sm.total * 100)}</div>`; }).join('')}</section></div>
+  <div class="two"><section class="card"><h3>⚠️ Focus next</h3><ul class="prio">${weak.map(w => `<li class="s-${w.t.subject}"><span class="sdot"></span><div><b>${w.t.title}</b> ${subjTag(w.t.subject)}<p>${w.st.answered ? `${w.st.acc}% accuracy, ${w.st.avgTime}s per question (target ${w.st.target}s).` : 'Not started yet.'}</p></div><button class="btn sm" data-sethw="${w.t.id}">Set as homework</button></li>`).join('')}</ul></section>
+  <section class="card"><h3>⭐ Strengths</h3>${strong.length ? `<ul class="prio">${strong.map(o => `<li class="s-${o.t.subject}"><span class="sdot"></span><div><b>${o.t.title}</b><p>${o.x.acc}% accuracy · ${o.x.speed}</p></div></li>`).join('')}</ul>` : '<p class="muted">Strengths appear after a few sessions.</p>'}
+  <h3>📋 Teacher's comment</h3><p class="comment">${comment(c, pr, weak, strong)}</p></section></div>`;
+  $$('[data-sethw]', T).forEach(b => b.onclick = () => homeworkModal(c, [b.dataset.sethw]));
+}
+function comment(c, pr, weak, strong) {
+  const tot = c.log.length; if (!tot) return `${esc(c.name)} hasn't started yet. A first lesson takes about 15 minutes.`;
+  const acc = Math.round(c.log.filter(l => l.c).length / tot * 100);
+  return `${esc(c.name)} has answered ${tot} questions with ${acc}% accuracy${c.streak > 2 ? ` and is on a ${c.streak}-day streak` : ''}. ${strong[0] ? `${strong[0].t.title} is a real strength.` : ''} The next step is ${weak.map(w => w.t.title).slice(0, 2).join(' and ')}: short daily practice there will lift ${pr.subjects.length > 2 ? 'the overall' : 'their'} score the fastest.`;
+}
+function syllabus(T, c, pr) {
+  T.innerHTML = `<p class="muted">Every syllabus topic, with a tick when mastered (at least 12 answers and 80%+ recent accuracy). <b>Speed</b> compares average time per question with the exam pace target. <b>Performance</b> combines accuracy (75%) and speed (25%).</p>
+  ${Object.keys(SYLLABUS).map(s => `<section class="card s-${s}"><h3>${SUBJECTS[s].icon} ${SUBJECTS[s].name} ${pr.subjects.includes(s) ? '' : '<span class="chip c-new">Not in target exam</span>'}</h3><div class="scrollx"><table class="ptable"><thead><tr><th></th><th>Topic</th><th>Status</th><th class="num">Answered</th><th class="num">Accuracy</th><th class="num">Speed</th><th class="num">Performance</th><th>Completed</th></tr></thead><tbody>
+  ${SYLLABUS[s].filter(t => !t.writing).map(t => { const x = st.topicStats(c, t.id); return `<tr><td>${tick(x.complete)}</td><td><b>${t.title}</b><small class="d muted">${t.strand}</small></td><td>${statusChip(x)}</td><td class="num">${x.answered}</td><td class="num">${x.answered ? x.acc + '%' : '—'}</td><td class="num">${x.answered ? `${x.avgTime}s ${speedChip(x)}` : '—'}</td><td class="num">${x.answered ? bar(x.perf) + ' ' + x.perf : '—'}</td><td>${x.doneAt ? date(x.doneAt) : '—'}</td></tr>`; }).join('')}
+  </tbody></table></div></section>`).join('')}`;
+}
+function compare(T, c, pr) {
+  const co = st.cohortOverall(c); const rows = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id), k: st.cohort(c, t.id) }));
+  T.innerHTML = `<section class="card"><h3>How ${esc(c.name)} compares</h3><p class="muted">Compared with Studywise pupils in <b>Year ${c.year}</b> preparing for <b>${esc(pr.name)}</b>. All comparison data is anonymous. No child's name or school is ever shown to other families.</p>
+  ${co ? `<div class="vd">${ring(co.pct, { size: 96, label: co.pct + 'th' })}<div><b class="big">${co.pct >= 90 ? 'Top 10%' : co.pct >= 75 ? 'Above average' : co.pct >= 40 ? 'In line with peers' : 'Below average so far'}</b><p class="muted">Average percentile across practised topics, from about ${co.size.toLocaleString()} pupils in this cohort. Estimated standardised score: <b>${st.stdScore(co.pct)}</b>.</p>${percentileBar(co.pct)}</div></div>` : '<p>Comparisons appear once a few questions have been answered.</p>'}</section>
+  <section class="card"><h3>Topic-by-topic comparison</h3><div class="scrollx"><table class="ptable"><thead><tr><th>Topic</th><th class="num">${esc(c.name)} accuracy</th><th class="num">Cohort average</th><th class="num">${esc(c.name)} speed</th><th class="num">Cohort speed</th><th class="num">Percentile</th><th>Band</th></tr></thead><tbody>
+  ${rows.map(({ t, x, k }) => `<tr class="s-${t.subject}"><td><span class="sdot"></span> ${t.title}</td><td class="num">${x.answered ? x.acc + '%' : '—'}</td><td class="num">${k.mean}%</td><td class="num">${x.answered ? x.avgTime + 's' : '—'}</td><td class="num">${k.time}s</td><td class="num"><b>${k.pct ?? '—'}</b></td><td>${x.answered ? `<span class="chip ${k.pct >= 75 ? 'c-good' : k.pct >= 40 ? 'c-prog' : 'c-warn'}">${k.band}</span>` : '—'}</td></tr>`).join('')}
+  </tbody></table></div><p class="muted sm">Cohort figures update as more pupils in the same year group and exam complete each topic. Percentiles are only shown once your child has answered questions in that topic.</p></section>`;
+}
+const percentileBar = p => `<div class="pctbar" aria-label="Percentile ${p}"><div class="pz"><span>Below</span><span>Average</span><span>Above</span><span>Top 10%</span></div><div class="ptrack"><i style="left:${p}%"></i></div></div>`;
+
+function homework(T, c) {
+  const all = c.homework.slice().sort((a, b) => b.setAt - a.setAt);
+  const onTime = all.filter(h => st.hwStatus(h) === 'On time').length, late = all.filter(h => ['Late', 'Overdue'].includes(st.hwStatus(h))).length;
+  T.innerHTML = `<div class="kpis"><div><b>${all.filter(h => h.status !== 'done').length}</b><small>Open</small></div><div><b>${onTime}</b><small>On time</small></div><div><b class="${late ? 'bad' : ''}">${late}</b><small>Late / overdue</small></div><div><b>${all.filter(h => h.withinTime).length}</b><small>Within time limit</small></div></div>
+  <section class="card"><div class="row-between"><h3>Homework</h3><button class="btn primary sm" data-new>+ Set homework</button></div><p class="muted sm">Studywise automatically sets 2 homeworks at a time based on the weakest topics. You can add your own with a deadline and a time limit.</p>
+  <div class="scrollx"><table class="ptable"><thead><tr><th>Homework</th><th>Set by</th><th>Due</th><th class="num">Limit</th><th>Status</th><th class="num">Result</th></tr></thead><tbody>${all.map(h => { const s = st.hwStatus(h); return `<tr><td><b>${esc(h.title)}</b><small class="d muted">${h.topics.map(t => TOPICS[t].title).join(', ')}</small></td><td>${h.setBy === 'parent' ? 'You' : 'Studywise'}</td><td>${date(h.due, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td class="num">${h.mins} min</td><td><span class="chip ${s === 'On time' ? 'c-good' : s === 'Due' ? 'c-due' : 'c-bad'}">${s}</span></td><td class="num">${h.status === 'done' ? `${h.score}/${h.total} · ${Math.round(h.seconds / 60)}m${h.withinTime ? '' : ' ⏰'}` : '—'}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+  $('[data-new]', T).onclick = () => homeworkModal(c, []);
+}
+export function homeworkModal(c, preset) {
+  const pr = st.profile(c);
+  const m = modal(`<h2>Set homework for ${esc(c.name)}</h2><form class="form" data-f><label>Title<input name="title" required value="${preset.length ? esc(TOPICS[preset[0]].title) : ''}" placeholder="e.g. Fractions practice"></label>
+    <fieldset><legend>Topics</legend><div class="topicpick">${pr.subjects.map(s => `<div><b class="s-${s}">${SUBJECTS[s].name}</b>${SYLLABUS[s].filter(t => !t.writing).map(t => `<label class="chk"><input type="checkbox" name="t" value="${t.id}" ${preset.includes(t.id) ? 'checked' : ''}> ${t.title}</label>`).join('')}</div>`).join('')}</div></fieldset>
+    <div class="row3"><label>Questions<select name="n">${[5, 10, 15, 20].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Due in<select name="due">${[1, 2, 3, 5, 7].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} day${n > 1 ? 's' : ''} (7pm)</option>`).join('')}</select></label><label>Time limit<select name="mins">${[10, 15, 20, 30, 45].map(n => `<option ${n === 20 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <label>Note for ${esc(c.name)} (optional)<input name="note" maxlength="140"></label><p class="err" hidden></p><button class="btn primary">Set homework</button></form>`, { wide: true });
+  const f = m.el.querySelector('[data-f]');
+  f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); const topics = d.getAll('t'); if (!topics.length) { const p = f.querySelector('.err'); p.hidden = false; p.textContent = 'Pick at least one topic.'; return; }
+    st.setHomework(c, { title: d.get('title'), topics, n: +d.get('n'), dueDays: +d.get('due'), mins: +d.get('mins'), note: d.get('note'), setBy: 'parent' }); m.close(); toast(`📒 Homework set for ${esc(c.name)}`); go(`#/parent/child/${c.id}/homework`); };
+}
+function mocks(T, c) {
+  T.innerHTML = `<section class="card"><h3>Mock exam results</h3>${c.mocks.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Date</th><th>Exam</th><th class="num">Score</th><th class="num">%</th><th class="num">Est. standardised</th><th class="num">Percentile</th><th class="num">Time</th></tr></thead><tbody>${c.mocks.map(m => `<tr><td>${date(m.date)}</td><td>${esc(m.examName)}</td><td class="num">${m.correct}/${m.total}</td><td class="num">${m.pct}%</td><td class="num"><b>${m.std}</b></td><td class="num">${m.cohortPct}</td><td class="num">${Math.round(m.seconds / 60)}m</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${esc(c.name)} hasn't taken a mock yet. Mocks unlock in the pupil's "Mock exams" tab.</p>`}
+  <p class="muted sm">LO2 target: three consecutive mocks at or above the target score.</p></section>
+  ${c.writing && c.writing.length ? `<section class="card"><h3>✍️ Writing</h3>${c.writing.map(w => `<details class="rv"><summary><b>${esc(w.title)}</b> · ${w.words} words · ${date(w.date)} · ${w.status}</summary><div class="rv-b"><p class="pre">${esc(w.text)}</p></div></details>`).join('')}</section>` : ''}`;
+}
+function rewards(T, c) {
+  const f = st.family(); const goals = f.rewardGoals.filter(g => g.childId === c.id);
+  T.innerHTML = `<div class="two"><section class="card"><h3>🎁 Real-world reward goals</h3><p class="muted sm">Link a treat at home to coins earned in Studywise. ${esc(c.name)} sees the progress bar on their Rewards page.</p>
+    ${goals.map(g => `<div class="goal-row"><b>${esc(g.title)}</b>${bar(c.coins / g.coins * 100)}<small>${Math.min(c.coins, g.coins)} / ${g.coins} coins ${c.coins >= g.coins ? '— <b>Unlocked!</b>' : ''}</small></div>`).join('') || '<p class="muted">No goals yet.</p>'}
+    <form class="form inline" data-g><input name="title" placeholder="e.g. Trip to the zoo" required><select name="coins">${[500, 1000, 1500, 2500, 5000].map(n => `<option>${n}</option>`).join('')}</select><button class="btn primary sm">Add goal</button></form></section>
+  <section class="card"><h3>🏅 Badges (${c.badges.length}/${st.BADGES.length})</h3><div class="badges sm">${st.BADGES.map(b => `<div class="badge ${c.badges.includes(b.id) ? 'got' : ''}"><span>${b.icon}</span><b>${b.name}</b></div>`).join('')}</div><p>🪙 <b>${c.coins}</b> coins · 🏠 <b>${c.housePoints}</b> house points</p></section></div>`;
+  $('[data-g]', T).onsubmit = e => { e.preventDefault(); const d = new FormData(e.target); st.addRewardGoal(f, { childId: c.id, title: d.get('title'), coins: +d.get('coins') }); toast('🎁 Goal added'); rewards(T, c); };
+}
+function certificates(T, c) {
+  T.innerHTML = c.certificates.length ? `<div class="certgrid">${c.certificates.map(x => `<button class="certcard m-${(x.medal || '').toLowerCase()}" data-cert="${x.id}"><span class="cm">${{ Gold: '🥇', Silver: '🥈', Bronze: '🥉' }[x.medal] || '🏅'}</span><b>${esc(x.title)}</b><small>${date(x.date)} · ${x.type}</small></button>`).join('')}</div>` : `<div class="card"><p class="muted">No certificates yet.</p></div>`;
+  $$('[data-cert]', T).forEach(b => b.onclick = () => showCert(c.certificates.find(x => x.id === b.dataset.cert)));
+}
+function settings(T, c) {
+  T.innerHTML = `<section class="card">${childForm(c)}</section><section class="card danger-zone"><h3>Remove child</h3><p class="muted sm">This deletes ${esc(c.name)}'s progress permanently.</p><button class="btn danger sm" data-del>Remove ${esc(c.name)}</button></section>`;
+  bindChildForm(T, c);
+  $('[data-del]', T).onclick = () => { if (confirm(`Permanently delete ${c.name}'s account and progress?`)) { st.removeChild(c.id); toast('Removed'); go('#/parent'); } };
+}
+
+/* ---------- add / edit child ---------- */
+function childForm(c) {
+  const ex = c ? c.exams : []; const sch = c ? c.schools : [];
+  return `<form class="form childform" data-cf><h2>${c ? 'Edit ' + esc(c.name) : 'Add a child'}</h2>
+  <div class="row3"><label>First name<input name="name" required value="${c ? esc(c.name) : ''}" maxlength="30"></label><label>School year (now)<select name="year">${[3, 4, 5, 6].map(y => `<option value="${y}" ${(c ? c.year : 5) === y ? 'selected' : ''}>Year ${y}</option>`).join('')}</select></label></div>
+  <fieldset><legend>Avatar</legend><div class="avpick">${st.AVATARS.map(a => `<label><input type="radio" name="avatar" value="${a}" ${(c ? c.avatar : st.AVATARS[0]) === a ? 'checked' : ''}><span>${a}</span></label>`).join('')}</div></fieldset>
+  <fieldset><legend>Target schools</legend><p class="muted sm">Pick the schools you're considering and we'll match each one to its exam. <b>Not sure yet?</b> Leave this empty and your child gets the All-Rounder plan, which prepares them for any 11+.</p>
+    <div class="schoolpick">${SCHOOLS.map(s => `<label class="chk"><input type="checkbox" name="school" value="${esc(s.name)}" data-exam="${s.exam}" ${sch.includes(s.name) ? 'checked' : ''}> ${esc(s.name)} <small class="muted">${EXAMS[s.exam].name}</small></label>`).join('')}</div>
+    <label>Other school (type its name)<input name="other" placeholder="e.g. St Olave's Grammar School"></label></fieldset>
+  <fieldset><legend>Exams to prepare for</legend><div class="exampick">${Object.entries(EXAMS).map(([id, e]) => `<label class="examopt"><input type="checkbox" name="exam" value="${id}" ${ex.includes(id) ? 'checked' : ''}><span><b>${esc(e.name)}</b><small>${esc(e.board)} · ${e.subjects.map(s => SUBJECTS[s].short).join(', ')}</small></span></label>`).join('')}</div><p class="muted sm" data-exhint></p></fieldset>
+  <div class="row3"><label>Child PIN (optional, 4 digits)<input name="pin" inputmode="numeric" maxlength="4" pattern="\\d{4}" value="${c ? esc(c.pin) : ''}" placeholder="Stops siblings logging in as each other"></label><label>Daily goal<select name="daily">${[15, 20, 30, 45, 60].map(m => `<option value="${m}" ${(c ? c.dailyMins : 30) === m ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></label></div>
+  <p class="err" hidden></p><button class="btn primary">${c ? 'Save changes' : 'Create plan'}</button></form>`;
+}
+function bindChildForm(root, c) {
+  const f = $('[data-cf]', root); const hint = $('[data-exhint]', f);
+  const sync = () => { const exs = new Set($$('input[name=exam]:checked', f).map(i => i.value)); $$('input[name=school]:checked', f).forEach(i => exs.add(i.dataset.exam)); exs.delete('universal'); hint.innerHTML = exs.size ? `Plan covers: <b>${[...exs].map(e => EXAMS[e].name).join(' + ')}</b>` : '<b>All-Rounder plan</b>: the best preparation when schools aren\'t decided.'; };
+  $$('input[name=school]', f).forEach(i => i.onchange = () => { if (i.checked) $(`input[name=exam][value="${i.dataset.exam}"]`, f).checked = true; sync(); });
+  $$('input[name=exam]', f).forEach(i => i.onchange = sync); sync();
+  f.onsubmit = e => {
+    e.preventDefault(); const d = new FormData(f); const exs = [...new Set(d.getAll('exam'))]; const schools = d.getAll('school'); if (d.get('other')) schools.push(d.get('other').trim());
+    const data = { name: d.get('name'), year: +d.get('year'), avatar: d.get('avatar'), pin: d.get('pin') || '', exams: exs.length ? exs : ['universal'], schools, dailyMins: +d.get('daily') };
+    if (c) { st.updateChild(c.id, data); c.today = null; toast('Saved ✓'); return go('#/parent/child/' + c.id); }
+    const s = st.seatInfo(); if (s.free <= 0) return siblingUpsell(data);
+    const k = st.addChild(data); st.updateChild(k.id, { dailyMins: data.dailyMins }); toast(`🎉 ${esc(k.name)}'s plan is ready`); go('#/parent/child/' + k.id);
+  };
+}
+export function addChildPage(root) { root.innerHTML = `${nav('add')}<section class="card">${childForm(null)}</section>`; bindChildForm(root, null); }
+function siblingUpsell(data) {
+  const f = st.family(); const p = f.plan; const cyc = p.cycle;
+  const fromSolo = p.tier === 'solo';
+  const add = fromSolo ? `Move to the <b>Family plan</b> (${st.money(st.PLANS.family[cyc])}/${cyc === 'yearly' ? 'year' : 'month'}, includes 2 children)` : `Add a sibling for <b>${st.money(st.SIBLING[cyc])}/${cyc === 'yearly' ? 'year' : 'month'}</b>`;
+  const m = modal(`<h2>Add ${esc(data.name)} to your family</h2><p>Your plan has ${st.seatInfo().seats} child place${st.seatInfo().seats > 1 ? 's' : ''}, and ${st.seatInfo().seats > 1 ? 'they are' : 'it is'} all in use.</p><p>${add}. ${p.status === 'trial' ? 'You won\'t be charged until your free trial ends.' : 'We\'ll charge the difference pro rata today.'}</p><div class="cta"><button class="btn primary" data-yes>Confirm & add ${esc(data.name)}</button><button class="btn" data-no>Cancel</button></div>`);
+  m.el.querySelector('[data-no]').onclick = m.close;
+  m.el.querySelector('[data-yes]').onclick = () => {
+    if (fromSolo) p.tier = 'family'; else { if (p.extraSeats >= st.SIBLING.max) { toast('Maximum family size reached', 'bad'); return; } p.extraSeats++; }
+    if (p.status !== 'trial') f.invoices.unshift({ id: 'INV-' + (1001 + f.invoices.length), date: Date.now(), amount: fromSolo ? st.PLANS.family[cyc] - st.PLANS.solo[cyc] : st.SIBLING[cyc], desc: fromSolo ? 'Upgrade to Family plan (pro rata)' : `Sibling seat for ${data.name} (pro rata)`, method: p.method ? p.method.label : '—', status: 'Paid' });
+    st.persist(); const k = st.addChild(data); m.close(); toast(`🎉 ${esc(k.name)} added to your family`); go('#/parent/child/' + k.id);
+  };
+}
+
+/* ---------- billing ---------- */
+export function billing(root) {
+  const f = st.family(); const p = f.plan; const s = st.seatInfo();
+  const cur = st.quote(p.tier, p.cycle, p.extraSeats, p.addOns);
+  root.innerHTML = `${nav('billing')}<div class="page-h"><p class="eyebrow">Plan & billing</p><h1>Your subscription</h1></div>
+  <section class="card plan-now"><div><p class="eyebrow">Current plan</p><h2>${st.PLANS[p.tier].name} · ${p.cycle === 'yearly' ? 'Yearly' : 'Monthly'} <span class="chip ${p.status === 'active' ? 'c-good' : p.status === 'trial' ? 'c-due' : 'c-warn'}">${{ trial: 'Free trial', active: 'Active', cancelling: 'Cancelled — ends ' + date(p.cancelAt) }[p.status]}</span></h2>
+    <p class="muted">${s.used} of ${s.seats} child place${s.seats > 1 ? 's' : ''} used${p.extraSeats ? ` (includes ${p.extraSeats} extra sibling${p.extraSeats > 1 ? 's' : ''})` : ''} · ${p.status === 'trial' ? `Trial ends ${date(p.trialEnds)}` : `Renews ${date(p.renews, { day: 'numeric', month: 'long', year: 'numeric' })}`} · ${p.method ? esc(p.method.label) : 'No payment method yet'}</p>
+    <p><b>${st.money(cur.base + cur.sib + cur.recurring)}</b> per ${p.cycle === 'yearly' ? 'year' : 'month'}${p.addOns.length ? ` · add-ons: ${p.addOns.map(a => st.ADDONS.find(x => x.id === a).name).join(', ')}` : ''}</p></div>
+    <div class="cta">${p.status === 'cancelling' ? '<button class="btn primary" data-resume>Resume plan</button>' : p.status === 'active' ? '<button class="btn ghost" data-cancel>Cancel plan</button>' : ''}</div></section>
+  ${planPicker(p)}
+  <section class="card"><h3>Invoices</h3>${f.invoices.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Invoice</th><th>Date</th><th>Description</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${f.invoices.map(i => `<tr><td>${i.id}</td><td>${date(i.date, { day: 'numeric', month: 'short', year: 'numeric' })}</td><td>${esc(i.desc)}</td><td>${esc(i.method)}</td><td class="num">${st.money(i.amount)}</td><td><span class="chip c-good">${i.status}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No invoices yet.</p>'}
+  <p class="muted sm">✓ Cancel any time in two clicks. ✓ Reminder email 3 days before every renewal. ✓ Full refund within 14 days of any charge. ✓ We never switch you to a yearly plan without your say-so.</p></section>`;
+  bindPicker(root, f);
+  const c = $('[data-cancel]', root); c && (c.onclick = () => { if (confirm('Cancel your plan? Your children keep full access until the end of the current period.')) { st.cancelPlan(f); toast('Plan cancelled. No further charges.'); billing(root); } });
+  const r = $('[data-resume]', root); r && (r.onclick = () => { st.resumePlan(f); toast('Welcome back! Plan resumed.'); billing(root); });
+}
+export function planPicker(p) {
+  return `<section class="card picker" data-picker><h3>Choose or change your plan</h3>
+  <div class="cycle" role="radiogroup" aria-label="Billing cycle"><label><input type="radio" name="cycle" value="monthly" ${p.cycle === 'monthly' ? 'checked' : ''}><span>Monthly</span></label><label><input type="radio" name="cycle" value="yearly" ${p.cycle === 'yearly' ? 'checked' : ''}><span>Yearly <em>save up to 34%</em></span></label></div>
+  <div class="tiers">${Object.entries(st.PLANS).map(([id, pl]) => `<label class="tier"><input type="radio" name="tier" value="${id}" ${p.tier === id ? 'checked' : ''}><span><b>${pl.name}</b><span class="price" data-price="${id}"></span><small>${pl.blurb}</small><ul class="ticks sm"><li>All 4 subjects, full syllabus</li><li>Animated lessons & explanations</li><li>Homework, mocks & certificates</li><li>Parent dashboard & cohort comparison</li>${id === 'family' ? '<li><b>Add siblings for ' + st.money(st.SIBLING.monthly) + '/mo</b></li>' : ''}</ul></span></label>`).join('')}</div>
+  <div class="sibrow" data-sibrow><label>Extra siblings (beyond 2)<select name="extra">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${p.extraSeats === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label><span class="muted sm" data-sibprice></span></div>
+  <h4>Add-ons (optional)</h4><div class="addons">${st.ADDONS.map(a => `<label class="addon"><input type="checkbox" name="addon" value="${a.id}" ${p.addOns.includes(a.id) ? 'checked' : ''}><span><b>${a.name}</b> <em>${st.money(a.price)}${a.per === 'month' ? '/mo' : ' one-off'}</em><small>${a.detail}</small></span></label>`).join('')}</div>
+  <div class="summary" data-summary></div><button class="btn primary big-btn" data-checkout>Continue to payment</button></section>`;
+}
+export function bindPicker(root, f) {
+  const box = $('[data-picker]', root); const get = () => ({ tier: $('input[name=tier]:checked', box).value, cycle: $('input[name=cycle]:checked', box).value, extraSeats: +$('select[name=extra]', box).value, addOns: $$('input[name=addon]:checked', box).map(i => i.value) });
+  const upd = () => { const o = get(); const q = st.quote(o.tier, o.cycle, o.extraSeats, o.addOns); const per = o.cycle === 'yearly' ? 'year' : 'month';
+    Object.keys(st.PLANS).forEach(id => { $(`[data-price="${id}"]`, box).innerHTML = `${st.money(st.PLANS[id][o.cycle])}<small>/${per}</small>${o.cycle === 'yearly' ? `<em>${st.money(st.PLANS[id].yearly / 12)}/mo equivalent</em>` : ''}`; });
+    $('[data-sibrow]', box).hidden = o.tier !== 'family'; $('[data-sibprice]', box).textContent = `${st.money(st.SIBLING[o.cycle])} per extra sibling per ${per}`;
+    $('[data-summary]', box).innerHTML = `<div><span>${st.PLANS[o.tier].name} plan (${o.cycle})</span><b>${st.money(q.base)}</b></div>${q.sib ? `<div><span>${o.extraSeats} extra sibling${o.extraSeats > 1 ? 's' : ''}</span><b>${st.money(q.sib)}</b></div>` : ''}${q.recurring ? `<div><span>Monthly add-ons${o.cycle === 'yearly' ? ' × 12' : ''}</span><b>${st.money(q.recurring)}</b></div>` : ''}${q.oneOff ? `<div><span>One-off add-ons</span><b>${st.money(q.oneOff)}</b></div>` : ''}<div class="tot"><span>Total today${f && f.plan.status === 'trial' ? ' (after free trial)' : ''}</span><b>${st.money(q.total)}</b></div>${q.saving > 0 ? `<p class="good sm">You save ${st.money(q.saving)} a year compared with monthly.</p>` : ''}<p class="muted sm">Places for ${q.seats} child${q.seats > 1 ? 'ren' : ''}.</p>`; };
+  box.addEventListener('change', upd); upd();
+  $('[data-checkout]', box).onclick = () => { const o = get(); if (f && st.quote(o.tier, o.cycle, o.extraSeats).seats < f.children.length) return toast(`You have ${f.children.length} children: choose a plan with enough places.`, 'bad'); checkout(o, f); };
+}
+const luhn = n => { const d = n.replace(/\D/g, ''); if (d.length < 13) return false; let s = 0; for (let i = 0; i < d.length; i++) { let x = +d[d.length - 1 - i]; if (i % 2) { x *= 2; if (x > 9) x -= 9; } s += x; } return s % 10 === 0; };
+export function checkout(o, f) {
+  const q = st.quote(o.tier, o.cycle, o.extraSeats, o.addOns);
+  const m = modal(`<h2>Secure checkout</h2><p class="muted">${st.PLANS[o.tier].name} plan, ${o.cycle} · <b>${st.money(q.total)}</b>${f.plan.status === 'trial' ? ' (first charge after your free trial)' : ''}</p>
+  <div class="paymethods" role="radiogroup">${st.PAY_METHODS.filter(pm => pm.id !== 'klarna' || o.cycle === 'yearly').map((pm, i) => `<label class="pm"><input type="radio" name="pm" value="${pm.id}" ${i === 0 ? 'checked' : ''}><span><b>${pm.name}</b><small>${pm.icons}</small></span></label>`).join('')}</div>
+  <form class="form" data-pay><div data-card><label>Name on card<input name="cn" autocomplete="cc-name" required></label><label>Card number<input name="num" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" required></label><div class="row3"><label>Expiry<input name="exp" placeholder="MM/YY" autocomplete="cc-exp" required></label><label>CVC<input name="cvc" inputmode="numeric" maxlength="4" autocomplete="cc-csc" required></label><label>Postcode<input name="pc" autocomplete="postal-code" required></label></div></div>
+  <div data-dd hidden><label>Account holder<input name="ah"></label><div class="row3"><label>Sort code<input name="sc" placeholder="00-00-00"></label><label>Account number<input name="an" inputmode="numeric" maxlength="8"></label></div><p class="muted sm">Protected by the Direct Debit Guarantee.</p></div>
+  <div data-wallet hidden><p class="muted">You'll confirm in the ${'<span data-wname></span>'} window.</p></div>
+  <p class="err" hidden></p><button class="btn primary big-btn">Pay ${st.money(q.total)}${f.plan.status === 'trial' ? ' after trial' : ''}</button><p class="muted sm">🔒 Payments are processed by Stripe. Studywise never stores full card numbers. Demo mode: use 4242 4242 4242 4242.</p></form>`);
+  const el = m.el; const form = el.querySelector('[data-pay]');
+  const sync = () => { const v = el.querySelector('input[name=pm]:checked').value; el.querySelector('[data-card]').hidden = v !== 'card'; el.querySelector('[data-dd]').hidden = v !== 'dd'; el.querySelector('[data-wallet]').hidden = ['card', 'dd'].includes(v); el.querySelector('[data-wname]').textContent = st.PAY_METHODS.find(x => x.id === v).name; $$('[data-card] input', el).forEach(i => i.required = v === 'card'); $$('[data-dd] input', el).forEach(i => i.required = v === 'dd'); };
+  el.addEventListener('change', e => e.target.name === 'pm' && sync()); sync();
+  form.onsubmit = async e => {
+    e.preventDefault(); const d = new FormData(form); const v = el.querySelector('input[name=pm]:checked').value; const err = form.querySelector('.err'); err.hidden = true; let label;
+    if (v === 'card') { if (!luhn(d.get('num'))) { err.hidden = false; err.textContent = 'That card number doesn\'t look right.'; return; } if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(d.get('exp'))) { err.hidden = false; err.textContent = 'Expiry should look like 08/28.'; return; } label = `Card •••• ${d.get('num').replace(/\D/g, '').slice(-4)}`; }
+    else if (v === 'dd') { if (!/^\d{2}-?\d{2}-?\d{2}$/.test(d.get('sc')) || !/^\d{8}$/.test(d.get('an'))) { err.hidden = false; err.textContent = 'Please check the sort code and 8-digit account number.'; return; } label = `Direct Debit ••${d.get('an').slice(-4)}`; }
+    else label = st.PAY_METHODS.find(x => x.id === v).name;
+    // Real deployments: POST to /api/checkout which creates a Stripe Checkout Session (see server/server.js).
+    try { const r = await fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...o, method: v }) }); if (r.ok) { const j = await r.json(); if (j.url) { location.href = j.url; return; } } } catch (x) { /* static hosting: demo mode */ }
+    st.subscribe(f, { ...o, method: { type: v, label } }); m.close(); toast('✅ Payment confirmed — thank you!', 'gold'); go('#/parent/billing');
+  };
+}

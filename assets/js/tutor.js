@@ -1,0 +1,122 @@
+// "Pip" — the animated child tutor. Builds short (< 6 min) animated video lessons from syllabus content
+// and plays them with speech (Web Speech API, child-pitched voice), captions, pop-ups and confetti.
+import { esc, strip, pick } from './util.js';
+
+const MAX_SECONDS = 6 * 60;
+export const PIP_SVG = (cls = '') => `
+<svg class="pip ${cls}" viewBox="0 0 200 240" aria-hidden="true">
+  <g class="pip-body"><path d="M40 240 Q44 170 100 165 Q156 170 160 240Z" class="pip-shirt"/><path d="M88 190 l12 -10 l12 10 l-5 14 h-14z" class="pip-star"/></g>
+  <g class="pip-arm"><path d="M150 200 Q178 178 172 140" class="pip-limb"/><circle cx="172" cy="136" r="11" class="pip-skin"/></g>
+  <g class="pip-headg">
+    <circle cx="100" cy="98" r="62" class="pip-skin"/>
+    <path d="M38 92 Q40 34 100 32 Q164 32 162 94 Q150 62 118 58 Q128 72 112 74 Q100 56 72 66 Q56 72 38 92Z" class="pip-hair"/>
+    <g class="pip-eyes"><ellipse cx="78" cy="100" rx="8" ry="10" class="pip-eye"/><ellipse cx="122" cy="100" rx="8" ry="10" class="pip-eye"/><circle cx="81" cy="96" r="3" class="pip-glint"/><circle cx="125" cy="96" r="3" class="pip-glint"/></g>
+    <circle cx="62" cy="122" r="9" class="pip-cheek"/><circle cx="138" cy="122" r="9" class="pip-cheek"/>
+    <g class="pip-mouth"><path d="M84 128 Q100 146 116 128 Q100 136 84 128Z" class="pip-lips"/></g>
+  </g>
+</svg>`;
+
+const SPOKEN = [[/×/g, ' times '], [/÷/g, ' divided by '], [/−/g, ' minus '], [/(\d)\s*-\s*(\d)/g, '$1 minus $2'], [/=/g, ' equals '], [/°/g, ' degrees'], [/²/g, ' squared'], [/³/g, ' cubed'], [/%/g, ' percent'], [/(\d)\/(\d)/g, '$1 over $2'], [/→/g, ' becomes '], [/✓/g, ''], [/£(\d+)/g, '$1 pounds'], [/\bcm²/g, ' square centimetres'], [/\bcm³/g, ' cubic centimetres'], [/\be\.g\./g, 'for example']];
+export const speakable = h => SPOKEN.reduce((s, [a, b]) => s.replace(a, b), strip(h)).replace(/\s+/g, ' ').trim();
+
+/* ---------- video builders ---------- */
+const POPS = ['⭐', '🌟', '✨', '💡', '🎉', '🧠', '🚀', '👏'];
+export function lessonVideo(topic, example) {
+  const sc = [];
+  sc.push({ mood: 'wave', title: topic.title, show: `<div class="v-title"><small>${esc(topic.strand || '')}</small><h2>${esc(topic.title)}</h2></div>`, say: `Hi! I'm Pip, your Studywise buddy! Today we're learning ${topic.title}. Let's go!`, pop: '👋' });
+  topic.lesson.ideas.forEach((idea, i) => sc.push({ mood: i % 2 ? 'think' : 'happy', title: `Big idea ${i + 1}`, show: `<div class="v-idea"><span class="v-num">${i + 1}</span><p>${idea}</p></div>`, say: speakable(idea), pop: POPS[i % POPS.length] }));
+  if (example) {
+    sc.push({ mood: 'think', title: 'Let\'s try one together', show: `<div class="v-q">${example.visualHtml || ''}<div class="v-qp">${example.prompt}</div></div>`, say: `Let's try one together. ${speakable(example.prompt)}`, pop: '🤔' });
+    example.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: `<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, say: speakable(st) }));
+    sc.push({ mood: 'wow', title: 'The answer', show: `<div class="v-ans">Answer: <b>${esc(strip(example.answerLabel || example.answer))}</b></div>`, say: `So the answer is ${speakable(example.answerLabel || example.answer)}. Brilliant!`, confetti: true, pop: '🎉' });
+  }
+  sc.push({ mood: 'happy', title: 'Top tip', show: `<div class="v-tip"><b>Top tip</b><p>${topic.lesson.tip}</p></div>`, say: `Here's my top tip. ${speakable(topic.lesson.tip)}`, pop: '💡' });
+  sc.push({ mood: 'wave', title: 'You\'ve got this', show: `<div class="v-title"><h2>You've got this! 🙌</h2><small>Now try some practice questions.</small></div>`, say: `You've got this! Now let's try some practice questions. See you soon!`, pop: '🙌' });
+  return trim(sc);
+}
+export function fixVideo(topic, q, given) {
+  const sc = [];
+  sc.push({ mood: 'happy', title: 'Let\'s fix it together', show: `<div class="v-title"><small>${esc(topic.title)}</small><h2>Mistakes help us learn! 💪</h2></div>`, say: `Ooh, that one was tricky! Don't worry, mistakes help your brain grow. Let's fix it together.`, pop: '💪' });
+  sc.push({ mood: 'think', title: 'The question', show: `<div class="v-q">${q.visualHtml || ''}<div class="v-qp">${q.prompt}</div>${given != null && !q.pics ? `<div class="v-given">You answered: <s>${esc(strip(given))}</s></div>` : ''}</div>`, say: `Here's the question. ${speakable(q.prompt)}`, pop: '🔍' });
+  sc.push({ mood: 'think', title: 'Remember the foundation', show: `<div class="v-idea"><span class="v-num">💡</span><p>${topic.lesson.ideas[0]}</p></div>`, say: `First, remember the foundation. ${speakable(topic.lesson.ideas[0])}` });
+  q.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: `<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, say: speakable(st) }));
+  sc.push({ mood: 'wow', title: 'The answer', show: `<div class="v-ans">${q.pics ? 'The correct figure:' : 'Correct answer:'} <b>${q.pics ? q.answer : esc(strip(q.answerLabel || q.answer))}</b></div>`, say: q.pics ? `And that's the correct figure. Nice work sticking with it!` : `So the correct answer is ${speakable(q.answerLabel || q.answer)}. Nice work sticking with it!`, confetti: true, pop: '🎉' });
+  sc.push({ mood: 'wave', title: 'Top tip', show: `<div class="v-tip"><b>Remember next time</b><p>${topic.lesson.tip}</p></div>`, say: `Remember next time: ${speakable(topic.lesson.tip)} You've got this!`, pop: '🌟' });
+  return trim(sc);
+}
+export const estSeconds = scenes => Math.round(scenes.reduce((t, s) => t + Math.max(4, s.say.split(/\s+/).length / 2.6 + 1.2), 0));
+function trim(sc) { while (estSeconds(sc) > MAX_SECONDS && sc.length > 4) sc.splice(sc.length - 3, 1); return sc; }
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+/* ---------- voice ---------- */
+let voice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices(); if (!vs.length) return null;
+  const pref = ['Google UK English Female', 'Serena', 'Kate', 'Martha', 'Libby', 'Sonia', 'Maisie', 'Samantha', 'Karen', 'Female'];
+  for (const p of pref) { const v = vs.find(v => v.name.includes(p) && v.lang.startsWith('en')); if (v) return v; }
+  return vs.find(v => v.lang === 'en-GB') || vs.find(v => v.lang.startsWith('en')) || vs[0];
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) { speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); }; voice = pickVoice(); }
+
+/* ---------- player ---------- */
+export function playVideo(scenes, { title = 'Lesson', onClose } = {}) {
+  const total = estSeconds(scenes);
+  const el = document.createElement('div'); el.className = 'vmodal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<div class="vplayer">
+    <div class="vtop"><b>🎬 ${esc(title)}</b><span class="vlen">${mmss(total)}</span><button class="vx" aria-label="Close video">✕</button></div>
+    <div class="vstage"><div class="vboard"><div class="vchalk"></div></div><div class="vpip">${PIP_SVG()}</div><div class="vpops"></div><div class="vconf"></div>
+      <div class="vcap" aria-live="polite"></div><button class="vbig" aria-label="Play">▶</button></div>
+    <div class="vbar"><div class="vprog"><i></i>${scenes.map((_, i) => `<span style="left:${scenes.slice(0, i).reduce((t, s) => t + estSeconds([s]), 0) / total * 100}%"></span>`).join('')}</div></div>
+    <div class="vctl"><button class="vb vprev" aria-label="Previous scene">⏮</button><button class="vb vplay" aria-label="Play">▶</button><button class="vb vnext" aria-label="Next scene">⏭</button>
+      <span class="vscene"></span><span class="vsp"></span>
+      <label class="vtog"><input type="checkbox" class="vcc" checked> Captions</label><label class="vtog"><input type="checkbox" class="vvoice" checked> Voice</label>
+      <select class="vrate" aria-label="Speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select></div></div>`;
+  document.body.appendChild(el); document.body.classList.add('noscroll');
+  const $ = s => el.querySelector(s);
+  let i = 0, playing = false, timer = null, startedAt = 0, token = 0;
+  const hasTTS = 'speechSynthesis' in window;
+  if (!hasTTS) { $('.vvoice').checked = false; $('.vvoice').disabled = true; }
+  function render() {
+    const s = scenes[i]; const pip = $('.vpip .pip'); pip.dataset.mood = s.mood || 'happy';
+    $('.vchalk').innerHTML = `<div class="vscene-t">${esc(s.title || '')}</div><div class="vshow">${s.show}</div>`;
+    $('.vcap').textContent = s.say; $('.vcap').hidden = !$('.vcc').checked;
+    $('.vscene').textContent = `${i + 1} / ${scenes.length}`;
+    const before = scenes.slice(0, i).reduce((t, x) => t + estSeconds([x]), 0); $('.vprog i').style.width = (before / total * 100) + '%';
+    if (s.pop) { const p = document.createElement('span'); p.className = 'vpop'; p.textContent = s.pop; p.style.left = (55 + Math.random() * 35) + '%'; p.style.top = (8 + Math.random() * 30) + '%'; $('.vpops').appendChild(p); setTimeout(() => p.remove(), 2600); }
+    if (s.confetti) confetti($('.vconf'));
+  }
+  function speak() {
+    const s = scenes[i]; const my = ++token; const pip = $('.vpip .pip'); pip.classList.add('talking');
+    const minMs = Math.max(2500, s.say.split(/\s+/).length / 3.4 * 1000 / (+$('.vrate').value));
+    // If speech ends suspiciously early (no voice installed, muted engine), keep the scene up long enough to read.
+    const done = () => { if (my !== token) return; const left = minMs - (Date.now() - startedAt); if (left > 120) { timer = setTimeout(() => { startedAt -= left; done(); }, left); return; } pip.classList.remove('talking'); if (playing) { if (i < scenes.length - 1) { i++; render(); timer = setTimeout(speak, 450); } else { playing = false; ui(); $('.vprog i').style.width = '100%'; } } };
+    const rate = +$('.vrate').value; startedAt = Date.now();
+    if (hasTTS && $('.vvoice').checked) {
+      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s.say); voice = voice || pickVoice(); if (voice) u.voice = voice;
+      u.pitch = 1.65; u.rate = 1.02 * rate; u.lang = 'en-GB'; u.onend = done; u.onerror = done;
+      // Fallback in case the browser never fires onend
+      const ms = Math.max(3000, s.say.split(/\s+/).length / 2.4 * 1000 / rate) + 4000; timer = setTimeout(() => { if (my === token && speechSynthesis.speaking === false) done(); }, ms);
+      speechSynthesis.speak(u);
+    } else timer = setTimeout(done, Math.max(3200, s.say.split(/\s+/).length / 2.6 * 1000 / rate + 800));
+  }
+  function stop() { token++; clearTimeout(timer); if (hasTTS) speechSynthesis.cancel(); $('.vpip .pip').classList.remove('talking'); }
+  function ui() { $('.vplay').textContent = playing ? '⏸' : '▶'; $('.vplay').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('.vbig').hidden = playing; }
+  function play() { playing = true; ui(); speak(); }
+  function pause() { playing = false; stop(); ui(); }
+  function go(d) { stop(); i = Math.max(0, Math.min(scenes.length - 1, i + d)); render(); if (playing) speak(); }
+  function close() { pause(); el.remove(); document.body.classList.remove('noscroll'); document.removeEventListener('keydown', key); onClose && onClose(); }
+  const key = e => { if (e.key === 'Escape') close(); if (e.key === ' ' && e.target.tagName !== 'SELECT') { e.preventDefault(); playing ? pause() : play(); } if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
+  document.addEventListener('keydown', key);
+  $('.vplay').onclick = () => playing ? pause() : play(); $('.vbig').onclick = play;
+  $('.vprev').onclick = () => go(-1); $('.vnext').onclick = () => go(1); $('.vx').onclick = close;
+  $('.vcc').onchange = () => { $('.vcap').hidden = !$('.vcc').checked; };
+  $('.vvoice').onchange = () => { if (playing) { stop(); speak(); } };
+  el.addEventListener('click', e => { if (e.target === el) close(); });
+  render(); ui(); $('.vbig').focus();
+  return { close };
+}
+export function confetti(host, n = 60) {
+  const cols = ['#FFC23D', '#E8553A', '#0E9488', '#5B55D6', '#2E9BFF', '#FF6FB5'];
+  for (let k = 0; k < n; k++) { const c = document.createElement('i'); c.style.left = Math.random() * 100 + '%'; c.style.background = pick(cols); c.style.animationDelay = Math.random() * .5 + 's'; c.style.animationDuration = 1.6 + Math.random() * 1.4 + 's'; c.style.transform = `rotate(${Math.random() * 360}deg)`; host.appendChild(c); setTimeout(() => c.remove(), 3600); }
+}
