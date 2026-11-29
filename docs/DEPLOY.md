@@ -28,7 +28,17 @@ HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it
 
 Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries and AI plan explanations. Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
 
-## 4. Back up the database
+## 4. Monthly report emails
+
+On the 1st of each month (from 7am, server time), the server builds last month's report for every child. It shows what went well, areas to work on, subject progress and next month's focus. The report appears in the parent dashboard (child report → Monthly reports) and is emailed to the parent's account address. Parents can switch the emails off in Plan & billing → Email settings, or send any report to themselves at any time.
+
+Emails are sent through [Resend](https://resend.com):
+- Create an account, verify your sending domain, and create an API key.
+- Set  and .
+
+Without a key, reports are still built and shown on the dashboard, and marked "email not configured". If the server was off on the 1st, it catches up the next time it runs, and never sends a report twice.
+
+## 5. Back up the database
 
 The whole database is one file. Back it up daily, for example:
 
@@ -38,7 +48,7 @@ node --no-warnings -e "const {DatabaseSync}=require('node:sqlite');new DatabaseS
 
 When you outgrow a single server (thousands of concurrent families), move to Postgres. All SQL lives in `server/app.js` and `server/db.js`.
 
-## 5. Go live checklist
+## 6. Go live checklist
 
 - [ ] Business name set, payment methods chosen, Stripe account activated for live payments
 - [ ] `npm run stripe:setup` run with the **live** key
@@ -46,6 +56,7 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 - [ ] `PUBLIC_URL` is your https domain
 - [ ] Privacy policy, terms and a children's data (UK GDPR / Age Appropriate Design Code) review done
 - [ ] Daily database backups scheduled
+- [ ] Resend domain verified and  /  set for monthly report emails
 
 ## What's stored where
 

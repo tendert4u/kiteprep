@@ -352,6 +352,12 @@ export async function aiInsights(c, kind = 'report') {
     plan: c.plan ? { phases: c.plan.phases.map(p => `${p.label} (${p.weeks} wk)`), sessionsPerWeek: c.plan.stats.sessionsPerWeek, fits: c.plan.stats.fits } : null };
   const res = await api.call('POST', 'api/ai/insights', { facts }); c.ai = { ...(c.ai || {}), [kind]: { ...res, at: Date.now() } }; persist(); return res;
 }
+/* Monthly reports: built in the browser (preview) or on the server, where they are also saved and emailed. */
+export async function listReports(c) { if (MODE !== 'server') return { reports: [], email: false }; await flush(); return api.call('GET', `api/reports?childId=${encodeURIComponent(c.id)}`); }
+export async function generateReport(c, month) { await flush(); return (await api.call('POST', 'api/reports/generate', { childId: c.id, month })).report; }
+export async function emailReport(c, month) { await flush(); return api.call('POST', 'api/reports/email', { childId: c.id, month }); }
+export async function setEmailReports(on) { const f = family(); f.emailReports = on; if (MODE === 'server') await api.call('PUT', 'api/family', { emailReports: on }); else persist(); }
+export const emailReportsOn = () => family()?.emailReports !== false;
 /* Server billing — Stripe Checkout, subscription changes and the customer portal. */
 export async function billingCheckout(choice) { await flush(); return api.call('POST', 'api/billing/checkout', choice); }
 export async function billingChange(choice) { return hydrateFamily(await api.call('POST', 'api/billing/change', choice)); }

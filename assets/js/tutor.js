@@ -60,6 +60,16 @@ function pickVoice() {
 }
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) { speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); }; voice = pickVoice(); }
 
+/** Speak with Pip's voice. Returns false when this browser has no speech support. */
+export const soundSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+export function say(text, { onstart, onend, rate = 1 } = {}) {
+  if (!soundSupported()) return false;
+  try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { /* ignore */ }
+  const u = new SpeechSynthesisUtterance(text); voice = voice || pickVoice(); if (voice) u.voice = voice;
+  u.pitch = 1.65; u.rate = 1.02 * rate; u.lang = 'en-GB'; if (onstart) u.onstart = onstart; if (onend) { u.onend = onend; u.onerror = onend; }
+  speechSynthesis.speak(u); return true;
+}
+
 /* ---------- player ---------- */
 export function playVideo(scenes, { title = 'Lesson', onClose } = {}) {
   const total = estSeconds(scenes);
@@ -67,17 +77,17 @@ export function playVideo(scenes, { title = 'Lesson', onClose } = {}) {
   el.innerHTML = `<div class="vplayer">
     <div class="vtop"><b>🎬 ${esc(title)}</b><span class="vlen">${mmss(total)}</span><button class="vx" aria-label="Close video">✕</button></div>
     <div class="vstage"><div class="vboard"><div class="vchalk"></div></div><div class="vpip">${PIP_SVG()}</div><div class="vpops"></div><div class="vconf"></div>
-      <div class="vcap" aria-live="polite"></div><button class="vbig" aria-label="Play">▶</button></div>
+      <div class="vcap" aria-live="polite"></div><button class="vbig" aria-label="Play with sound">▶</button><div class="vnosound" hidden>🔇 No sound? Turn your volume up and check this tab isn't muted. Some browsers have no built-in voices: captions are on so you won't miss anything.</div></div>
     <div class="vbar"><div class="vprog"><i></i>${scenes.map((_, i) => `<span style="left:${scenes.slice(0, i).reduce((t, s) => t + estSeconds([s]), 0) / total * 100}%"></span>`).join('')}</div></div>
     <div class="vctl"><button class="vb vprev" aria-label="Previous scene">⏮</button><button class="vb vplay" aria-label="Play">▶</button><button class="vb vnext" aria-label="Next scene">⏭</button>
       <span class="vscene"></span><span class="vsp"></span>
-      <label class="vtog"><input type="checkbox" class="vcc" checked> Captions</label><label class="vtog"><input type="checkbox" class="vvoice" checked> Voice</label>
+      <label class="vtog"><input type="checkbox" class="vcc" checked> Captions</label><label class="vtog"><input type="checkbox" class="vvoice" checked> 🔊 Voice</label>
       <select class="vrate" aria-label="Speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select></div></div>`;
   document.body.appendChild(el); document.body.classList.add('noscroll');
   const $ = s => el.querySelector(s);
-  let i = 0, playing = false, timer = null, startedAt = 0, token = 0;
+  let i = 0, playing = false, timer = null, startedAt = 0, token = 0, heard = false;
   const hasTTS = 'speechSynthesis' in window;
-  if (!hasTTS) { $('.vvoice').checked = false; $('.vvoice').disabled = true; }
+  if (!hasTTS) { $('.vvoice').checked = false; $('.vvoice').disabled = true; $('.vnosound').hidden = false; $('.vnosound').textContent = '🔇 This browser can\'t play Pip\'s voice, so captions are on. Try Chrome, Edge or Safari for sound.'; }
   function render() {
     const s = scenes[i]; const pip = $('.vpip .pip'); pip.dataset.mood = s.mood || 'happy';
     $('.vchalk').innerHTML = `<div class="vscene-t">${esc(s.title || '')}</div><div class="vshow">${s.show}</div>`;
@@ -94,8 +104,11 @@ export function playVideo(scenes, { title = 'Lesson', onClose } = {}) {
     const done = () => { if (my !== token) return; const left = minMs - (Date.now() - startedAt); if (left > 120) { timer = setTimeout(() => { startedAt -= left; done(); }, left); return; } pip.classList.remove('talking'); if (playing) { if (i < scenes.length - 1) { i++; render(); timer = setTimeout(speak, 450); } else { playing = false; ui(); $('.vprog i').style.width = '100%'; } } };
     const rate = +$('.vrate').value; startedAt = Date.now();
     if (hasTTS && $('.vvoice').checked) {
-      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s.say); voice = voice || pickVoice(); if (voice) u.voice = voice;
-      u.pitch = 1.65; u.rate = 1.02 * rate; u.lang = 'en-GB'; u.onend = done; u.onerror = done;
+      speechSynthesis.cancel(); try { speechSynthesis.resume(); } catch (e) { /* Chrome can get stuck paused */ }
+      const u = new SpeechSynthesisUtterance(s.say); voice = voice || pickVoice(); if (voice) u.voice = voice;
+      u.pitch = 1.65; u.rate = 1.02 * rate; u.lang = 'en-GB'; u.onend = done; u.onerror = done; u.onstart = () => { heard = true; $('.vnosound').hidden = true; };
+      // No sound after 2.5s? Say so clearly and turn captions on, so nothing is missed.
+      if (!heard) setTimeout(() => { if (my === token && !heard && playing && $('.vvoice').checked) { $('.vnosound').hidden = false; $('.vcc').checked = true; $('.vcap').hidden = false; } }, 2500);
       // Fallback in case the browser never fires onend
       const ms = Math.max(3000, s.say.split(/\s+/).length / 2.4 * 1000 / rate) + 4000; timer = setTimeout(() => { if (my === token && speechSynthesis.speaking === false) done(); }, ms);
       speechSynthesis.speak(u);

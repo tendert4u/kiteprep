@@ -60,7 +60,7 @@ export function encouragement(s) {
 
 /* ---------- pupil voice ---------- */
 export const FEELINGS = [['love', '😀', 'I love my house'], ['good', '🙂', 'It\'s good'], ['meh', '😐', 'I don\'t mind'], ['sad', '😕', 'I\'m not happy with it']];
-export const STATEMENTS = ['I want to help my house win', 'The race feels fair', 'The race feels unfair', 'I\'d rather focus on my own progress', 'I like the weekly awards', 'I\'d like to choose a different house'];
+export const STATEMENTS = ['I want to help my house win', 'The race feels fair', 'The race feels unfair', 'I\'d rather focus on my own progress', 'I like the weekly awards'];
 export function saveFeeling(c, { mood, tags = [], note = '' }) {
   (c.houseVoice ||= []).unshift({ d: Date.now(), week: weekId(Date.now()), mood, tags: tags.slice(0, 6), note: String(note).slice(0, 200) });
   if (c.houseVoice.length > 30) c.houseVoice.length = 30; persist();

@@ -6,6 +6,7 @@ import * as st from './store.js';
 import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, modal, showCert, activityChart, go, ask, tip, $, $$ } from './ui.js';
 import * as X from './explain.js';
 import * as H from './houses.js';
+import * as R from './report.js';
 import { homeworkDetailHTML } from './kid.js';
 
 const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child']].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
@@ -19,6 +20,7 @@ export function parentHome(root) {
   ${p.status === 'cancelling' ? `<div class="banner"><div>Your plan is cancelled and stays active until <b>${date(p.cancelAt)}</b>. You won't be charged again.</div><a class="btn sm" href="#/parent/billing">Undo</a></div>` : ''}
   <div class="page-h"><p class="eyebrow">Parent dashboard</p><h1>Hello, ${esc(f.parentName.split(' ')[0])} 👋</h1><p class="muted">Every child's progress, homework and how they compare with children of the same age sitting the same exam.</p></div>
   ${kids.length ? `<div class="kidcards">${kids.map(c => kidCard(c)).join('')}</div>` : `<div class="card empty"><h3>Add your first child</h3><p class="muted">Tell us their year group and target schools, and we'll build their personalised 11+ plan.</p><a class="btn primary" href="#/parent/add">Add a child</a></div>`}
+  ${kids.length ? `<section class="card"><h3>📬 Monthly reports</h3><p class="muted sm">${R.monthName(R.prevMonthKey())} reports: what went well, areas to work on and next month's focus. ${st.emailReportsOn() ? 'Also emailed to you on the 1st of each month.' : 'Email delivery is switched off.'}</p><div class="replinks">${kids.map(c => { const rep = R.buildMonthlyReport(c, R.prevMonthKey()); return `<a class="replink" href="#/parent/child/${c.id}/reports"><span class="kav xs">${c.avatar}</span><div><b>${esc(c.name)}: ${R.monthName(R.prevMonthKey())}</b><small>${rep.stats.questions ? `${rep.positives.length} highlight${rep.positives.length === 1 ? '' : 's'} · ${rep.concerns.length} area${rep.concerns.length === 1 ? '' : 's'} to work on` : 'No activity that month'}</small></div><span class="link">View →</span></a>`; }).join('')}</div></section>` : ''}
   <section class="card"><h3>🎯 Our two 11+ learning outcomes</h3><div class="los">${LEARNING_OUTCOMES.map(lo => `<div class="lo"><span class="lo-code">${lo.code}</span><div><b>${lo.title}</b><p class="muted sm">${lo.text}</p><ul class="ticks sm">${lo.measures.map(m => `<li>${m}</li>`).join('')}</ul></div></div>`).join('')}</div></section>`;
   $$('[data-enter]', root).forEach(b => b.onclick = () => enterAs(b.dataset.enter));
 }
@@ -110,6 +112,35 @@ function levelCard(c) {
 }
 function aiHtml(a) { return `${(a.summary || '').split(/\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}${a.actions?.length ? `<h4>Suggested actions for home</h4><ul class="ticks sm">${a.actions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p class="muted sm">Written by AI from ${a.at ? 'the data on ' + date(a.at) : 'the latest data'}. Check it against the figures on this page.</p>`; }
 
+
+/* ---------- monthly reports ---------- */
+async function reportsTab(T, c) {
+  T.innerHTML = '<div class="card"><p class="muted">Loading reports…</p></div>';
+  let server = { reports: [], email: false }; try { server = await st.listReports(c); } catch (e) { /* offline: build in the browser */ }
+  const saved = Object.fromEntries((server.reports || []).map(r => [r.month, r]));
+  const months = [...new Set([...R.reportMonths(c), ...Object.keys(saved)])].sort().reverse();
+  const params = new URLSearchParams(location.hash.split('?')[1] || ''); let key = params.get('m') || (months.includes(R.prevMonthKey()) ? R.prevMonthKey() : months[0]);
+  const show = async () => {
+    const sv = saved[key]; let rep = sv?.report; if (!rep || rep.partial) rep = R.buildMonthlyReport(c, key);
+    const f = st.family(); const email = f.email || st.me()?.email;
+    T.innerHTML = `<section class="card"><div class="row-between"><div><h3>📬 Monthly reports</h3><p class="muted sm">A summary of each month: what went well, areas to work on, and the focus for next month. On the 1st of every month it's also emailed to <b>${esc(email)}</b>.</p></div>
+      <label class="chk"><input type="checkbox" data-emailon ${st.emailReportsOn() ? 'checked' : ''}> Email me monthly reports</label></div>
+      <div class="chips months">${months.map(m => `<a class="chip ${m === key ? 'c-prog on' : 'c-new'}" href="#/parent/child/${c.id}/reports?m=${m}">${R.monthName(m)}${m === R.monthKey() ? ' (so far)' : ''}</a>`).join('')}</div></section>
+    <div class="reportframe">${R.renderReportHTML(rep, { parentName: f.parentName })}</div>
+    <section class="card"><div class="cta"><button class="btn primary" data-send>✉️ Email this report to me</button>${st.serverMode() ? '<button class="btn" data-rebuild>Refresh report</button>' : ''}<span class="muted sm" data-status>${sv?.emailedAt ? `Emailed ${date(sv.emailedAt, { day: 'numeric', month: 'short', year: 'numeric' })}` : sv?.emailStatus && sv.emailStatus !== 'sent' ? `Not emailed: ${sv.emailStatus === 'not-configured' ? 'email sending isn\'t set up on the server yet' : sv.emailStatus === 'opted-out' ? 'monthly emails are switched off' : esc(sv.emailStatus)}` : ''}</span></div>
+      <p class="muted sm">${rep.partial ? 'This month is still in progress: the full report arrives on the 1st. ' : ''}Figures are estimates from ${esc(c.name)}'s answers.</p></section>`;
+    $('[data-emailon]', T).onchange = async e => { try { await st.setEmailReports(e.target.checked); toast(e.target.checked ? '📬 Monthly report emails on' : 'Monthly report emails off'); } catch (x) { toast(x.message, 'bad'); } };
+    $('[data-send]', T).onclick = async e => {
+      if (!st.serverMode()) return toast(`In this preview emails aren't sent. On the live site this report goes to ${esc(email)}, exactly as shown here.`);
+      e.target.disabled = true; e.target.textContent = 'Sending…';
+      try { const out = await st.emailReport(c, key); toast(out.sent ? `✉️ Sent to ${esc(out.to)}` : out.reason === 'not-configured' ? 'Email sending isn\'t set up on the server yet (see docs/DEPLOY.md). The report is saved here.' : 'Couldn\'t send: ' + esc(out.reason), out.sent ? 'gold' : 'bad'); }
+      catch (x) { toast(x.message, 'bad'); } e.target.disabled = false; e.target.textContent = '✉️ Email this report to me';
+    };
+    const rb = $('[data-rebuild]', T); if (rb) rb.onclick = async () => { rb.disabled = true; try { const rep2 = await st.generateReport(c, key); saved[key] = { ...(saved[key] || {}), report: rep2 }; toast('Report refreshed'); show(); } catch (x) { toast(x.message, 'bad'); rb.disabled = false; } };
+  };
+  show();
+}
+
 /* ---------- study plan ---------- */
 const PKIND = { stretch: '🚀 Stretch', learn: '🎬 Learn', practice: '💪 Practise', check: '🏅 Mastery check', review: '🔁 Review', timed: '⏱ Timed', mock: '📝 Mock exam', writing: '✍️ Writing' };
 function planTab(T, c, pr) {
@@ -140,11 +171,11 @@ const PHASES_LABEL = k => (st.L.PHASES[k] || {}).label || k;
 
 export function childReport(root, id, tab = 'insights') {
   const c = st.child(id); if (!c) return go('#/parent');
-  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['settings', 'Settings']];
+  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['settings', 'Settings']];
   root.innerHTML = `${nav('')}<p class="crumb"><a class="link" href="#/parent">← Family</a></p>
   <section class="topic-h"><div class="hello-l"><span class="kav">${c.avatar}</span><div><p class="yearline"><span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span><span class="eyebrow">${esc(pr.name)}</span></p><h1>${esc(c.name)}'s report</h1><p class="muted sm">${c.schools.length ? 'Target schools: ' + c.schools.map(esc).join(', ') : 'No schools chosen yet: following the All-Rounder plan'}</p></div></div><span${tip(X.readiness(c), 'readiness', c.id)}>${ring(st.readiness(c), { size: 84 })}</span></section>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}</div><div data-tab></div>`;
-  const T = $('[data-tab]', root); (({ insights, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings })[tab] || insights)(T, c, pr);
+  const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings })[tab] || insights)(T, c, pr);
 }
 function overview(T, c, pr) {
   const days = st.activity(c, 14); const weak = st.weakest(c, 4); const strong = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id) })).filter(o => o.x.answered).sort((a, b) => b.x.perf - a.x.perf).slice(0, 3);
@@ -297,10 +328,12 @@ export async function billing(root, params = new URLSearchParams()) {
     <p class="muted">${s.used} of ${s.seats} child place${s.seats > 1 ? 's' : ''} used${p.extraSeats ? ` (includes ${p.extraSeats} extra sibling${p.extraSeats > 1 ? 's' : ''})` : ''} · ${p.status === 'trial' ? `Trial ${p.trialEnds > Date.now() ? 'ends' : 'ended'} ${date(p.trialEnds)}` : p.status === 'cancelled' ? 'No active plan' : `${p.trialEnds > Date.now() ? `Free until ${date(p.trialEnds)}, then renews` : 'Renews'} ${date(p.renews, { day: 'numeric', month: 'long', year: 'numeric' })}`} · ${p.method ? esc(p.method.label) : 'No payment method yet'}</p>
     <p><b>${st.money(cur.base + cur.sib + cur.recurring)}</b> per ${p.cycle === 'yearly' ? 'year' : 'month'}${p.addOns.length ? ` · add-ons: ${p.addOns.map(a => st.ADDONS.find(x => x.id === a).name).join(', ')}` : ''}</p></div>
     <div class="cta">${p.status === 'cancelling' ? '<button class="btn primary" data-resume>Resume plan</button>' : ['active', 'past_due'].includes(p.status) && (!server || p.stripe) ? '<button class="btn ghost" data-cancel>Cancel plan</button>' : ''}${server && p.stripe ? '<button class="btn" data-portal>Payment details & invoices</button>' : ''}</div></section>
+  <section class="card"><h3>✉️ Email settings</h3><label class="chk"><input type="checkbox" data-emailon2 ${st.emailReportsOn() ? 'checked' : ''}> Email me each child's monthly report on the 1st of every month (to ${esc(f.email || st.me()?.email || '')})</label></section>
   ${planPicker(p)}
   <section class="card"><h3>Invoices</h3>${f.invoices.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Invoice</th><th>Date</th><th>Description</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${f.invoices.map(i => `<tr><td>${i.url ? `<a class="link" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.id)}</a>` : esc(i.id)}</td><td>${date(i.date, { day: 'numeric', month: 'short', year: 'numeric' })}</td><td>${esc(i.desc)}</td><td>${esc(i.method)}</td><td class="num">${st.money(i.amount)}</td><td><span class="chip ${i.status === 'Paid' ? 'c-good' : i.status === 'Open' ? 'c-warn' : 'c-new'}">${esc(i.status)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No invoices yet.</p>'}
   <p class="muted sm">✓ Cancel any time in two clicks. ✓ Reminder email 3 days before every renewal. ✓ Full refund within 14 days of any charge. ✓ We never switch you to a yearly plan without your say-so.</p></section>`;
   bindPicker(root, f);
+  const eo = $('[data-emailon2]', root); if (eo) eo.onchange = async () => { try { await st.setEmailReports(eo.checked); toast(eo.checked ? '📬 Monthly report emails on' : 'Monthly report emails off'); } catch (x) { toast(x.message, 'bad'); } };
   const c = $('[data-cancel]', root); c && (c.onclick = () => ask('Your children keep full access until the end of the period you have paid for. You will not be charged again.', { title: 'Cancel your plan?', ok: 'Cancel plan', cancel: 'Keep my plan', danger: true }).then(async y => { if (!y) return; try { if (server) await st.billingCancel(); else st.cancelPlan(f); toast('Plan cancelled. No further charges.'); billing(root); } catch (e) { toast(e.message, 'bad'); } }));
   const r = $('[data-resume]', root); r && (r.onclick = async () => { try { if (server) await st.billingResume(); else st.resumePlan(f); toast('Welcome back! Plan resumed.'); billing(root); } catch (e) { toast(e.message, 'bad'); } });
   const pt = $('[data-portal]', root); pt && (pt.onclick = async () => { pt.disabled = true; try { location.href = (await st.billingPortal()).url; } catch (e) { pt.disabled = false; toast(e.message, 'bad'); } });

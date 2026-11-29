@@ -30,6 +30,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS invoices (
     id TEXT PRIMARY KEY, family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE, number TEXT, created_at INTEGER NOT NULL,
     amount_pence INTEGER NOT NULL, description TEXT, status TEXT NOT NULL, hosted_url TEXT, pdf_url TEXT)`,
+  `CREATE TABLE IF NOT EXISTS reports (
+    id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, month TEXT NOT NULL, created_at INTEGER NOT NULL,
+    data TEXT NOT NULL, emailed_at INTEGER, email_status TEXT, UNIQUE(child_id, month))`,
   `CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, type TEXT NOT NULL, received_at INTEGER NOT NULL)`
 ];
 
@@ -38,6 +41,8 @@ export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') 
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   for (const s of SCHEMA) db.exec(s);
+  // migrations for databases created by earlier versions
+  try { db.exec('ALTER TABLE families ADD COLUMN email_reports INTEGER NOT NULL DEFAULT 1'); } catch { /* already there */ }
   const q = sql => { const st = db.prepare(sql); return { get: (...a) => st.get(...a), all: (...a) => st.all(...a), run: (...a) => st.run(...a) }; };
   const tx = fn => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   return { db, q, tx, close: () => db.close() };
@@ -49,7 +54,7 @@ export function familyDoc(D, fam, user) {
   const invoices = D.q('SELECT * FROM invoices WHERE family_id = ? ORDER BY created_at DESC').all(fam.id).map(i => ({ id: i.number || i.id, date: i.created_at, amount: i.amount_pence / 100, desc: i.description, status: cap(i.status), url: i.hosted_url, pdf: i.pdf_url, method: fam.payment_label || 'Stripe' }));
   const now = Date.now();
   const access = !!fam.is_demo || ['active', 'cancelling', 'past_due'].includes(fam.plan_status) || (fam.plan_status === 'trial' && fam.trial_ends > now);
-  return { id: fam.id, parentName: fam.parent_name, email: user.email, created: fam.created_at, children: kids, rewardGoals: JSON.parse(fam.reward_goals), notices: [], invoices, access, demo: !!fam.is_demo,
+  return { emailReports: fam.email_reports !== 0, id: fam.id, parentName: fam.parent_name, email: user.email, created: fam.created_at, children: kids, rewardGoals: JSON.parse(fam.reward_goals), notices: [], invoices, access, demo: !!fam.is_demo,
     plan: { tier: fam.plan_tier, cycle: fam.plan_cycle, status: fam.plan_status, trialEnds: fam.trial_ends, renews: fam.renews_at, cancelAt: fam.cancel_at, extraSeats: fam.extra_seats, addOns: JSON.parse(fam.add_ons), method: fam.payment_label ? { label: fam.payment_label } : null, stripe: !!fam.stripe_subscription_id, reminders: true } };
 }
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;

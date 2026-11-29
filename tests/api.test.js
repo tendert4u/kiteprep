@@ -138,6 +138,22 @@ ok(r.status === 200 && r.body.actions.length === 1 && r.body.summary.includes('Y
 ok(!JSON.stringify(aiCalls.at(-1).body).includes('Ann'), 'no personal names sent to the AI');
 ok((await client()('POST', '/api/ai/hint', { prompt: 'x' })).status === 401, 'AI requires sign-in');
 
+// monthly reports + email
+r = await A('POST', '/api/reports/generate', { childId: 'c_maya123' }); ok(r.status === 200 && r.body.report.child.name === 'Maya' && Array.isArray(r.body.report.positives) && Array.isArray(r.body.report.concerns), 'monthly report generated (highlights, areas to work on, focus)');
+r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === false && r.body.reason === 'not-configured', 'without an email provider the report is saved but not sent');
+const mails = []; const mailSrv = http.createServer(async (req, res) => { let b = ''; for await (const ch of req) b += ch; mails.push({ auth: req.headers.authorization, body: JSON.parse(b) }); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id: 'em_1' })); });
+await new Promise(rs => mailSrv.listen(0, rs)); process.env.RESEND_API_KEY = 're_test'; process.env.RESEND_API_BASE = 'http://127.0.0.1:' + mailSrv.address().port;
+r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === true && mails[0].body.to[0] === 'ann@example.com' && /Maya.s Studywise report/.test(mails[0].body.subject) && mails[0].body.html.includes('What went well'), 'report emailed to the parent with subject and HTML');
+r = await A('GET', '/api/reports?childId=c_maya123'); ok(r.body.reports.length === 1 && r.body.reports[0].emailedAt, 'report saved with emailed date');
+ok((await B('GET', '/api/reports?childId=c_maya123')).status === 404, 'another family cannot read the report');
+await A('PUT', '/api/family', { emailReports: false }); ok((await A('GET', '/api/me')).body.family.emailReports === false, 'parent can switch monthly emails off');
+await A('PUT', '/api/family', { emailReports: true });
+D.q('DELETE FROM reports').run(); D.q('UPDATE children SET created_at = 0').run(); mails.length = 0;
+const { handlerMonthly } = await import('../server/app.js'); const run = await handlerMonthly(new Date(new Date().getFullYear(), new Date().getMonth(), 1, 8));
+ok(run.built >= 1 && run.sent >= 1 && mails.length >= 1, `monthly run on the 1st: ${run.built} built, ${run.sent} emailed`);
+ok((await handlerMonthly(new Date(new Date().getFullYear(), new Date().getMonth(), 1, 9))).built === 0, 'monthly run is idempotent (no duplicate emails)');
+mailSrv.close();
+
 // trial expiry blocks access
 D.q("UPDATE families SET trial_ends = ? WHERE id = (SELECT family_id FROM users WHERE email = 'bo@example.com')").run(Date.now() - 1000);
 ok((await B('GET', '/api/me')).body.family.access === false, 'expired trial → access false');

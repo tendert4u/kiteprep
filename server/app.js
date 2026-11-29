@@ -8,6 +8,8 @@ import { familyDoc, examKey } from './db.js';
 import { stripe, stripeEnabled, prices, wantedItems, planFromSubscription, verifyWebhook } from './stripe.js';
 import { PLANS, SIBLING } from '../assets/js/pricing.js';
 import { aiEnabled, aiHint, aiInsights, Anthropic } from './ai.js';
+import { sendEmail, emailEnabled } from './email.js';
+import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
 const scrypt = promisify(_scrypt);
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -24,6 +26,7 @@ const bad = (m, s = 400) => { throw new HttpError(s, m); };
 async function hashPassword(pw) { const salt = randomBytes(16); const h = await scrypt(pw, salt, 64); return `scrypt$${salt.toString('base64')}$${h.toString('base64')}`; }
 async function checkPassword(pw, stored) { const [, s, h] = stored.split('$'); const got = await scrypt(pw, Buffer.from(s, 'base64'), 64); const want = Buffer.from(h, 'base64'); return got.length === want.length && timingSafeEqual(got, want); }
 
+export let handlerMonthly = null;
 export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret = process.env.STRIPE_WEBHOOK_SECRET } = {}) {
   const attempts = new Map(); // ip -> [timestamps] for login throttling
 
@@ -97,9 +100,44 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   }
   const needStripe = () => stripeEnabled() || bad('Payments are not configured on this server (STRIPE_SECRET_KEY is missing).', 503);
 
+  /* ---------- monthly reports ---------- */
+  async function saveReport(k, key) {
+    const doc = JSON.parse(k.doc); const rep = buildMonthlyReport(doc, key);
+    if (aiEnabled()) { try { const out = await aiInsights('report', { kind: 'report', month: rep.month, yearGroup: rep.child.year, exam: rep.child.exam, stats: rep.stats, wentWell: rep.positives, concerns: rep.concerns.map(x => x.text), focus: rep.focus.map(f => f.title), gaps: rep.gaps }); rep.ai = out.summary; } catch (e) { /* the report works without it */ } }
+    D.q(`INSERT INTO reports (id, child_id, month, created_at, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(child_id, month) DO UPDATE SET data = excluded.data, created_at = excluded.created_at`).run(id('r_'), k.id, key, Date.now(), JSON.stringify(rep));
+    return rep;
+  }
+  async function emailReport(user, f, k, rep) {
+    const appUrl = `${publicUrl || ''}/app.html#/parent/child/${k.id}/reports`;
+    const out = await sendEmail({ to: user.email, subject: reportSubject(rep), html: renderReportHTML(rep, { appUrl: publicUrl ? appUrl : '', parentName: f.parent_name }), text: reportText(rep) });
+    D.q('UPDATE reports SET emailed_at = ?, email_status = ? WHERE child_id = ? AND month = ?').run(out.sent ? Date.now() : null, out.sent ? 'sent' : out.reason, k.id, rep.key);
+    return out;
+  }
+  /** Runs hourly: from the 1st of each month (7am), build last month's report for every child and email parents who opted in. */
+  async function monthlyRun(now = new Date()) {
+    if (now.getHours() < 7) return { skipped: true }; // catches up if the server was off on the 1st
+    const key = prevMonthKey(now); let built = 0, sent = 0;
+    const rows = D.q(`SELECT c.*, f.parent_name, f.email_reports, u.email, u.id uid FROM children c JOIN families f ON f.id = c.family_id JOIN users u ON u.family_id = f.id
+      WHERE f.is_demo = 0 AND c.created_at < ? AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.child_id = c.id AND r.month = ? AND r.emailed_at IS NOT NULL)`).all(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), key);
+    for (const k of rows) {
+      const existing = D.q('SELECT email_status FROM reports WHERE child_id = ? AND month = ?').get(k.id, key); if (existing && existing.email_status) continue; // tried already (e.g. email not configured)
+      const rep = await saveReport(k, key); built++;
+      if (k.email_reports) { const out = await emailReport({ email: k.email }, { parent_name: k.parent_name }, k, rep); if (out.sent) sent++; }
+      else D.q('UPDATE reports SET email_status = ? WHERE child_id = ? AND month = ?').run('opted-out', k.id, key);
+    }
+    return { key, built, sent };
+  }
+
   /* ---------- routes ---------- */
   const routes = {
-    'GET /api/health': () => ({ ok: true, stripe: stripeEnabled(), ai: aiEnabled(), time: Date.now() }),
+    'GET /api/health': () => ({ ok: true, stripe: stripeEnabled(), ai: aiEnabled(), email: emailEnabled(), time: Date.now() }),
+    // Monthly reports: list, (re)build, and email to the parent's own address.
+    'GET /api/reports': (req, res, _, url) => { const u = need(req); const k = childOf(u, url.searchParams.get('childId'));
+      return { reports: D.q('SELECT id, month, created_at, emailed_at, email_status, data FROM reports WHERE child_id = ? ORDER BY month DESC').all(k.id).map(r => ({ id: r.id, month: r.month, createdAt: r.created_at, emailedAt: r.emailed_at, emailStatus: r.email_status, report: JSON.parse(r.data) })), email: emailEnabled() }; },
+    'POST /api/reports/generate': async req => { const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const key = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : prevMonthKey();
+      return { report: await saveReport(k, key) }; },
+    'POST /api/reports/email': async req => { const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const key = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : prevMonthKey();
+      const rep = await saveReport(k, key); const out = await emailReport(u, fam(u), k, rep); return { ...out, to: u.email }; },
     // Anonymous weekly house standings: average house points per pupil who took part this week (demo accounts excluded).
     'GET /api/houses': req => {
       need(req); const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -154,6 +192,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const u = need(req); const b = await json(req);
       if (Array.isArray(b.rewardGoals)) D.q('UPDATE families SET reward_goals = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(b.rewardGoals.slice(0, 50)), Date.now(), u.family_id);
       if (b.parentName) D.q('UPDATE families SET parent_name = ? WHERE id = ?').run(String(b.parentName).slice(0, 80), u.family_id);
+      if (typeof b.emailReports === 'boolean') D.q('UPDATE families SET email_reports = ? WHERE id = ?').run(b.emailReports ? 1 : 0, u.family_id);
       return { family: familyDoc(D, fam(u), u) };
     },
     'PUT /api/children/:id': async (req, res, [cid]) => {
@@ -276,6 +315,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); }
   }
 
+  handlerMonthly = monthlyRun;
   return async function handler(req, res) {
     const url = new URL(req.url, 'http://local');
     try {

@@ -401,3 +401,14 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .togetherbar { height: 16px; border-radius: 99px; background: var(--soft); overflow: hidden; margin: 8px 0; } .togetherbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #E8553A, #1677C9, #1D8F52, #7A4FD6); }
 .helplist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; } .helplist li { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--hc) 7%, var(--soft)); } .helplist .hi { font-size: 1.5rem; text-align: center; } .helplist small { display: block; color: var(--muted); } .hpts { font-weight: 800; color: var(--hc); white-space: nowrap; font-size: .85rem; }
 @media (max-width: 560px) { .helplist li { grid-template-columns: 32px 1fr; } .helplist .hpts, .helplist .btn { grid-column: 2; justify-self: start; } }
+
+.reportframe { background: #F4F6FB; border-radius: var(--r); padding: 16px; overflow-x: auto; color-scheme: light; }
+.months { margin-top: 10px; } .months .chip { text-decoration: none; font-size: .85rem; padding: 5px 12px; } .months .chip.on { box-shadow: 0 0 0 2px var(--brand); }
+.replinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; } .replink { display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 12px; background: var(--soft); text-decoration: none; } .replink div { flex: 1; } .replink small { display: block; color: var(--muted); }
+
+.vnosound { position: absolute; left: 4%; right: 4%; top: 4%; background: rgba(255,194,61,.95); color: #3A2600; padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: clamp(.72rem, 1.6vw, .9rem); z-index: 3; }
+.greet { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, color-mix(in srgb, var(--sun) 18%, var(--card)), var(--card)); }
+.greet-pip { width: 80px; flex: none; } .greet-b { flex: 1; min-width: 0; }
+.bubble { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; font-weight: 700; margin: 0; }
+.bubble::before { content: ""; position: absolute; left: -10px; top: 18px; border: 8px solid transparent; border-right-color: var(--line); }
+.greet .cta { margin-top: 8px; }
