@@ -3,7 +3,7 @@ import { esc } from './util.js';
 import { SYLLABUS, TOPICS } from './data/syllabus.js';
 import { SUBJECTS, EXAMS, SCHOOLS, LEARNING_OUTCOMES } from './data/exams.js';
 import * as st from './store.js';
-import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, modal, showCert, activityChart, go, $, $$ } from './ui.js';
+import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, modal, showCert, activityChart, go, ask, $, $$ } from './ui.js';
 
 const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child']].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 
@@ -110,7 +110,7 @@ function certificates(T, c) {
 function settings(T, c) {
   T.innerHTML = `<section class="card">${childForm(c)}</section><section class="card danger-zone"><h3>Remove child</h3><p class="muted sm">This deletes ${esc(c.name)}'s progress permanently.</p><button class="btn danger sm" data-del>Remove ${esc(c.name)}</button></section>`;
   bindChildForm(T, c);
-  $('[data-del]', T).onclick = () => { if (confirm(`Permanently delete ${c.name}'s account and progress?`)) { st.removeChild(c.id); toast('Removed'); go('#/parent'); } };
+  $('[data-del]', T).onclick = () => ask(`This permanently deletes ${c.name}'s progress, homework, rewards and certificates.`, { title: `Remove ${c.name}?`, ok: 'Remove permanently', danger: true }).then(y => { if (y) { st.removeChild(c.id); toast('Removed'); go('#/parent'); } });
 }
 
 /* ---------- add / edit child ---------- */
@@ -166,7 +166,7 @@ export function billing(root) {
   <section class="card"><h3>Invoices</h3>${f.invoices.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Invoice</th><th>Date</th><th>Description</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${f.invoices.map(i => `<tr><td>${i.id}</td><td>${date(i.date, { day: 'numeric', month: 'short', year: 'numeric' })}</td><td>${esc(i.desc)}</td><td>${esc(i.method)}</td><td class="num">${st.money(i.amount)}</td><td><span class="chip c-good">${i.status}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No invoices yet.</p>'}
   <p class="muted sm">✓ Cancel any time in two clicks. ✓ Reminder email 3 days before every renewal. ✓ Full refund within 14 days of any charge. ✓ We never switch you to a yearly plan without your say-so.</p></section>`;
   bindPicker(root, f);
-  const c = $('[data-cancel]', root); c && (c.onclick = () => { if (confirm('Cancel your plan? Your children keep full access until the end of the current period.')) { st.cancelPlan(f); toast('Plan cancelled. No further charges.'); billing(root); } });
+  const c = $('[data-cancel]', root); c && (c.onclick = () => ask('Your children keep full access until the end of the period you have paid for. You will not be charged again.', { title: 'Cancel your plan?', ok: 'Cancel plan', cancel: 'Keep my plan', danger: true }).then(y => { if (y) { st.cancelPlan(f); toast('Plan cancelled. No further charges.'); billing(root); } }));
   const r = $('[data-resume]', root); r && (r.onclick = () => { st.resumePlan(f); toast('Welcome back! Plan resumed.'); billing(root); });
 }
 export function planPicker(p) {

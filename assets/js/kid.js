@@ -4,7 +4,7 @@ import { SYLLABUS, TOPICS, question } from './data/syllabus.js';
 import { SUBJECTS, EXAMS } from './data/exams.js';
 import { WRITING_PROMPTS, WRITING_CHECKLIST } from './gen/english.js';
 import * as st from './store.js';
-import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, showCert, go, $, $$ } from './ui.js';
+import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, showCert, go, ask, $, $$ } from './ui.js';
 import { runSession, renderResults } from './session.js';
 import { lessonVideo, playVideo, estSeconds, PIP_SVG } from './tutor.js';
 
@@ -108,7 +108,7 @@ export function kidHomework(root, c, hwId) {
   root.innerHTML = `${kidNav('homework')}<div class="page-h"><p class="eyebrow">Homework diary</p><h1>My homework</h1><p class="muted">Each homework must be handed in before its deadline and finished within its time limit. On-time homework earns 30 coins and 5 house points.</p></div>
   <section class="card"><h3>To do</h3>${open.length ? `<ul class="hwlist big">${open.map(x => `<li class="hw ${st.hwStatus(x).toLowerCase()}"><div><b>${esc(x.title)}</b><small>${x.topics.map(tp => TOPICS[tp].title).join(', ')} · ${x.n} questions · ⏳ ${x.mins} min limit</small>${x.note ? `<small class="note">📝 ${esc(x.note)}</small>` : ''}<small>Due ${date(x.due, { weekday: 'long', day: 'numeric', month: 'short' })} at 7pm (${rel(x.due)})</small></div><div class="hw-r"><span class="chip ${st.hwStatus(x) === 'Overdue' ? 'c-bad' : 'c-due'}">${st.hwStatus(x)}</span><button class="btn primary sm" data-hw="${x.id}">Start</button></div></li>`).join('')}</ul>` : '<p class="muted">Nothing to do. 🎉</p>'}</section>
   <section class="card"><h3>Handed in</h3>${done.length ? `<ul class="hwlist">${done.slice(0, 20).map(x => `<li class="hw"><div><b>${esc(x.title)}</b><small>${x.score}/${x.total} correct · ${mins(x.seconds)} min · handed in ${date(x.completedAt)}</small></div><span class="chip ${st.hwStatus(x) === 'On time' ? 'c-good' : 'c-bad'}">${st.hwStatus(x)}</span></li>`).join('')}</ul>` : '<p class="muted">Nothing handed in yet.</p>'}</section>`;
-  $$('[data-hw]', root).forEach(b => b.onclick = () => { const h = c.homework.find(x => x.id === b.dataset.hw); if (confirm(`Ready? You'll have ${h.mins} minutes for ${h.n} questions. The timer starts now.`)) go('#/kid/homework/' + h.id); });
+  $$('[data-hw]', root).forEach(b => b.onclick = () => { const h = c.homework.find(x => x.id === b.dataset.hw); ask(`You'll have ${h.mins} minutes for ${h.n} questions. The timer starts as soon as you begin.`, { title: 'Ready?', ok: 'Start homework', cancel: 'Not yet' }).then(y => y && go('#/kid/homework/' + h.id)); });
 }
 
 export function kidMocks(root, c, examId) {
@@ -125,7 +125,7 @@ export function kidMocks(root, c, examId) {
   root.innerHTML = `${kidNav('mocks')}<div class="page-h"><p class="eyebrow">Exam practice</p><h1>Mock exams</h1><p class="muted">Real exam conditions: timed sections, no feedback until the end, then a full review with Pip's explanations.</p></div>
   <div class="mockgrid">${[...new Set([...ids, 'universal'])].map(id => { const ex = EXAMS[id]; const q = ex.mock.reduce((t, s) => t + s.n, 0), m = ex.mock.reduce((t, s) => t + s.mins, 0); return `<section class="card mockcard"><p class="eyebrow">${esc(ex.board)}</p><h3>${esc(ex.name)}</h3><p class="muted sm">${esc(ex.answerFormat)}</p><ul class="secs">${ex.mock.map(s => `<li>${subjTag(s.subject)} ${s.n} questions · ${s.mins} min</li>`).join('')}</ul><p><b>${q} questions · ${m} minutes</b></p><a class="btn primary" href="#/kid/mocks/${id}" data-start>Start mock</a></section>`; }).join('')}</div>
   <section class="card"><h3>My mock results</h3>${c.mocks.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Date</th><th>Exam</th><th class="num">Score</th><th class="num">%</th><th class="num">Std score</th><th class="num">Percentile</th></tr></thead><tbody>${c.mocks.map(m => `<tr><td>${date(m.date)}</td><td>${esc(m.examName)}</td><td class="num">${m.correct}/${m.total}</td><td class="num">${m.pct}%</td><td class="num"><b>${m.std}</b></td><td class="num">${m.cohortPct}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No mocks yet. Try one when you feel ready!</p>'}</section>`;
-  $$('[data-start]', root).forEach(a => a.onclick = e => { if (!confirm('This is a timed mock exam. Find a quiet place. Ready to start?')) e.preventDefault(); });
+  $$('[data-start]', root).forEach(a => a.onclick = e => { e.preventDefault(); ask('This is a timed mock exam, just like the real thing. Find a quiet place and have some paper ready for working out.', { title: 'Ready to start?', ok: 'Start the clock', cancel: 'Not yet' }).then(y => y && go(a.getAttribute('href'))); });
 }
 
 export function kidRewards(root, c) {

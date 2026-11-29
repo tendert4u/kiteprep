@@ -33,6 +33,14 @@ export function modal(html, { wide = false, onClose } = {}) {
   const f = el.querySelector('input,button:not(.modal-x),select'); f && f.focus();
   return { el, close };
 }
+/** In-page confirmation (native confirm() is blocked in some embedded viewers). Resolves true/false. */
+export function ask(message, { ok = 'Yes', cancel = 'Cancel', danger = false, title = '' } = {}) {
+  return new Promise(res => { let done = false;
+    const m = modal(`${title ? `<h2>${esc(title)}</h2>` : ''}<p class="ask-msg">${esc(message)}</p><div class="cta"><button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button><button class="btn" data-no>${esc(cancel)}</button></div>`, { onClose: () => { if (!done) res(false); } });
+    m.el.querySelector('[data-ok]').onclick = () => { done = true; m.close(); res(true); };
+    m.el.querySelector('[data-no]').onclick = () => { done = true; m.close(); res(false); };
+    m.el.querySelector('[data-ok]').focus(); });
+}
 export function certificateHTML(cert, extra = {}) {
   const medal = { Gold: '🥇', Silver: '🥈', Bronze: '🥉' }[cert.medal] || '🏅';
   const kind = { topic: 'Topic Mastery', subject: 'Subject Completion', mock: 'Mock Examination', homework: 'Homework Excellence' }[cert.type] || 'Achievement';
@@ -43,8 +51,8 @@ export function certificateHTML(cert, extra = {}) {
     ${extra.id ? `<p class="cert-id">Certificate ID ${esc(cert.id)}</p>` : ''}</div></div>`;
 }
 export function showCert(cert) {
-  const m = modal(`<div class="cert-wrap">${certificateHTML(cert, { id: true })}</div><div class="cta center"><button class="btn primary" data-print>🖨 Print or save as PDF</button></div>`, { wide: true });
-  m.el.querySelector('[data-print]').onclick = () => { document.body.classList.add('printing-cert'); m.el.classList.add('print-me'); window.print(); setTimeout(() => { document.body.classList.remove('printing-cert'); m.el.classList.remove('print-me'); }, 500); };
+  const m = modal(`<div class="cert-wrap">${certificateHTML(cert, { id: true })}</div>${window.self === window.top ? '<div class="cta center"><button class="btn primary" data-print>🖨 Print or save as PDF</button></div>' : ''}`, { wide: true });
+  const pb = m.el.querySelector('[data-print]'); if (pb) pb.onclick = () => { document.body.classList.add('printing-cert'); m.el.classList.add('print-me'); window.print(); setTimeout(() => { document.body.classList.remove('printing-cert'); m.el.classList.remove('print-me'); }, 500); };
 }
 export const LOGO = `<svg viewBox="0 0 40 40" class="logo" aria-hidden="true"><rect x="3" y="24" width="10" height="13" rx="3" class="lg1"/><rect x="15" y="15" width="10" height="22" rx="3" class="lg2"/><rect x="27" y="5" width="10" height="32" rx="3" class="lg3"/></svg>`;
 

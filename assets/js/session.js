@@ -3,7 +3,7 @@ import { esc, strip } from './util.js';
 import { TOPICS, question } from './data/syllabus.js';
 import { recordAnswer, persist } from './store.js';
 import { fixVideo, playVideo, confetti } from './tutor.js';
-import { toast, showCert } from './ui.js';
+import { toast, showCert, ask } from './ui.js';
 import { NVR_DEFS } from './gen/nvr.js';
 
 const clean = s => String(s ?? '').toLowerCase().replace(/[£°%,]/g, '').replace(/\b(cm³|cm²|cm|mm|km|kg|g|ml|m|p|pence|minutes|mins|min|degrees|litres|l)\b/g, '').replace(/\s+/g, ' ').trim().replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
@@ -43,7 +43,7 @@ export function runSession(root, opts) {
       <div class="qwrap ${q.passage ? 'has-passage' : ''}">${q.passage ? `<article class="passage"><h3>${esc(q.passage.title)}</h3>${q.passage.text}</article>` : ''}
       <div class="qcard"><div class="q-top"><span class="lvl">${t.title}</span>${!exam ? `<span class="muted sm">Level ${lvl(q.topic)} · target ${q.target}s</span>` : ''}</div>
       <div class="prompt">${q.prompt}</div>${q.visual ? `<div class="visual">${q.visual}</div>` : ''}${choices}<div data-fb></div></div></div></div>`;
-    root.querySelector('[data-exit]').onclick = () => { if (exam ? confirm('Leave the exam? Your answers so far will be marked.') : true) { exam ? finish() : (stop(), opts.onExit && opts.onExit(answers)); } };
+    root.querySelector('[data-exit]').onclick = async () => { if (exam && !(await ask('Your answers so far will be marked. Questions you have not reached count as wrong.', { title: 'Leave the exam?', ok: 'Finish now', cancel: 'Keep going' }))) return; exam ? finish() : (stop(), opts.onExit && opts.onExit(answers)); };
     root.querySelectorAll('.choice').forEach(b => b.onclick = () => answer(q.choices[+b.dataset.i], b));
     const f = root.querySelector('[data-form]'); if (f) { f.onsubmit = e => { e.preventDefault(); answer(f.querySelector('input').value.trim()); }; setTimeout(() => f.querySelector('input').focus(), 30); }
     startTick();
