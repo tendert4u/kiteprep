@@ -35,13 +35,104 @@ export function enterAs(id) {
 }
 
 /* ---------- child report ---------- */
-export function childReport(root, id, tab = 'overview') {
+/* ---------- insights: the detailed performance report ---------- */
+const STAGE_KEYS = ['mastered', 'confident', 'improving', 'gap', 'new'];
+function stageStackP(c, subjects) {
+  const ts = subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)); const n = {}; ts.forEach(t => { const k = st.L.stage(c, t.id).key; n[k] = (n[k] || 0) + 1; });
+  return `<div class="stack" role="img" aria-label="${Object.entries(n).map(([k, v]) => `${v} ${st.L.STAGES[k].label}`).join(', ')}">${STAGE_KEYS.map(k => n[k] ? `<i class="st-${k}" style="width:${n[k] / ts.length * 100}%" title="${n[k]} ${st.L.STAGES[k].label}"></i>` : '').join('')}</div>`;
+}
+const stageKey = () => `<div class="keyrow">${STAGE_KEYS.map(k => `<span><i class="st-${k}"></i>${st.L.STAGES[k].label}</span>`).join('')}</div>`;
+function trajectoryChart(c, r) {
+  const h = (c.model?.history || []).slice(-90); if (h.length < 2) return '<p class="muted sm">The progress chart appears after a few days of practice.</p>';
+  const t0 = new Date(h[0].d).getTime(); const tEnd = r.examDate && r.daysLeft > 0 ? Math.min(r.examDate, Date.now() + 400 * 864e5) : Date.now() + 14 * 864e5;
+  const W = 560, H = 200, L = 34, Rr = 12, T = 12, B = 26; const x = t => L + (t - t0) / (tEnd - t0) * (W - L - Rr); const y = v => T + (100 - v) / 100 * (H - T - B);
+  const pts = h.map(p => `${x(new Date(p.d).getTime()).toFixed(1)},${y(p.r).toFixed(1)}`).join(' ');
+  const targetR = Math.min(100, Math.round((r.target - 69) / 0.72)); const now = Date.now(); const last = h[h.length - 1].r;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Exam readiness over time${r.projected != null ? `, projected ${r.projected}% by the exam` : ''}">`;
+  [0, 50, 100].forEach(v => { s += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="axis">${v}%</text>`; });
+  s += `<line x1="${L}" x2="${W - Rr}" y1="${y(targetR)}" y2="${y(targetR)}" class="tline"/><text x="${W - Rr}" y="${y(targetR) - 5}" text-anchor="end" class="axis">Target (${r.target})</text>`;
+  s += `<polyline points="${pts}" class="rline"/>`;
+  if (r.projected != null) s += `<line x1="${x(now)}" y1="${y(last)}" x2="${x(tEnd)}" y2="${y(r.projected)}" class="pline"/><circle cx="${x(tEnd)}" cy="${y(r.projected)}" r="4" class="pdot"/><text x="${x(tEnd) - 6}" y="${y(r.projected) + (r.projected > 85 ? 16 : -8)}" text-anchor="end" class="axis">${r.projected}% by exam</text>`;
+  s += `<circle cx="${x(now)}" cy="${y(last)}" r="4.5" class="ndot"/><text x="${L}" y="${H - 6}" class="axis">${date(t0)}</text><text x="${W - Rr}" y="${H - 6}" text-anchor="end" class="axis">${r.examDate && r.daysLeft > 0 ? 'Exam ' + date(r.examDate) : date(tEnd)}</text>`;
+  return `<div class="legend"><span><i class="lg-r"></i>Readiness</span>${r.projected != null ? '<span><i class="lg-p"></i>Projected</span>' : ''}<span><i class="lg-t"></i>Target</span></div><div class="scrollx">${s}</svg></div>`;
+}
+function insights(T, c, pr) {
+  st.L.snapshot(c); const r = st.L.readinessModel(c); const gaps = st.L.gaps(c, { limit: 12 }); const mis = st.L.misconceptions(c); const pace = st.L.pace(c);
+  const ind = st.L.independence(c); const cal = st.L.calibration(c); const imp = st.L.improvement(c); const recs = st.L.recommend(c, 5); const diag = st.L.diagnosticSummary(c);
+  const topicsAll = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)); const m = id => c.model?.topics?.[id];
+  const strengths = topicsAll.filter(t => m(t.id)?.n).sort((a, b) => m(b.id).p - m(a.id).p).slice(0, 5);
+  const weaknesses = topicsAll.filter(t => m(t.id)?.n && st.L.stage(c, t.id).key !== 'mastered').sort((a, b) => m(a.id).p - m(b.id).p).slice(0, 5);
+  const days = st.activity(c, 14); const hwAll = c.homework.filter(h => h.status === 'done'); const onTime = hwAll.filter(h => h.completedAt <= h.due).length;
+  const ai = c.ai?.report; const aiOn = st.serverMode() && st.serverInfo()?.ai;
+  T.innerHTML = `
+  <div class="ins-grid">
+    <section class="card"><h3>🎯 Exam readiness</h3><div class="vd">${ring(r.readiness, { size: 96 })}<div><div class="bignum">${r.predictedStd}<small> predicted score</small></div><p class="muted sm">Estimated standardised score (typical 11+ scale 69–141)${r.mockUsed ? ', blended with the latest mock' : ''}. Target: <b>${r.target}</b>.</p>
+      ${r.daysLeft != null && r.daysLeft > 0 ? `<p><b>${r.daysLeft}</b> days to the exam · ${r.onTrack == null ? '<span class="track off">Trend still forming</span>' : r.onTrack ? '<span class="track on">On track</span>' : '<span class="track off">Needs a push</span>'}</p>` : `<p class="muted sm"><a class="link" href="#/parent/child/${c.id}/plan">Add the exam date</a> to see the projection.</p>`}
+      <p class="sm">${r.slopePerWeek != null ? `Trend: <span class="delta ${r.slopePerWeek >= 0 ? 'up' : 'down'}">${r.slopePerWeek >= 0 ? '+' : ''}${r.slopePerWeek} points a week</span>` : ''}${r.neededPerWeek != null && r.onTrack === false ? ` · needs about +${r.neededPerWeek}/week to reach the target` : ''}</p></div></div></section>
+    <section class="card"><h3>📈 Progress towards the exam</h3>${trajectoryChart(c, r)}</section>
+  </div>
+  <section class="card ai-box"><div class="row-between"><h3>🤖 ${aiOn ? 'AI coach summary' : 'Coach summary'}</h3>${aiOn ? `<button class="btn sm" data-ai>${ai ? 'Refresh' : 'Write the summary'}</button>` : ''}</div>
+    <div class="ai-text" data-aitext>${ai ? aiHtml(ai) : `<p>${comment(c, pr, weaknesses.map(t => ({ t })), strengths.map(t => ({ t })))}</p>${aiOn ? '<p class="muted sm">Tap "Write the summary" for a fuller AI-written review of the data below.</p>' : ''}`}</div></section>
+  <div class="ins-grid">
+    <section class="card"><h3>📚 Mastery by subject</h3>${pr.subjects.map(s => `<div class="stackrow s-${s}"><span>${SUBJECTS[s].icon} ${SUBJECTS[s].name}</span>${stageStackP(c, [s])}<small>${r.bySubject[s]}%</small></div>`).join('')}${stageKey()}
+      ${imp ? `<h4>Since the first check-up (${date(imp.since)})</h4>${Object.entries(imp.subjects).filter(([s]) => pr.subjects.includes(s)).map(([s, v]) => `<p class="sm">${SUBJECTS[s].name}: ${v.then}% → <b>${v.now}%</b> <span class="delta ${v.change >= 0 ? 'up' : 'down'}">${v.change >= 0 ? '+' : ''}${v.change}</span></p>`).join('')}` : `<p class="muted sm">Improvement since the first check-up appears once ${esc(c.name)} has done the check-up.</p>`}</section>
+    <section class="card"><h3>⭐ Strengths</h3>${strengths.length ? `<ul class="prio">${strengths.map(t => `<li class="s-${t.subject}"><span class="sdot"></span><div><b>${t.title}</b><p>${st.L.stage(c, t.id).label} · mastery ${Math.round(m(t.id).p * 100)}% · confidence ${st.L.confidence(c, t.id).label}</p></div></li>`).join('')}</ul>` : '<p class="muted">Appears after some practice.</p>'}
+      <h3>⚠️ Weaknesses</h3>${weaknesses.length ? `<ul class="prio">${weaknesses.map(t => `<li class="s-${t.subject}"><span class="sdot"></span><div><b>${t.title}</b><p>${st.L.stage(c, t.id).label} · mastery ${Math.round(m(t.id).p * 100)}%</p></div><button class="btn sm" data-sethw="${t.id}">Set homework</button></li>`).join('')}</ul>` : '<p class="muted">No weak topics found so far.</p>'}</section>
+  </div>
+  <section class="card"><h3>🧩 Knowledge gaps: what ${esc(c.name)} doesn't understand yet</h3><p class="muted sm">Pinpointed to the individual skill. "Root cause" means an earlier topic needs fixing first, and Studywise teaches that one before the topic that depends on it.</p>
+    ${gaps.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Topic</th><th>Skill</th><th class="num">Mastery</th><th class="num">Answered</th><th>Root cause</th><th></th></tr></thead><tbody>${gaps.map(g => `<tr class="s-${g.subject}"><td><span class="sdot"></span> ${TOPICS[g.topic].title}</td><td>${g.name ? esc(g.name) : '<span class="muted">whole topic</span>'}</td><td class="num">${bar(g.p * 100)} ${Math.round(g.p * 100)}%</td><td class="num">${g.n}</td><td>${g.root ? `Needs <b>${TOPICS[g.root].title}</b> first` : '—'}</td><td><button class="btn sm" data-sethw="${g.root || g.topic}">Set homework</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No knowledge gaps detected in practised topics. 🎉</p>'}</section>
+  <div class="ins-grid">
+    <section class="card"><h3>🔧 Misconceptions spotted</h3><p class="muted sm">Patterns in wrong answers that show <i>why</i> a question was missed.</p>${mis.length ? `<ul class="prio">${mis.slice(0, 6).map(x => `<li class="s-${TOPICS[x.topic].subject}"><span class="sdot"></span><div><b>${esc(x.label)}</b><p>${TOPICS[x.topic].title} · ${x.count} time${x.count > 1 ? 's' : ''} · last ${rel(x.last)}</p></div><span class="chip ${x.fixed ? 'c-good' : 'c-warn'}">${x.fixed ? 'Fix lesson done' : 'Fix scheduled'}</span></li>`).join('')}</ul>` : '<p class="muted">None in the last 30 days.</p>'}</section>
+    <section class="card"><h3>🧠 Learning profile</h3>
+      <p><b>Pace:</b> ${esc(pace.label)}<br><span class="muted sm">${esc(pace.advice)}</span></p>
+      <p><b>Speed:</b> ${pace.speedLabel}${pace.speedRatio ? ` (${Math.round(pace.speedRatio * 100)}% of the target time per question)` : ''}</p>
+      <p><b>Routine:</b> ${pace.activeDays} active day${pace.activeDays === 1 ? '' : 's'} in the last 2 weeks · about ${pace.perActiveDay} questions per session day${pace.best ? ` · most accurate in the <b>${pace.best.when.toLowerCase()}</b> (${pace.best.acc}%)` : ''}</p>
+      <p><b>Independence:</b> ${ind ? `uses hints on ${ind.hintRate}% of questions (${ind.earlier}% → ${ind.recent}% recently${ind.recent < ind.earlier ? ', becoming more independent' : ''})` : 'appears after some practice'}</p>
+      <p><b>Confidence:</b> ${cal ? `when “very sure”, wrong ${cal.overconfident}% of the time${cal.overconfident > 25 ? ' (a little over-confident: slowing down to check would help)' : ''}; when “not sure”, right ${cal.underconfident}% of the time${cal.underconfident > 50 ? ' (knows more than they think: praise helps!)' : ''}` : 'confidence ratings from check-ups and mastery checks will appear here'}</p></section>
+  </div>
+  <div class="ins-grid">
+    <section class="card"><h3>➡️ What Studywise will do next</h3><ul class="prio">${recs.map(x => `<li class="${x.topic ? 's-' + TOPICS[x.topic].subject : ''}"><span class="sdot"></span><div><b>${x.icon} ${x.verb}${x.title ? ': ' + esc(x.title) : ''}</b><p>${esc(x.reason)}</p></div></li>`).join('')}</ul></section>
+    <section class="card"><h3>🧭 Check-up results</h3>${diag ? pr.subjects.map(s => { const d = diag.subjects[s]; return `<p class="sm"><b>${SUBJECTS[s].name}:</b> ${d?.done ? `${d.score}% · ${d.strengths.length} strong, ${d.partial.length} partly known, ${d.gaps.length} gaps` : '<span class="muted">not done yet</span>'}</p>`; }).join('') + `<p class="muted sm">Started ${date(diag.at)}${diag.done ? '' : ' · unfinished parts are on the learning path'}</p>` : `<p class="muted">${esc(c.name)} hasn't done the check-up yet. It's the first step on the learning path.</p>`}
+      <h3>📅 Activity & homework</h3>${activityChart(days)}<p class="sm">Homework handed in on time: <b>${onTime}/${hwAll.length}</b></p></section>
+  </div>`;
+  $$('[data-sethw]', T).forEach(b => b.onclick = () => homeworkModal(c, [b.dataset.sethw]));
+  const ab = $('[data-ai]', T); if (ab) ab.onclick = async () => { ab.disabled = true; ab.textContent = 'Writing…'; try { const res = await st.aiInsights(c, 'report'); $('[data-aitext]', T).innerHTML = aiHtml(res); ab.textContent = 'Refresh'; } catch (e) { toast(e.message, 'bad'); ab.textContent = 'Try again'; } ab.disabled = false; };
+}
+function aiHtml(a) { return `${(a.summary || '').split(/\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}${a.actions?.length ? `<h4>Suggested actions for home</h4><ul class="ticks sm">${a.actions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p class="muted sm">Written by AI from ${a.at ? 'the data on ' + date(a.at) : 'the latest data'}. Check it against the figures on this page.</p>`; }
+
+/* ---------- study plan ---------- */
+const PKIND = { stretch: '🚀 Stretch', learn: '🎬 Learn', practice: '💪 Practise', check: '🏅 Mastery check', review: '🔁 Review', timed: '⏱ Timed', mock: '📝 Mock exam', writing: '✍️ Writing' };
+function planTab(T, c, pr) {
+  const plan = st.refreshPlan(c); const s = plan.settings; const today = st.L.dayKey(); const wk = plan.weeks[0]; const ai = c.ai?.plan; const aiOn = st.serverMode() && st.serverInfo()?.ai;
+  const item = it => `<div class="pitem ${it.topic ? 's-' + TOPICS[it.topic].subject : ''}">${PKIND[it.kind] || it.kind}${it.topic ? `: ${TOPICS[it.topic].title}` : ''} <small class="muted">${it.mins}m</small></div>`;
+  const dayCard = d => `<div class="pday ${d.date === today ? 'today' : ''}"><h4>${new Date(d.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</h4>${d.items.length ? d.items.map(item).join('') : '<small class="muted">Rest</small>'}</div>`;
+  T.innerHTML = `<section class="card"><h3>⚙️ Plan settings</h3><form class="form" data-ps><div class="row3">
+      <label>Exam date<input type="date" name="examDate" value="${esc(c.planSettings?.examDate || '')}" min="${today}"></label>
+      <label>Target score<input type="number" name="target" min="90" max="141" value="${s.target}"><small class="muted">Typical selective threshold is about 111 to 121. Check your school's.</small></label>
+      <label>Days a week<select name="daysPerWeek">${[3, 4, 5, 6, 7].map(n => `<option ${+s.daysPerWeek === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>Minutes a day<select name="minsPerDay">${[15, 20, 30, 45, 60, 90].map(n => `<option ${+s.minsPerDay === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div class="cta"><button class="btn primary">Save & rebuild plan</button><span class="muted sm">The plan also rebuilds itself every few days from ${esc(c.name)}'s latest results.</span></div></form></section>
+  ${!c.planSettings?.examDate ? `<div class="banner"><div>No exam date set, so this plan assumes <b>16 weeks</b>. Add the date above for an exact plan.</div></div>` : ''}
+  <section class="card"><div class="row-between"><h3>🗓️ ${plan.stats.weeks}-week plan to ${new Date(plan.examDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</h3><span class="muted sm">Updated ${rel(plan.created)}</span></div>
+    <div class="kpis"><div><b>${plan.stats.topicsToMaster}</b><small>Topics to master</small></div><div><b>${plan.stats.alreadyMastered}</b><small>Already mastered</small></div><div><b>${plan.stats.sessionsPerWeek}</b><small>Sessions a week</small></div><div><b>${plan.weeks.filter(w => w.mock).length}</b><small>Mocks planned</small></div></div>
+    ${plan.stats.fits ? '<p class="good sm">✓ Everything fits before the exam at this pace.</p>' : `<p class="bad sm">⚠ At this pace about ${plan.stats.unscheduledSessions} practice sessions won't fit before the exam. Add a day a week or 15 more minutes a day.</p>`}
+    <div class="plan-phases">${plan.phases.map(p => `<div class="phase ${p.key}"><b>${p.label}</b><small>${date(p.from)} – ${date(p.to)} · ${p.weeks} wk</small><small>${p.goal}</small></div>`).join('')}</div></section>
+  <section class="card ai-box"><div class="row-between"><h3>🤖 ${aiOn ? 'AI planner: why this plan' : 'How the planner works'}</h3>${aiOn ? `<button class="btn sm" data-ai>${ai ? 'Refresh' : 'Explain this plan'}</button>` : ''}</div>
+    <div class="ai-text" data-aitext>${ai ? aiHtml(ai) : `<p>The planner starts with knowledge gaps, teaching the building-block topics first. It then turns "improving" topics into "confident" ones and books mastery checks. In the last weeks it switches to timed practice and mocks in the ${esc(pr.name)} format, with spaced reviews so mastered topics aren't forgotten. Subjects are mixed within each day, which helps long-term memory.</p>`}</div></section>
+  <section class="card"><h3>This week · ${wk ? PHASES_LABEL(wk.phase) : ''}</h3><div class="weekgrid">${(wk?.sessions || []).map(dayCard).join('') || '<p class="muted">No sessions this week.</p>'}</div></section>
+  <section class="card weeks"><h3>Coming up</h3>${plan.weeks.slice(1, 13).map(w => `<details><summary>Week ${w.n} · ${date(w.start)} · ${PHASES_LABEL(w.phase)}${w.mock ? ' · 📝 mock' : ''}</summary><p class="muted sm">${w.focus.length ? 'Focus: ' + w.focus.map(id => TOPICS[id].title).join(', ') : 'Reviews and exam practice'}</p><div class="weekgrid">${w.sessions.map(dayCard).join('')}</div></details>`).join('')}${plan.weeks.length > 13 ? `<p class="muted sm">…and ${plan.weeks.length - 13} more weeks, planned in detail as they get closer.</p>` : ''}</section>`;
+  $('[data-ps]', T).onsubmit = e => { e.preventDefault(); const d = new FormData(e.target); st.savePlanSettings(c, { examDate: d.get('examDate') || null, target: Math.max(90, Math.min(141, +d.get('target') || 111)), daysPerWeek: +d.get('daysPerWeek'), minsPerDay: +d.get('minsPerDay') }); c.today = null; st.persist(); toast('🗓️ Plan rebuilt'); planTab(T, c, pr); };
+  const ab = $('[data-ai]', T); if (ab) ab.onclick = async () => { ab.disabled = true; ab.textContent = 'Thinking…'; try { const res = await st.aiInsights(c, 'plan'); $('[data-aitext]', T).innerHTML = aiHtml(res); ab.textContent = 'Refresh'; } catch (e) { toast(e.message, 'bad'); ab.textContent = 'Try again'; } ab.disabled = false; };
+}
+const PHASES_LABEL = k => (st.L.PHASES[k] || {}).label || k;
+
+export function childReport(root, id, tab = 'insights') {
   const c = st.child(id); if (!c) return go('#/parent');
-  const pr = st.profile(c); const tabs = [['overview', 'Overview'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['settings', 'Settings']];
+  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['settings', 'Settings']];
   root.innerHTML = `${nav('')}<p class="crumb"><a class="link" href="#/parent">← Family</a></p>
   <section class="topic-h"><div class="hello-l"><span class="kav">${c.avatar}</span><div><p class="eyebrow">Year ${c.year} · ${esc(pr.name)}</p><h1>${esc(c.name)}'s report</h1><p class="muted sm">${c.schools.length ? 'Target schools: ' + c.schools.map(esc).join(', ') : 'No schools chosen yet: following the All-Rounder plan'}</p></div></div>${ring(st.readiness(c), { size: 84 })}</section>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}</div><div data-tab></div>`;
-  const T = $('[data-tab]', root); ({ overview, syllabus, compare, homework, mocks, rewards, certificates, settings })[tab](T, c, pr);
+  const T = $('[data-tab]', root); (({ insights, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings })[tab] || insights)(T, c, pr);
 }
 function overview(T, c, pr) {
   const days = st.activity(c, 14); const weak = st.weakest(c, 4); const strong = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id) })).filter(o => o.x.answered).sort((a, b) => b.x.perf - a.x.perf).slice(0, 3);
@@ -60,9 +151,9 @@ function comment(c, pr, weak, strong) {
   return `${esc(c.name)} has answered ${tot} questions with ${acc}% accuracy${c.streak > 2 ? ` and is on a ${c.streak}-day streak` : ''}. ${strong[0] ? `${strong[0].t.title} is a real strength.` : ''} The next step is ${weak.map(w => w.t.title).slice(0, 2).join(' and ')}: short daily practice there will lift ${pr.subjects.length > 2 ? 'the overall' : 'their'} score the fastest.`;
 }
 function syllabus(T, c, pr) {
-  T.innerHTML = `<p class="muted">Every syllabus topic, with a tick when mastered (at least 12 answers and 80%+ recent accuracy). <b>Speed</b> compares average time per question with the exam pace target. <b>Performance</b> combines accuracy (75%) and speed (25%).</p>
-  ${Object.keys(SYLLABUS).map(s => `<section class="card s-${s}"><h3>${SUBJECTS[s].icon} ${SUBJECTS[s].name} ${pr.subjects.includes(s) ? '' : '<span class="chip c-new">Not in target exam</span>'}</h3><div class="scrollx"><table class="ptable"><thead><tr><th></th><th>Topic</th><th>Status</th><th class="num">Answered</th><th class="num">Accuracy</th><th class="num">Speed</th><th class="num">Performance</th><th>Completed</th></tr></thead><tbody>
-  ${SYLLABUS[s].filter(t => !t.writing).map(t => { const x = st.topicStats(c, t.id); return `<tr><td>${tick(x.complete)}</td><td><b>${t.title}</b><small class="d muted">${t.strand}</small></td><td>${statusChip(x)}</td><td class="num">${x.answered}</td><td class="num">${x.answered ? x.acc + '%' : '—'}</td><td class="num">${x.answered ? `${x.avgTime}s ${speedChip(x)}` : '—'}</td><td class="num">${x.answered ? bar(x.perf) + ' ' + x.perf : '—'}</td><td>${x.doneAt ? date(x.doneAt) : '—'}</td></tr>`; }).join('')}
+  T.innerHTML = `<p class="muted">Every syllabus topic. <b>Stage</b> follows the learning journey: knowledge gap → improving → confident → mastered. A tick means the topic was mastered by passing a no-hints mastery check. <b>Mastery</b> is the model's estimate that your child has learned the topic. <b>Speed</b> compares average time per question with the exam pace target. <b>Performance</b> combines accuracy (75%) and speed (25%).</p>
+  ${Object.keys(SYLLABUS).map(s => `<section class="card s-${s}"><h3>${SUBJECTS[s].icon} ${SUBJECTS[s].name} ${pr.subjects.includes(s) ? '' : '<span class="chip c-new">Not in target exam</span>'}</h3><div class="scrollx"><table class="ptable"><thead><tr><th></th><th>Topic</th><th>Stage</th><th class="num">Mastery</th><th class="num">Answered</th><th class="num">Accuracy</th><th class="num">Speed</th><th class="num">Performance</th><th>Completed</th></tr></thead><tbody>
+  ${SYLLABUS[s].filter(t => !t.writing).map(t => { const x = st.topicStats(c, t.id); return `<tr><td>${tick(x.complete)}</td><td><b>${t.title}</b><small class="d muted">${t.strand}</small></td><td><span class="chip ${x.stage.chip}">${x.stage.label}</span></td><td class="num">${x.answered ? bar(x.mastery) + ' ' + x.mastery + '%' : '—'}</td><td class="num">${x.answered}</td><td class="num">${x.answered ? x.acc + '%' : '—'}</td><td class="num">${x.answered ? `${x.avgTime}s ${speedChip(x)}` : '—'}</td><td class="num">${x.answered ? bar(x.perf) + ' ' + x.perf : '—'}</td><td>${x.doneAt ? date(x.doneAt) : '—'}</td></tr>`; }).join('')}
   </tbody></table></div></section>`).join('')}`;
 }
 function compare(T, c, pr) {

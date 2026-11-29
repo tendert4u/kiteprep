@@ -1,4 +1,4 @@
-// Child dashboard: "My School Day" — timetable, subjects/syllabus, homework diary, mocks, rewards, certificates.
+// Child dashboard: "My School Day" — personalised timetable, learning path, check-up, topic journeys, homework, mocks, rewards.
 import { esc, R, seeded } from './util.js';
 import { SYLLABUS, TOPICS, question } from './data/syllabus.js';
 import { SUBJECTS, EXAMS } from './data/exams.js';
@@ -6,7 +6,8 @@ import { WRITING_PROMPTS, WRITING_CHECKLIST } from './gen/english.js';
 import * as st from './store.js';
 import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, showCert, go, ask, $, $$ } from './ui.js';
 import { runSession, renderResults } from './session.js';
-import { lessonVideo, playVideo, estSeconds, PIP_SVG } from './tutor.js';
+import { lessonVideo, fixVideo, playVideo, estSeconds, PIP_SVG } from './tutor.js';
+import { subName } from './data/skills.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const avatar = c => { const bg = st.SHOP.find(s => s.id === c.equipped.bg); const hat = st.SHOP.find(s => s.id === c.equipped.hat); return `<span class="kav" style="background:${bg ? bg.css : ''}">${c.avatar}${hat ? `<span class="khat">${hat.emoji}</span>` : ''}</span>`; };
@@ -14,86 +15,156 @@ const house = c => st.HOUSES.find(h => h.id === c.house);
 const mins = s => Math.max(1, Math.round(s / 60));
 
 export function kidNav(active) {
-  const items = [['home', '🏫', 'School day'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
+  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
   return `<nav class="kidnav" aria-label="Pupil menu">${items.map(([id, ic, l]) => `<a href="#/kid/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 }
+const stageChip = s => `<span class="chip stagechip ${s.chip}">${s.kid}</span>`;
+const KIDKIND = { learn: 'Learn', practice: 'Practise', check: 'Mastery check', review: 'Review', timed: 'Timed practice', mock: 'Mock exam', writing: 'Writing', fix: 'Fix a mix-up', stretch: 'Stretch' };
 
-/* Daily timetable: built from the exam profile + weakest topics, stable for the day. */
+/* Daily timetable: today's sessions from the study plan (or the learning path when there is no plan). Stable for the day. */
 export function timetable(c) {
-  const pr = st.profile(c); const today = new Date().toDateString();
-  if (!c.today || c.today.date !== today) {
-    const rnd = seeded(c.id + today); const weak = st.weakest(c, 8);
-    const subs = pr.subjects.slice().sort(() => rnd() - .5); const periods = [];
-    subs.slice(0, 3).forEach((s, i) => { const pickT = weak.find(w => w.t.subject === s && !periods.some(p => p.topic === w.t.id)) || { t: SYLLABUS[s].filter(t => !t.writing)[Math.floor(rnd() * SYLLABUS[s].filter(t => !t.writing).length)] }; periods.push({ id: 'p' + (i + 1), kind: 'lesson', topic: pickT.t.id, n: 8 }); });
-    c.today = { date: today, periods, done: ['reg'] }; st.persist();
+  const today = new Date().toDateString();
+  if (!c.today || c.today.date !== today || !c.today.v2) {
+    st.refreshPlan(c); const plan = st.L.planToday(c); let periods = [];
+    if (plan && plan.items.length) periods = plan.items.slice(0, 4).map((it, i) => ({ id: 'p' + (i + 1), ...it, source: 'plan' }));
+    else periods = st.L.recommend(c, 6).filter(r => r.kind !== 'diagnostic').slice(0, 3).map((r, i) => ({ id: 'p' + (i + 1), kind: r.kind, topic: r.topic, sub: r.sub, mins: r.mins, source: 'path' }));
+    c.today = { v2: true, date: today, periods, rest: !!(plan && plan.rest), done: ['reg'] }; st.persist();
   }
   return c.today;
 }
-function markPeriod(c, id) { if (!c.today.done.includes(id)) { c.today.done.push(id); c.coins += 15; st.persist(); } }
+function markPeriod(c, id) { if (c.today && !c.today.done.includes(id)) { c.today.done.push(id); c.coins += 15; st.persist(); } }
 
 export function kidHome(root, c) {
-  const pr = st.profile(c); const tt = timetable(c); const ready = st.readiness(c); const h = house(c);
-  const hw = c.homework.filter(x => x.status !== 'done').sort((a, b) => a.due - b.due);
-  const times = ['8:45', '9:00', '9:30', '10:00', '10:20', '10:50', '11:20'];
-  const rows = [{ id: 'reg', t: times[0], label: 'Registration', sub: `Streak: ${c.streak} day${c.streak === 1 ? '' : 's'} 🔥`, icon: '✅' }];
-  tt.periods.forEach((p, i) => { const t = TOPICS[p.topic]; rows.push({ id: p.id, t: times[i === 2 ? 3 : i + 1], label: `Period ${i + 1}: ${SUBJECTS[t.subject].name}`, sub: t.title, icon: SUBJECTS[t.subject].icon, topic: p.topic, subject: t.subject, act: true }); if (i === 1) rows.push({ id: 'break', t: times[3 - 0 + 0] && '10:00', label: 'Break time', sub: 'Stretch, drink some water, then come back!', icon: '🍎', brk: true }); });
-  rows[3] && (rows[3].t = '10:00'); rows.forEach((r, i) => r.t = ['8:45', '9:00', '9:30', '10:00', '10:20'][i] || r.t);
-  rows.push({ id: 'hw', t: 'Home', label: 'Homework', sub: hw.length ? `${hw.length} to do — next due ${rel(hw[0].due)}` : 'All done! 🎉', icon: '📒', hw: true });
-  rows.push({ id: 'assembly', t: 'Fri', label: 'Assembly with Pip', sub: 'A short animated lesson for the week', icon: '🎬', asm: true });
+  const pr = st.profile(c); const tt = timetable(c); const ready = st.readiness(c); const h = house(c); const diag = st.L.currentDiag(c);
+  const hw = c.homework.filter(x => x.status !== 'done').sort((a, b) => a.due - b.due); const recs = st.L.recommend(c, 4);
+  const times = ['8:45', '9:00', '9:30', '10:00', '10:20', '10:50'];
+  const rows = [{ id: 'reg', label: 'Registration', sub: `Streak: ${c.streak} day${c.streak === 1 ? '' : 's'} 🔥`, icon: '✅' }];
+  tt.periods.forEach((p, i) => {
+    const t = p.topic ? TOPICS[p.topic] : null;
+    rows.push({ id: p.id, label: t ? `${KIDKIND[p.kind] || 'Lesson'}: ${SUBJECTS[t.subject].name}` : KIDKIND[p.kind], sub: t ? t.title + (p.sub && subName(p.topic, p.sub) ? ' · ' + subName(p.topic, p.sub) : '') : p.kind === 'mock' ? 'A timed mock in your exam\'s format' : 'Timed writing task', icon: t ? SUBJECTS[t.subject].icon : p.kind === 'mock' ? '📝' : '✍️', period: p, subject: t?.subject, act: true });
+    if (i === 1) rows.push({ id: 'break', label: 'Break time', sub: 'Stretch, drink some water, then come back!', icon: '🍎', brk: true });
+  });
+  rows.forEach((r, i) => r.t = times[i] || '');
+  rows.push({ id: 'hw', t: 'Home', label: 'Homework', sub: hw.length ? `${hw.length} to do: next due ${rel(hw[0].due)}` : 'All done! 🎉', icon: '📒', hw: true });
   root.innerHTML = `${kidNav('home')}
-  <section class="hello kid-hello"><div class="hello-l">${avatar(c)}<div><p class="eyebrow">Year ${c.year} · ${esc(pr.name)} · <span style="color:${h.color}">House ${h.name}</span></p><h1>${greet()}, ${esc(c.name)}!</h1><p class="muted">Here's your school day. Finish each lesson to earn coins and house points.</p></div></div>
+  <section class="hello kid-hello"><div class="hello-l">${avatar(c)}<div><p class="eyebrow">Year ${c.year} · ${esc(pr.name)} · <span style="color:${h.color}">House ${h.name}</span></p><h1>${greet()}, ${esc(c.name)}!</h1><p class="muted">Your lessons today are chosen just for you, from what you know and what you're learning next.</p></div></div>
     <div class="kstats"><div><b>🪙 ${c.coins}</b><small>Coins</small></div><div><b>🔥 ${c.streak}</b><small>Day streak</small></div><div><b>🏠 ${c.housePoints}</b><small>House points</small></div><div class="kready">${ring(ready, { size: 58 })}<small>Exam ready</small></div></div></section>
-  <section class="card timetable"><h2>📅 Today's timetable <small class="muted">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small></h2>
+  ${!diag || !diag.done ? `<section class="card path-card"><div class="row-between"><div><h2>🧭 ${diag ? 'Finish your check-up' : 'Start with your check-up'}</h2><p class="muted">A short check-up in each subject shows what you already know, so Studywise can plan the right lessons for you. No marks, no pressure: just do your best!</p></div><a class="btn primary" href="#/kid/diagnostic">${diag ? 'Continue check-up' : 'Start check-up'}</a></div></section>` : ''}
+  <section class="card path-card"><div class="row-between"><h2>✨ My learning path</h2><a class="link" href="#/kid/path">See everything →</a></div>${recList(recs.filter(r => r.kind !== 'diagnostic').slice(0, 3))}</section>
+  <section class="card timetable"><h2>📅 Today's timetable <small class="muted">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${tt.rest ? ' · rest day in your plan (bonus lessons below)' : ''}</small></h2>
     <ol class="tt">${rows.map(r => { const done = tt.done.includes(r.id) || (r.hw && !hw.length); return `<li class="tt-row ${done ? 'done' : ''} ${r.subject ? 's-' + r.subject : ''}"><span class="tt-time">${r.t}</span><span class="tt-ico" aria-hidden="true">${r.icon}</span><div class="tt-b"><b>${r.label}</b><small>${esc(r.sub)}</small></div>
-      ${done ? '<span class="tick yes" aria-label="Done">✓</span>' : r.act ? `<div class="tt-act"><button class="btn sm ghost" data-watch="${r.topic}">▶ Lesson</button><button class="btn sm primary" data-period="${r.id}">Start</button></div>` : r.hw ? `<a class="btn sm primary" href="#/kid/homework">Open</a>` : r.asm ? `<button class="btn sm" data-asm>▶ Watch</button>` : r.brk ? `<button class="btn sm ghost" data-break>Done</button>` : ''}</li>`; }).join('')}</ol></section>
+      ${done ? '<span class="tick yes" aria-label="Done">✓</span>' : r.act ? `<div class="tt-act">${r.period.topic ? `<button class="btn sm ghost" data-watch="${r.period.topic}">▶ Lesson</button>` : ''}<button class="btn sm primary" data-period="${r.id}">Start</button></div>` : r.hw ? `<a class="btn sm primary" href="#/kid/homework">Open</a>` : r.brk ? `<button class="btn sm ghost" data-break>Done</button>` : ''}</li>`; }).join('')}</ol></section>
   <div class="two">
     <section class="card"><h3>📒 Homework diary</h3>${hw.length ? `<ul class="hwlist">${hw.slice(0, 4).map(x => hwRow(x)).join('')}</ul>` : '<p class="muted">No homework due. Amazing!</p>'}<a href="#/kid/homework" class="link">All homework →</a></section>
     <section class="card"><h3>📚 My syllabus</h3>${pr.subjects.map(s => { const sm = st.subjectSummary(c, s); return `<a class="subrow s-${s}" href="#/kid/subjects/${s}"><span>${SUBJECTS[s].icon} ${SUBJECTS[s].name}</span>${bar(sm.complete / sm.total * 100)}<small>${sm.complete}/${sm.total} ✓</small></a>`; }).join('')}</section>
   </div>`;
+  bindRecs(root, c, recs);
   $$('[data-watch]', root).forEach(b => b.onclick = () => watchLesson(b.dataset.watch));
-  $$('[data-period]', root).forEach(b => b.onclick = () => { const p = tt.periods.find(x => x.id === b.dataset.period); practice(root, c, p.topic, p.n, `${SUBJECTS[TOPICS[p.topic].subject].name} lesson`, () => markPeriod(c, p.id)); });
+  $$('[data-period]', root).forEach(b => b.onclick = () => { const p = tt.periods.find(x => x.id === b.dataset.period); startActivity(root, c, { ...p, kind: p.kind === 'timed' ? 'timed' : p.kind }, () => markPeriod(c, p.id)); });
   const br = $('[data-break]', root); br && (br.onclick = () => { markPeriod(c, 'break'); kidHome(root, c); toast('🍎 Break done! +15 coins'); });
-  const as = $('[data-asm]', root); as && (as.onclick = () => { const t = st.weakest(c, 1)[0].t; watchLesson(t.id, () => { markPeriod(c, 'assembly'); kidHome(root, c); }); });
 }
 const hwRow = x => { const s = st.hwStatus(x); return `<li class="hw ${s.toLowerCase().replace(' ', '-')}"><div><b>${esc(x.title)}</b><small>${x.n} questions · ${x.mins} min limit · ${x.setBy === 'parent' ? 'set by your parent' : 'set by Studywise'}</small></div><span class="chip ${s === 'Overdue' || s === 'Late' ? 'c-bad' : s === 'On time' ? 'c-good' : 'c-due'}">${s === 'Due' ? 'Due ' + rel(x.due) : s}</span></li>`; };
+function recList(recs) {
+  if (!recs.length) return '<p class="muted">You\'re all caught up. Try a mock exam or a stretch question!</p>';
+  return `<ol class="recs">${recs.map((r, i) => { const t = r.topic ? TOPICS[r.topic] : null; return `<li class="rec ${t ? 's-' + t.subject : ''}"><span class="ri" aria-hidden="true">${r.icon}</span><div><span class="kind">${KIDKIND[r.kind] || r.verb}</span><b>${esc(r.title || '')}${r.sub && subName(r.topic, r.sub) ? ` · ${esc(subName(r.topic, r.sub))}` : ''}</b><small>${esc(r.reason)}</small></div><button class="btn sm primary" data-rec="${i}">${r.verb} · ${r.mins} min</button></li>`; }).join('')}</ol>`;
+}
+function bindRecs(root, c, recs) { const shown = recs.filter(r => r.kind !== 'diagnostic'); $$('[data-rec]', root).forEach(b => b.onclick = () => { const list = root.querySelector('[data-allrecs]') ? recs : shown; startActivity(root, c, list[+b.dataset.rec]); }); }
+
+export function kidPath(root, c) {
+  const recs = st.L.recommend(c, 8); const due = st.L.reviewDue(c); const pr = st.profile(c);
+  root.innerHTML = `${kidNav('path')}<div class="page-h"><p class="eyebrow">Made for you</p><h1>🧭 My learning path</h1><p class="muted">Studywise watches how you learn and picks what will help you most next. Every step has a reason.</p></div>
+  <section class="card path-card" data-allrecs>${recList(recs)}</section>
+  <section class="card"><h3>🗺️ How you learn a topic</h3><ol class="journey"><li>Learn with Pip</li><li>Guided practice</li><li>Practise</li><li>Mastery check</li><li>Mastered ✓</li></ol><p class="muted sm">Topics you've mastered come back for quick reviews so you never forget them${due.length ? `: <b>${due.length} review${due.length > 1 ? 's' : ''} due now</b>` : ''}.</p></section>
+  ${pr.subjects.map(s => `<section class="card s-${s}"><h3>${SUBJECTS[s].icon} ${SUBJECTS[s].name}</h3><div class="stackrow"><span>My topics</span>${stageStack(c, [s])}<small>${st.subjectSummary(c, s).complete}/${SYLLABUS[s].filter(t => !t.writing).length}</small></div>
+    <div class="chips">${SYLLABUS[s].filter(t => !t.writing).map(t => { const sg = st.L.stage(c, t.id); return `<a class="chip ${sg.chip}" href="#/kid/topic/${t.id}">${sg.key === 'mastered' ? '✓ ' : ''}${t.title}</a>`; }).join('')}</div></section>`).join('')}`;
+  bindRecs(root, c, recs);
+}
+export function stageStack(c, subjects) {
+  const ts = subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)); const n = {}; ts.forEach(t => { const k = st.L.stage(c, t.id).key; n[k] = (n[k] || 0) + 1; });
+  return `<div class="stack" role="img" aria-label="${Object.entries(n).map(([k, v]) => `${v} ${st.L.STAGES[k].label}`).join(', ')}">${['mastered', 'confident', 'improving', 'gap', 'new'].map(k => n[k] ? `<i class="st-${k}" style="width:${n[k] / ts.length * 100}%" title="${n[k]} ${st.L.STAGES[k].label}"></i>` : '').join('')}</div>`;
+}
 
 export function watchLesson(topicId, onClose) {
   const t = TOPICS[topicId]; let ex = null;
   if (!t.writing) { ex = question(topicId, 1); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown in the explanation'; }
-  playVideo(lessonVideo(t, ex), { title: `${t.title} — animated lesson`, onClose });
+  playVideo(lessonVideo(t, ex), { title: `${t.title}: animated lesson`, onClose });
 }
 
-function practice(root, c, topicId, n, title, after) {
-  const back = location.hash;
-  runSession(root, { child: c, mode: 'practice', title: title || TOPICS[topicId].title, items: [{ topic: topicId, n }],
-    onExit: () => go(back === '#/kid/home' ? '#/kid' : back),
-    onFinish: res => { after && after(res); const s = st.topicStats(c, topicId); renderResults(root, res, { child: c, onBack: () => go('#/kid'), extra: `<p class="muted">Topic accuracy now <b>${s.acc}%</b> · ${s.speed || ''} ${s.complete ? '· <b>Topic complete ✓</b>' : `· ${Math.max(0, 12 - s.answered)} more answers to unlock the tick`}</p>` }); } });
+/** Run any learning activity: learn (lesson → guided), fix, practice, check, review, stretch, timed, mock, writing. */
+export function startActivity(root, c, a, after) {
+  if (!a) return;
+  if (a.kind === 'diagnostic') return go('#/kid/diagnostic');
+  if (a.kind === 'mock') return go('#/kid/mocks');
+  if (a.kind === 'writing') return go('#/kid/writing');
+  const t = TOPICS[a.topic]; const back = () => go('#/kid');
+  const finishWith = (res, extra, opts = {}) => { after && after(res); renderResults(root, res, { child: c, onBack: back, extra, ...opts }); };
+  const nextStep = () => { const r = st.L.recommend(c, 3).find(x => x.kind !== 'diagnostic'); return r ? { label: `Next: ${KIDKIND[r.kind]} ${r.title || ''}`, go: () => startActivity(root, c, r) } : null; };
+  const run = (mode, items, onDone, extra = {}) => runSession(root, { child: c, mode, title: extra.title || t.title, items, limitSec: extra.limitSec, onExit: back, onFinish: onDone });
+  const guided = () => run('guided', [{ topic: a.topic, n: 6, sub: a.sub }], res => { const s = st.topicStats(c, a.topic); finishWith(res, progressLine(c, a.topic), { title: 'Great learning!', next: { label: 'Keep practising →', go: () => startActivity(root, c, { kind: 'practice', topic: a.topic }) } }); void s; }, { title: `${t.title}: guided practice` });
+  switch (a.kind) {
+    case 'learn': return playVideo(lessonVideo(t, (() => { const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown'; return ex; })()), { title: `${t.title}: animated lesson`, onClose: guided });
+    case 'fix': { const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; const mis = st.L.misconceptions(c).find(m => m.topic === a.topic);
+      return playVideo(fixVideo(t, ex, null, mis ? mis.label : null), { title: `Fixing a mix-up: ${t.title}`, onClose: () => run('fix', [{ topic: a.topic, n: 6, sub: a.sub }], res => { if (res.correct / res.total >= 0.67) st.finishFix(c, a.topic); finishWith(res, `<p>${res.correct / res.total >= 0.67 ? '🔧 <b>Mix-up fixed!</b> +15 coins. Pip will check it again in a review.' : 'Nearly there: we\'ll practise this again soon.'}</p>${progressLine(c, a.topic)}`, { next: nextStep() }); }, { title: `${t.title}: fixing a mix-up` }) }); }
+    case 'check': return run('check', [{ topic: a.topic, n: 5 }], res => { const r = st.finishCheck(c, a.topic, res.correct, res.total, res.hints);
+      finishWith(res, r.passed ? `<p class="good">🏅 Mastered! ${esc(t.title)} now has a tick. It'll come back for a quick review in 3 days.</p>` : `<p>You need 4 out of 5 to master this. Let's practise a little more first. You're close!</p>${progressLine(c, a.topic)}`, { title: r.passed ? 'Topic mastered!' : 'Almost there!', next: nextStep() });
+      r.events.forEach(e => e.cert && setTimeout(() => showCert(e.cert), 700)); }, { title: `${t.title}: mastery check` });
+    case 'review': return run('review', [{ topic: a.topic, n: 5 }], res => { const r = st.finishReview(c, a.topic, res.correct, res.total); finishWith(res, `<p>${r.ok ? `🔁 Still mastered! Next review in ${r.nextInDays} days. +20 coins` : 'A bit rusty: we\'ll review it again in 2 days.'}</p>`, { next: nextStep() }); }, { title: `${t.title}: review` });
+    case 'stretch': return run('practice', [{ topic: a.topic, n: 8, level: 3 }], res => finishWith(res, progressLine(c, a.topic), { next: nextStep() }), { title: `${t.title}: stretch` });
+    case 'timed': return run('practice', [{ topic: a.topic, n: 10 }], res => finishWith(res, progressLine(c, a.topic), { next: nextStep() }), { title: `${t.title}: timed practice`, limitSec: 10 * (question(a.topic, 2).target || 40) });
+    default: return run('practice', a.sub ? [{ topic: a.topic, n: 5, sub: a.sub }, { topic: a.topic, n: 5 }] : [{ topic: a.topic, n: 10 }], res => finishWith(res, progressLine(c, a.topic), { next: st.L.readyForCheck(c, a.topic) ? { label: '🏅 Take the mastery check', go: () => startActivity(root, c, { kind: 'check', topic: a.topic }) } : nextStep() }), { title: `${t.title}: practice` });
+  }
 }
+function progressLine(c, id) { const x = st.topicStats(c, id); return `<p class="muted">${TOPICS[id].title}: ${stageChip(x.stage)} · mastery <b>${x.mastery}%</b> · confidence <b>${x.confidence.label}</b>${x.checkReady ? ' · <b>ready for the mastery check!</b>' : ''}</p>`; }
 
 export function kidSubjects(root, c, subject) {
   const pr = st.profile(c); const subs = subject ? [subject] : Object.keys(SYLLABUS);
-  root.innerHTML = `${kidNav('subjects')}<div class="page-h"><p class="eyebrow">Syllabus</p><h1>${subject ? SUBJECTS[subject].name : 'My subjects'}</h1><p class="muted">Every topic in the 11+ syllabus. A tick means you've mastered it: at least 12 answers and 80%+ recent accuracy.</p></div>
-    ${subject ? '' : `<div class="subgrid">${subs.map(s => { const sm = st.subjectSummary(c, s); return `<a href="#/kid/subjects/${s}" class="subcard s-${s}"><span class="subic">${SUBJECTS[s].icon}</span><b>${SUBJECTS[s].name}</b>${ring(Math.round(sm.complete / sm.total * 100), { size: 56 })}<small>${sm.complete}/${sm.total} topics ✓ · ${sm.acc}% accuracy</small>${pr.subjects.includes(s) ? '' : '<span class="chip c-new">Not in your exam — bonus</span>'}</a>`; }).join('')}</div>`}
-    ${subs.map(s => `<section class="s-${s}"><h2 class="subj-h">${SUBJECTS[s].icon} ${SUBJECTS[s].name}</h2><div class="scrollx"><table class="ptable"><thead><tr><th></th><th>Topic</th><th>Status</th><th class="num">Accuracy</th><th class="num">Avg speed</th><th class="num">Performance</th><th></th></tr></thead><tbody>
-      ${SYLLABUS[s].map(t => { if (t.writing) return `<tr><td>${tick((c.writing || []).length >= 3)}</td><td><a href="#/kid/writing" class="link">${t.title}</a><small class="muted d">${(c.writing || []).length} pieces written</small></td><td colspan="4" class="muted">Timed writing with a checklist${st.family().plan.addOns.includes('writing') ? ' + tutor marking' : ''}</td><td><a class="btn sm" href="#/kid/writing">Write</a></td></tr>`;
-        const x = st.topicStats(c, t.id); return `<tr><td>${tick(x.complete)}</td><td><a href="#/kid/topic/${t.id}" class="link">${t.title}</a><small class="muted d">${t.strand}</small></td><td>${statusChip(x)}</td><td class="num">${x.answered ? x.acc + '%' : '—'}</td><td class="num">${x.answered ? x.avgTime + 's ' + speedChip(x) : '—'}</td><td class="num">${x.answered ? bar(x.perf) + ' ' + x.perf : '—'}</td><td><a class="btn sm" href="#/kid/topic/${t.id}">Open</a></td></tr>`; }).join('')}
+  root.innerHTML = `${kidNav('subjects')}<div class="page-h"><p class="eyebrow">Syllabus</p><h1>${subject ? SUBJECTS[subject].name : 'My subjects'}</h1><p class="muted">Every topic in the 11+ syllabus. You get a tick when you pass a topic's mastery check: 4 out of 5 with no hints.</p></div>
+    ${subject ? '' : `<div class="subgrid">${subs.map(s => { const sm = st.subjectSummary(c, s); return `<a href="#/kid/subjects/${s}" class="subcard s-${s}"><span class="subic">${SUBJECTS[s].icon}</span><b>${SUBJECTS[s].name}</b>${ring(Math.round(sm.complete / sm.total * 100), { size: 56 })}<small>${sm.complete}/${sm.total} topics mastered</small>${stageStack(c, [s])}${pr.subjects.includes(s) ? '' : '<span class="chip c-new">Not in your exam: bonus</span>'}</a>`; }).join('')}</div>`}
+    ${subs.map(s => `<section class="s-${s}"><h2 class="subj-h">${SUBJECTS[s].icon} ${SUBJECTS[s].name}</h2><div class="scrollx"><table class="ptable"><thead><tr><th></th><th>Topic</th><th>Stage</th><th class="num">Mastery</th><th class="num">Accuracy</th><th class="num">Avg speed</th><th>Confidence</th><th></th></tr></thead><tbody>
+      ${SYLLABUS[s].map(t => { if (t.writing) return `<tr><td>${tick((c.writing || []).length >= 3)}</td><td><a href="#/kid/writing" class="link">${t.title}</a><small class="muted d">${(c.writing || []).length} pieces written</small></td><td colspan="5" class="muted">Timed writing with a checklist${st.family().plan.addOns.includes('writing') ? ' + tutor marking' : ''}</td><td><a class="btn sm" href="#/kid/writing">Write</a></td></tr>`;
+        const x = st.topicStats(c, t.id); return `<tr><td>${tick(x.complete)}</td><td><a href="#/kid/topic/${t.id}" class="link">${t.title}</a><small class="muted d">${t.strand}</small></td><td>${stageChip(x.stage)}</td><td class="num">${x.answered ? bar(x.mastery) + ' ' + x.mastery + '%' : '—'}</td><td class="num">${x.answered ? x.acc + '%' : '—'}</td><td class="num">${x.answered ? x.avgTime + 's ' + speedChip(x) : '—'}</td><td>${x.answered ? x.confidence.label : '—'}</td><td><a class="btn sm" href="#/kid/topic/${t.id}">Open</a></td></tr>`; }).join('')}
       </tbody></table></div></section>`).join('')}`;
 }
 
 export function kidTopic(root, c, id) {
-  const t = TOPICS[id]; const x = st.topicStats(c, id); const co = st.cohort(c, id);
+  const t = TOPICS[id]; const x = st.topicStats(c, id); const co = st.cohort(c, id); const sk = st.L.skills(c, id); const step = x.stage.step;
+  const rec = st.L.recommend(c, 40).find(r => r.topic === id) || (x.stage.key === 'mastered' ? { kind: 'stretch', topic: id, verb: 'Stretch', mins: 10, reason: 'Mastered! Try harder questions.' } : { kind: x.answered ? 'practice' : 'learn', topic: id, verb: x.answered ? 'Practise' : 'Learn it', mins: 10, reason: '' });
+  const mis = st.L.misconceptions(c).filter(m => m.topic === id && !m.fixed); const m = c.model?.topics?.[id];
   const ex = question(id, 1); const len = estSeconds(lessonVideo(t, ex));
   root.innerHTML = `${kidNav('subjects')}<p class="crumb"><a class="link" href="#/kid/subjects/${t.subject}">← ${SUBJECTS[t.subject].name}</a></p>
-  <section class="topic-h s-${t.subject}"><div><p class="eyebrow">${t.strand}</p><h1>${tick(x.complete)} ${t.title}</h1><p>${statusChip(x)}</p></div>${ring(x.perf, { size: 84, label: x.answered ? x.perf : '—' })}</section>
+  <section class="topic-h s-${t.subject}"><div><p class="eyebrow">${t.strand}</p><h1>${tick(x.complete)} ${t.title}</h1><p>${stageChip(x.stage)} ${m?.review?.due && x.complete ? (m.review.due <= Date.now() ? '<span class="chip c-due">Review due</span>' : `<span class="chip c-new">Next review ${rel(m.review.due)}</span>`) : ''}</p></div>${ring(x.mastery, { size: 84, label: x.answered ? x.mastery + '%' : '—' })}</section>
+  <section class="card s-${t.subject}"><h3>🗺️ My journey</h3><ol class="journey">${['Learn with Pip', 'Guided practice', 'Practise', 'Mastery check', 'Mastered ✓'].map((l, i) => `<li class="${i < step || (i === 4 && step === 4) ? 'done' : i === step ? 'cur' : ''}">${l}</li>`).join('')}</ol>
+    <div class="cta"><button class="btn primary" data-next>${rec.icon || '▶'} ${rec.verb} · ${rec.mins} min</button><span class="muted sm">${esc(rec.reason || '')}</span></div></section>
   <div class="topic-grid s-${t.subject}">
-    <section class="card lessoncard"><div class="lesson-pip">${PIP_SVG('mini')}</div><div><h3>🎬 Animated lesson with Pip</h3><p class="muted">Learn the foundations and watch a worked example, all in about ${Math.ceil(len / 60)} minute${len > 60 ? 's' : ''}.</p><div class="cta"><button class="btn video" data-watch>▶ Watch lesson</button><button class="btn primary" data-p10>Practise 10 questions</button><button class="btn" data-p5>Quick 5</button></div></div></section>
-    <section class="card"><h3>📊 My performance</h3><div class="stats"><div><b>${x.answered}</b><small>Answered</small></div><div><b>${x.answered ? x.acc + '%' : '—'}</b><small>Accuracy</small></div><div><b>${x.answered ? x.avgTime + 's' : '—'}</b><small>Avg speed (target ${x.target}s)</small></div><div><b>${co.pct ?? '—'}${co.pct ? '<sup>th</sup>' : ''}</b><small>Percentile</small></div></div>
-      <p class="muted sm">${x.answered ? `Compared with ${co.size.toLocaleString()} Year ${c.year} pupils on the same exam: average accuracy ${co.mean}%, average speed ${co.time}s. You are <b>${co.band}</b>.` : 'Answer a few questions to see how you compare.'}</p></section>
-    <section class="card"><h3>🧠 Key ideas</h3><ul class="ticks">${t.lesson.ideas.map(i => `<li>${i}</li>`).join('')}</ul><div class="callout tip"><b>Pip's top tip</b>${t.lesson.tip}</div></section>
+    <section class="card lessoncard"><div class="lesson-pip">${PIP_SVG('mini')}</div><div><h3>🎬 Animated lesson with Pip</h3><p class="muted">The key ideas and a worked example in about ${Math.ceil(len / 60)} minute${len > 60 ? 's' : ''}.</p><div class="cta"><button class="btn video" data-watch>▶ Watch lesson</button><button class="btn" data-p10>Practise 10</button>${x.checkReady ? '<button class="btn" data-check>🏅 Mastery check</button>' : ''}</div></div></section>
+    <section class="card"><h3>📊 How I'm doing</h3><div class="stats"><div><b>${x.answered ? x.mastery + '%' : '—'}</b><small>Mastery</small></div><div><b>${x.answered ? x.confidence.label : '—'}</b><small>Confidence</small></div><div><b>${x.answered ? x.acc + '%' : '—'}</b><small>Recent accuracy</small></div><div><b>${x.answered ? x.avgTime + 's' : '—'}</b><small>Avg speed (target ${x.target}s)</small></div></div>
+      <p class="muted sm">${x.answered && co.pct != null ? `Compared with Year ${c.year} pupils on the same exam you are <b>${co.band}</b> (${co.pct}th percentile).` : 'Answer a few questions to see how you compare.'}</p></section>
+    ${sk.length ? `<section class="card"><h3>🧩 Skills in this topic</h3><div class="skillrows">${sk.map(s => `<div class="skillrow"><span>${esc(s.name)}</span>${s.p == null ? '<span class="muted sm">not tried yet</span>' : bar(s.p * 100)}<small>${s.p == null ? '' : Math.round(s.p * 100) + '%'}</small><button class="btn sm ${s.p != null && s.p < 0.5 ? 'primary' : ''}" data-sub="${s.sub}">Practise</button></div>`).join('')}</div></section>` : ''}
+    <section class="card"><h3>🧠 Key ideas</h3><ul class="ticks">${t.lesson.ideas.map(i => `<li>${i}</li>`).join('')}</ul><div class="callout tip"><b>Pip's top tip</b>${t.lesson.tip}</div>${mis.length ? `<p class="misbox">💡 <b>Watch out:</b> ${mis.map(m2 => esc(m2.label)).join('; ')}</p>` : ''}</section>
   </div>`;
   $('[data-watch]', root).onclick = () => watchLesson(id);
-  $('[data-p10]', root).onclick = () => practice(root, c, id, 10);
-  $('[data-p5]', root).onclick = () => practice(root, c, id, 5);
+  $('[data-next]', root).onclick = () => startActivity(root, c, rec);
+  $('[data-p10]', root).onclick = () => startActivity(root, c, { kind: 'practice', topic: id });
+  const ck = $('[data-check]', root); if (ck) ck.onclick = () => startActivity(root, c, { kind: 'check', topic: id });
+  $$('[data-sub]', root).forEach(b => b.onclick = () => startActivity(root, c, { kind: (st.L.skills(c, id).find(s => s.sub === b.dataset.sub)?.p ?? 0) < 0.4 ? 'learn' : 'practice', topic: id, sub: b.dataset.sub }));
+}
+
+/* ---------- diagnostic check-up ---------- */
+export function kidDiagnostic(root, c, subject) {
+  const pr = st.profile(c); let d = st.L.currentDiag(c);
+  if (subject) {
+    if (!d || (d.done && !st.L.canRetakeDiagnostic(c))) d = d && !d.done ? d : st.L.startDiagnostic(c); if (d.done) d = st.L.startDiagnostic(c);
+    const items = st.L.diagnosticItems(c, subject);
+    return runSession(root, { child: c, mode: 'diagnostic', title: `Check-up: ${SUBJECTS[subject].name}`, items, onExit: () => go('#/kid/diagnostic'),
+      onFinish: res => { st.L.finishDiagnosticPart(c, subject, res); c.coins += 50; c.today = null; st.refreshPlan(c, true); st.persist(); const sum = st.L.diagnosticSummary(c).subjects[subject];
+        renderResults(root, res, { child: c, title: `${SUBJECTS[subject].name} check-up done! +50 coins`, backLabel: 'Back to my check-up', onBack: () => go('#/kid/diagnostic'),
+          extra: `<div class="two" style="text-align:left;width:100%"><div class="card"><h3>⭐ My superpowers</h3>${sum.strengths.length ? `<ul class="ticks">${sum.strengths.map(r => `<li>${esc(r.title)}</li>`).join('')}</ul>` : '<p class="muted">We\'ll find them as you learn!</p>'}</div><div class="card"><h3>🚀 Next adventures</h3>${sum.gaps.concat(sum.partial).length ? `<ul class="ticks">${sum.gaps.concat(sum.partial).slice(0, 8).map(r => `<li>${esc(r.title)}</li>`).join('')}</ul>` : '<p class="muted">Wow, nothing to fix here!</p>'}</div></div><p class="muted">Your learning path has been updated.</p>` }); } });
+  }
+  const sum = d ? st.L.diagnosticSummary(c, d) : null; const retake = st.L.canRetakeDiagnostic(c);
+  root.innerHTML = `${kidNav('path')}<div class="page-h"><p class="eyebrow">Check-up</p><h1>🧭 My Studywise check-up</h1><p class="muted">Two questions on every topic. Some get harder, some get easier: that's normal! You won't see marks during the check-up. Tap how sure you feel, then answer.</p></div>
+  <div class="diagparts">${pr.subjects.map(s => { const part = sum?.subjects?.[s]; const done = part?.done && !(d.done && retake); return `<section class="card diagpart s-${s}"><h3>${SUBJECTS[s].icon} ${SUBJECTS[s].name}</h3><small class="muted">${st.L.diagnosticItems(c, s).length} questions · about ${Math.round(st.L.diagnosticItems(c, s).length * 0.6)} min</small>
+    ${part?.done ? `<p><span class="chip c-good">Done ${date(d.parts[s].at)}</span> ${part.score}%</p>` : ''}${done ? '' : `<a class="btn primary" href="#/kid/diagnostic/${s}">${part?.done ? 'Retake' : 'Start'}</a>`}</section>`; }).join('')}</div>
+  ${d && d.done ? `<section class="card"><h3>All done! 🎉</h3><p class="muted">Your learning path uses your check-up results and keeps adapting as you practise.${retake ? ' It\'s been a while: you can retake the check-up to see how much you\'ve improved!' : ' You can retake it 4 weeks after finishing to see how much you\'ve improved.'}</p><a class="btn primary" href="#/kid/path">See my learning path</a></section>` : ''}`;
 }
 
 export function kidHomework(root, c, hwId) {

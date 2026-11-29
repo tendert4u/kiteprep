@@ -34,10 +34,11 @@ export function lessonVideo(topic, example) {
   sc.push({ mood: 'wave', title: 'You\'ve got this', show: `<div class="v-title"><h2>You've got this! 🙌</h2><small>Now try some practice questions.</small></div>`, say: `You've got this! Now let's try some practice questions. See you soon!`, pop: '🙌' });
   return trim(sc);
 }
-export function fixVideo(topic, q, given) {
+export function fixVideo(topic, q, given, misLabel = null) {
   const sc = [];
   sc.push({ mood: 'happy', title: 'Let\'s fix it together', show: `<div class="v-title"><small>${esc(topic.title)}</small><h2>Mistakes help us learn! 💪</h2></div>`, say: `Ooh, that one was tricky! Don't worry, mistakes help your brain grow. Let's fix it together.`, pop: '💪' });
   sc.push({ mood: 'think', title: 'The question', show: `<div class="v-q">${q.visualHtml || ''}<div class="v-qp">${q.prompt}</div>${given != null && !q.pics ? `<div class="v-given">You answered: <s>${esc(strip(given))}</s></div>` : ''}</div>`, say: `Here's the question. ${speakable(q.prompt)}`, pop: '🔍' });
+  if (misLabel || (given != null && q.mis && q.mis[given])) { const lab = misLabel || q.mis[given]; sc.push({ mood: 'think', title: 'A common mix-up', show: `<div class="v-idea"><span class="v-num">⚠️</span><p>Lots of people get caught out here: <b>${esc(lab)}</b>. Let's see why.</p></div>`, say: `Here's a really common mix-up: ${speakable(lab)}. Let's see why that trips us up.`, pop: '⚠️' }); }
   sc.push({ mood: 'think', title: 'Remember the foundation', show: `<div class="v-idea"><span class="v-num">💡</span><p>${topic.lesson.ideas[0]}</p></div>`, say: `First, remember the foundation. ${speakable(topic.lesson.ideas[0])}` });
   q.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: `<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, say: speakable(st) }));
   sc.push({ mood: 'wow', title: 'The answer', show: `<div class="v-ans">${q.pics ? 'The correct figure:' : 'Correct answer:'} <b>${q.pics ? q.answer : esc(strip(q.answerLabel || q.answer))}</b></div>`, say: q.pics ? `And that's the correct figure. Nice work sticking with it!` : `So the correct answer is ${speakable(q.answerLabel || q.answer)}. Nice work sticking with it!`, confetti: true, pop: '🎉' });

@@ -2,7 +2,7 @@
 import { esc } from './util.js';
 import * as st from './store.js';
 import { $, go, toast, modal, LOGO } from './ui.js';
-import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting } from './kid.js';
+import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic } from './kid.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 
 const app = $('#app');
@@ -60,6 +60,8 @@ async function route() {
     app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
     switch (b) {
       case 'subjects': return kidSubjects(m, kid, c);
+      case 'path': return kidPath(m, kid);
+      case 'diagnostic': return kidDiagnostic(m, kid, c);
       case 'topic': await st.loadCohort(kid); return kidTopic(m, kid, c);
       case 'homework': return kidHomework(m, kid, c);
       case 'mocks': await st.loadCohort(kid); return kidMocks(m, kid, c);

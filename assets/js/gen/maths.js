@@ -2,7 +2,9 @@
 // Every generator returns { prompt, choices?, answer, accept?, explain[], visual?, target }
 import { R, pick, shuffle, fmt, gcd, mc } from '../util.js';
 
-const Q = (o) => Object.assign({ target: 45 }, o);
+// SUB carries the subtopic of the question being built (set with S() inside each generator).
+let SUB = 'core'; const S = s => (SUB = s);
+const Q = (o) => Object.assign({ target: 45, sub: SUB }, o);
 const frac = (n, d) => `<span class="frac"><span>${n}</span><span>${d}</span></span>`;
 const NAMES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands', 'millions'];
 
@@ -16,14 +18,14 @@ export const MATHS = [
       tip: 'Underline the digit you are rounding to, then circle its right-hand neighbour. The neighbour decides!'
     },
     gen(level = 2) {
-      const t = level === 1 ? pick(['value', 'round']) : pick(['value', 'round', 'decimal']);
+      const t = S(level === 1 ? pick(['value', 'round']) : pick(['value', 'round', 'decimal']));
       if (t === 'value') {
         const n = R(level === 1 ? 1000 : 100000, level === 1 ? 99999 : 9999999);
         const s = String(n); const i = R(0, s.length - 2); const d = s[i];
         if (d === '0') return this.gen(level);
         const place = s.length - 1 - i; const val = +d * 10 ** place;
         return Q({ prompt: `What is the value of the digit <b>${d}</b> (underlined) in <span class="bignum">${s.slice(0, i)}<u>${d}</u>${s.slice(i + 1)}</span>?`.replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1'),
-          ...mc(fmt(val), [fmt(val / 10), fmt(val * 10), d, fmt(val / 100)]),
+          ...mc(fmt(val), [fmt(val / 10), fmt(val * 10), d, fmt(val / 100)]), mis: { [fmt(val / 10)]: 'Places the digit one column too far right', [fmt(val * 10)]: 'Places the digit one column too far left', [d]: 'Gives the digit, not the value it stands for', [fmt(val / 100)]: 'Confuses place-value columns' },
           explain: [`Count the columns from the right: ones, tens, hundreds, thousands…`, `The ${d} is in the <b>${NAMES[place]}</b> column.`, `So it is worth ${d} × ${fmt(10 ** place)} = <b>${fmt(val)}</b>.`], target: 30 });
       }
       if (t === 'round') {
@@ -31,7 +33,7 @@ export const MATHS = [
         const ans = Math.round(n / to) * to; const down = Math.floor(n / to) * to;
         const nb = Math.floor(n % to / (to / 10));
         return Q({ prompt: `Round <b>${fmt(n)}</b> to the nearest <b>${fmt(to)}</b>.`,
-          ...mc(fmt(ans), [fmt(ans === down ? down + to : down), fmt(Math.round(n / (to * 10)) * to * 10), fmt(Math.round(n / (to / 10)) * to / 10), fmt(ans + to), fmt(ans - to), fmt(ans + 2 * to), fmt(n)]),
+          mis: { [fmt(ans === down ? down + to : down)]: 'Rounds the wrong way: check the digit to the right', [fmt(Math.round(n / (to * 10)) * to * 10)]: 'Rounds to the wrong place value', [fmt(Math.round(n / (to / 10)) * to / 10)]: 'Rounds to the wrong place value' }, ...mc(fmt(ans), [fmt(ans === down ? down + to : down), fmt(Math.round(n / (to * 10)) * to * 10), fmt(Math.round(n / (to / 10)) * to / 10), fmt(ans + to), fmt(ans - to), fmt(ans + 2 * to), fmt(n)]),
           explain: [`We are rounding to the nearest ${fmt(to)}. The two choices are ${fmt(down)} and ${fmt(down + to)}.`, `Look at the next digit to the right: it is <b>${nb}</b>.`, nb >= 5 ? `${nb} is 5 or more, so round <b>up</b> to <b>${fmt(ans)}</b>.` : `${nb} is 4 or less, so round <b>down</b> to <b>${fmt(ans)}</b>.`], target: 35 });
       }
       const n = ((R(100, 9999) * 10 + R(1, 9)) / 1000); const dp = pick([1, 2]);
@@ -48,7 +50,7 @@ export const MATHS = [
       tip: 'Estimate first! If 398 × 5 should be about 2,000, an answer of 199 is clearly wrong.'
     },
     gen(level = 2) {
-      const op = pick(['+', '−', '×', '÷']);
+      const op = pick(['+', '−', '×', '÷']); S({ '+': 'add', '−': 'subtract', '×': 'multiply', '÷': 'divide' }[op]);
       if (op === '+') { const a = R(1000, level > 2 ? 99999 : 9999), b = R(100, 9999); return Q({ prompt: `Calculate <b>${fmt(a)} + ${fmt(b)}</b>`, type: 'input', answer: String(a + b), explain: [`Write the numbers in columns, ones under ones.`, `Add from the right, carrying when a column makes 10 or more.`, `${fmt(a)} + ${fmt(b)} = <b>${fmt(a + b)}</b>. Estimate check: about ${fmt(Math.round(a / 1000) * 1000 + Math.round(b / 1000) * 1000)} ✓`], target: 50 }); }
       if (op === '−') { const a = R(2000, 9999), b = R(100, a - 100); return Q({ prompt: `Calculate <b>${fmt(a)} − ${fmt(b)}</b>`, type: 'input', answer: String(a - b), explain: [`Bigger number on top, start with the ones column.`, `If the top digit is smaller, exchange 1 from the next column.`, `${fmt(a)} − ${fmt(b)} = <b>${fmt(a - b)}</b>. Check: ${fmt(a - b)} + ${fmt(b)} = ${fmt(a)} ✓`], target: 50 }); }
       if (op === '×') { const a = R(12, level > 1 ? 999 : 99), b = R(3, level > 2 ? 48 : 12); const t = Math.floor(a / 10) * 10, o = a % 10; return Q({ prompt: `Calculate <b>${a} × ${b}</b>`, type: 'input', answer: String(a * b), explain: [`Split ${a} into ${t} and ${o}.`, `${t} × ${b} = ${fmt(t * b)} and ${o} × ${b} = ${o * b}.`, `Add the parts: ${fmt(t * b)} + ${o * b} = <b>${fmt(a * b)}</b>.`], target: 50 }); }
@@ -62,7 +64,7 @@ export const MATHS = [
       tip: 'Find factors in pairs: 1 × 36, 2 × 18, 3 × 12, 4 × 9, 6 × 6 — stop when the pairs meet.'
     },
     gen() {
-      const t = pick(['prime', 'hcf', 'lcm', 'square']);
+      const t = S(pick(['prime', 'hcf', 'lcm', 'square']));
       const isP = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
       if (t === 'prime') {
         const primes = []; for (let i = 20; i < 100; i++) if (isP(i)) primes.push(i);
@@ -88,9 +90,9 @@ export const MATHS = [
       tip: '"Divide by the bottom, times by the top" — that finds any fraction of an amount.'
     },
     gen() {
-      const t = pick(['of', 'simplify', 'add']);
+      const t = S(pick(['of', 'simplify', 'add']));
       if (t === 'of') { const d = R(3, 9), n = R(1, d - 1), k = R(3, 15), amt = d * k; return Q({ prompt: `What is ${frac(n, d)} of <b>${amt}</b>?`, type: 'input', answer: String(n * k), explain: [`Divide by the bottom number: ${amt} ÷ ${d} = ${k}. That is one ${d}th.`, `Multiply by the top number: ${k} × ${n} = <b>${n * k}</b>.`], target: 35 }); }
-      if (t === 'simplify') { const a = R(1, 7), b = R(a + 1, 9); if (gcd(a, b) !== 1) return this.gen(); const k = R(2, 8); return Q({ prompt: `Write ${frac(a * k, b * k)} in its <b>simplest form</b>.`, ...mc(`${a}/${b}`, [`${a * k / gcd(a * k, 2) }/${b * k / gcd(a * k, 2)}`, `${b}/${a}`, `${a + 1}/${b}`, `${a}/${b + 1}`, `${a * 2}/${b * 2}`]), explain: [`Find the highest common factor of ${a * k} and ${b * k}: it is ${k}.`, `Divide top and bottom by ${k}: ${a * k} ÷ ${k} = ${a}, ${b * k} ÷ ${k} = ${b}.`, `Simplest form: <b>${a}/${b}</b>.`], target: 40 }); }
+      if (t === 'simplify') { const a = R(1, 7), b = R(a + 1, 9); if (gcd(a, b) !== 1) return this.gen(); const k = R(2, 8); return Q({ prompt: `Write ${frac(a * k, b * k)} in its <b>simplest form</b>.`, mis: { [`${b}/${a}`]: 'Flips the numerator and denominator', [`${a * 2}/${b * 2}`]: 'Stops simplifying too early' }, ...mc(`${a}/${b}`, [`${a * k / gcd(a * k, 2) }/${b * k / gcd(a * k, 2)}`, `${b}/${a}`, `${a + 1}/${b}`, `${a}/${b + 1}`, `${a * 2}/${b * 2}`]), explain: [`Find the highest common factor of ${a * k} and ${b * k}: it is ${k}.`, `Divide top and bottom by ${k}: ${a * k} ÷ ${k} = ${a}, ${b * k} ÷ ${k} = ${b}.`, `Simplest form: <b>${a}/${b}</b>.`], target: 40 }); }
       const d1 = pick([2, 3, 4, 5, 6]), d2 = pick([3, 4, 6, 8, 10, 12].filter(x => x !== d1)); const n1 = R(1, d1 - 1), n2 = R(1, d2 - 1);
       const L = d1 * d2 / gcd(d1, d2); const top = n1 * L / d1 + n2 * L / d2; const g = gcd(top, L);
       const ans = top / g === L / g ? '1' : (top / g > L / g ? `${Math.floor(top / L)} ${(top % L) / gcd(top % L, L)}/${L / gcd(top % L, L)}` : `${top / g}/${L / g}`);
@@ -105,10 +107,10 @@ export const MATHS = [
       tip: 'For 35% of £60: 10% is £6, so 30% is £18, 5% is £3. Total £21.'
     },
     gen() {
-      const t = pick(['pctof', 'convert', 'discount']);
+      const t = S(pick(['pctof', 'convert', 'discount']));
       if (t === 'pctof') { const p = pick([5, 10, 15, 20, 25, 30, 35, 40, 45, 60, 75]), base = R(2, 30) * 20; const ans = base * p / 100; return Q({ prompt: `What is <b>${p}%</b> of <b>${base}</b>?`, type: 'input', answer: String(ans), explain: [`10% of ${base} = ${base / 10}.`, p % 10 === 5 ? `5% is half of 10% = ${base / 20}.` : `${p}% = ${p / 10} lots of 10%.`, `So ${p}% of ${base} = <b>${fmt(ans)}</b>.`], target: 45 }); }
       if (t === 'convert') { const [f, d, p] = pick([['1/4', '0.25', '25%'], ['3/4', '0.75', '75%'], ['1/5', '0.2', '20%'], ['2/5', '0.4', '40%'], ['1/8', '0.125', '12.5%'], ['3/10', '0.3', '30%'], ['7/20', '0.35', '35%'], ['1/2', '0.5', '50%'], ['3/5', '0.6', '60%'], ['9/25', '0.36', '36%']]);
-        return Q({ prompt: `Write <b>${f}</b> as a percentage.`, ...mc(p, [d, `${parseFloat(d) * 10}%`, `${f.split('/')[0]}%`, `${parseFloat(p) + 5}%`]), explain: [`Turn the fraction into hundredths (or divide the top by the bottom).`, `${f} = ${d} as a decimal.`, `Multiply by 100 to get a percentage: <b>${p}</b>.`], target: 30 }); }
+        return Q({ prompt: `Write <b>${f}</b> as a percentage.`, ...mc(p, [d, `${parseFloat(d) * 10}%`, `${f.split('/')[0]}%`, `${parseFloat(p) + 5}%`]), mis: { [d]: 'Writes the decimal instead of the percentage', [`${f.split('/')[0]}%`]: 'Uses the numerator as the percentage', [`${parseFloat(d) * 10}%`]: 'Multiplies by 10 instead of 100' }, explain: [`Turn the fraction into hundredths (or divide the top by the bottom).`, `${f} = ${d} as a decimal.`, `Multiply by 100 to get a percentage: <b>${p}</b>.`], target: 30 }); }
       const price = R(4, 30) * 5, p = pick([10, 20, 25, 30, 40, 50]); const off = price * p / 100;
       return Q({ prompt: `A coat costs <b>£${price}</b>. In a sale it is reduced by <b>${p}%</b>. What is the sale price?`, type: 'input', answer: String(price - off), unit: '£', explain: [`Find ${p}% of £${price}: 10% = £${price / 10}, so ${p}% = £${fmt(off)}.`, `Take it away: £${price} − £${fmt(off)} = <b>£${fmt(price - off)}</b>.`], target: 60 });
     }
@@ -120,7 +122,7 @@ export const MATHS = [
       tip: 'Draw a bar model — one box per part — then split the total equally between the boxes.'
     },
     gen() {
-      if (Math.random() < .55) { const a = R(1, 5), b = R(1, 6), k = R(3, 15), tot = (a + b) * k; const nm = pick([['Amy', 'Ben'], ['Zara', 'Leo'], ['Priya', 'Tom']]); return Q({ prompt: `${nm[0]} and ${nm[1]} share <b>${tot}</b> sweets in the ratio <b>${a} : ${b}</b>. How many sweets does ${nm[1]} get?`, type: 'input', answer: String(b * k), explain: [`Total parts: ${a} + ${b} = ${a + b}.`, `One part: ${tot} ÷ ${a + b} = ${k}.`, `${nm[1]} has ${b} parts: ${b} × ${k} = <b>${b * k}</b>.`], target: 50 }); }
+      if (S(Math.random() < .55 ? 'share' : 'unitary') === 'share') { const a = R(1, 5), b = R(1, 6), k = R(3, 15), tot = (a + b) * k; const nm = pick([['Amy', 'Ben'], ['Zara', 'Leo'], ['Priya', 'Tom']]); return Q({ prompt: `${nm[0]} and ${nm[1]} share <b>${tot}</b> sweets in the ratio <b>${a} : ${b}</b>. How many sweets does ${nm[1]} get?`, type: 'input', answer: String(b * k), explain: [`Total parts: ${a} + ${b} = ${a + b}.`, `One part: ${tot} ÷ ${a + b} = ${k}.`, `${nm[1]} has ${b} parts: ${b} × ${k} = <b>${b * k}</b>.`], target: 50 }); }
       const n = R(3, 8), cost = n * R(2, 9) * 10, m = R(2, 12); const one = cost / n;
       return Q({ prompt: `<b>${n}</b> notebooks cost <b>${fmt(cost)}p</b>. How much do <b>${m}</b> notebooks cost, in pence?`, type: 'input', answer: String(one * m), explain: [`Find the cost of ONE notebook: ${fmt(cost)} ÷ ${n} = ${one}p.`, `Multiply by ${m}: ${one} × ${m} = <b>${fmt(one * m)}p</b>.`], target: 50 });
     }
@@ -132,7 +134,7 @@ export const MATHS = [
       tip: 'Keep the scales balanced — whatever you do to one side, do to the other.'
     },
     gen() {
-      const t = pick(['solve', 'sub', 'nth']);
+      const t = S(pick(['solve', 'sub', 'nth']));
       if (t === 'solve') { const a = R(2, 9), x = R(2, 15), b = R(1, 30); return Q({ prompt: `Solve: <b>${a}x + ${b} = ${a * x + b}</b>. What is x?`, type: 'input', answer: String(x), explain: [`Subtract ${b} from both sides: ${a}x = ${a * x}.`, `Divide both sides by ${a}: x = ${a * x} ÷ ${a} = <b>${x}</b>.`, `Check: ${a} × ${x} + ${b} = ${a * x + b} ✓`], target: 50 }); }
       if (t === 'sub') { const a = R(2, 6), b = R(2, 9); const p = R(2, 8), q = R(1, 9); return Q({ prompt: `If a = ${a} and b = ${b}, what is <b>${p}a + ${q}b</b>?`, type: 'input', answer: String(p * a + q * b), explain: [`${p}a means ${p} × a = ${p} × ${a} = ${p * a}.`, `${q}b means ${q} × ${b} = ${q * b}.`, `Add them: ${p * a} + ${q * b} = <b>${p * a + q * b}</b>.`], target: 40 }); }
       const d = R(2, 9), c = R(-5, 9); const terms = [1, 2, 3, 4].map(n => d * n + c); const k = pick([10, 20, 50]);
@@ -146,7 +148,7 @@ export const MATHS = [
       tip: 'For time differences, count up to the next o\'clock, then whole hours, then the rest.'
     },
     gen() {
-      const t = pick(['convert', 'time', 'money']);
+      const t = S(pick(['convert', 'time', 'money']));
       if (t === 'convert') { const [big, small, f] = pick([['km', 'm', 1000], ['m', 'cm', 100], ['kg', 'g', 1000], ['litres', 'ml', 1000]]); const v = R(11, 99) / 10; return Q({ prompt: `How many <b>${small}</b> are in <b>${v} ${big}</b>?`, type: 'input', answer: String(Math.round(v * f)), explain: [`1 ${big.replace(/s$/, '')} = ${fmt(f)} ${small}.`, `Multiply: ${v} × ${fmt(f)} = <b>${fmt(Math.round(v * f))} ${small}</b>.`], target: 35 }); }
       if (t === 'time') { const h = R(8, 15), m = pick([5, 10, 15, 20, 35, 40, 45, 50]); const dur = R(35, 170); const end = h * 60 + m + dur; const eh = Math.floor(end / 60), em = end % 60; const pad = x => String(x).padStart(2, '0');
         return Q({ prompt: `A film starts at <b>${pad(h)}:${pad(m)}</b> and finishes at <b>${pad(eh)}:${pad(em)}</b>. How long is the film in <b>minutes</b>?`, type: 'input', answer: String(dur), explain: [`Count up to the next o'clock: ${pad(h)}:${pad(m)} → ${pad(h + 1)}:00 is ${60 - m} minutes.`, `Then ${pad(h + 1)}:00 → ${pad(eh)}:00 is ${eh - h - 1} hour(s) = ${(eh - h - 1) * 60} minutes, then ${em} more minutes.`, `Total: ${60 - m} + ${(eh - h - 1) * 60} + ${em} = <b>${dur} minutes</b>.`], target: 60 }); }
@@ -161,12 +163,12 @@ export const MATHS = [
       tip: 'Mark every angle you know on the diagram before you calculate anything.'
     },
     gen() {
-      const t = pick(['tri', 'line', 'poly', 'iso']);
+      const t = S(pick(['tri', 'line', 'poly', 'iso']));
       if (t === 'tri') { const a = R(30, 90), b = R(20, 150 - a); return Q({ prompt: `Two angles in a triangle are <b>${a}°</b> and <b>${b}°</b>. What is the third angle?`, type: 'input', answer: String(180 - a - b), visual: triSvg(a, b), explain: [`Angles in a triangle add up to 180°.`, `${a} + ${b} = ${a + b}.`, `180 − ${a + b} = <b>${180 - a - b}°</b>.`], target: 35 }); }
       if (t === 'line') { const a = R(20, 160); return Q({ prompt: `Angle x and an angle of <b>${a}°</b> sit together on a straight line. What is x?`, type: 'input', answer: String(180 - a), explain: [`Angles on a straight line add up to 180°.`, `x = 180 − ${a} = <b>${180 - a}°</b>.`], target: 25 }); }
       if (t === 'iso') { const top = R(20, 140) & ~1; return Q({ prompt: `An isosceles triangle has a top angle of <b>${top}°</b>. What size is each of the two equal base angles?`, type: 'input', answer: String((180 - top) / 2), explain: [`The two base angles of an isosceles triangle are equal.`, `They share 180 − ${top} = ${180 - top}°.`, `Each is ${180 - top} ÷ 2 = <b>${(180 - top) / 2}°</b>.`], target: 40 }); }
       const [n, name] = pick([[5, 'pentagon'], [6, 'hexagon'], [8, 'octagon'], [10, 'decagon']]);
-      return Q({ prompt: `What is the size of each interior angle of a <b>regular ${name}</b>?`, ...mc((n - 2) * 180 / n, [360 / n, (n - 2) * 180, 180 - 360 / n + 10, 120, 108, 135].filter(x => x !== (n - 2) * 180 / n)), explain: [`A ${name} has ${n} sides. Total of interior angles = (${n} − 2) × 180 = ${(n - 2) * 180}°.`, `It is regular, so share equally: ${(n - 2) * 180} ÷ ${n} = <b>${(n - 2) * 180 / n}°</b>.`], target: 50 });
+      return Q({ prompt: `What is the size of each interior angle of a <b>regular ${name}</b>?`, mis: { [360 / n]: 'Uses the exterior angle instead of the interior angle', [(n - 2) * 180]: 'Gives the total of all the angles, not each one' }, ...mc((n - 2) * 180 / n, [360 / n, (n - 2) * 180, 180 - 360 / n + 10, 120, 108, 135].filter(x => x !== (n - 2) * 180 / n)), explain: [`A ${name} has ${n} sides. Total of interior angles = (${n} − 2) × 180 = ${(n - 2) * 180}°.`, `It is regular, so share equally: ${(n - 2) * 180} ÷ ${n} = <b>${(n - 2) * 180 / n}°</b>.`], target: 50 });
     }
   },
   {
@@ -176,7 +178,7 @@ export const MATHS = [
       tip: 'For L-shapes, split into two rectangles. Find any missing sides first.'
     },
     gen() {
-      const t = pick(['rect', 'tri', 'vol', 'lshape']);
+      const t = S(pick(['rect', 'tri', 'vol', 'lshape']));
       if (t === 'rect') { const l = R(4, 25), w = R(3, 15); const askP = Math.random() < .5; return Q({ prompt: `A rectangle is <b>${l} cm</b> long and <b>${w} cm</b> wide. What is its <b>${askP ? 'perimeter' : 'area'}</b>?`, type: 'input', answer: String(askP ? 2 * (l + w) : l * w), explain: askP ? [`Perimeter = add all four sides.`, `${l} + ${w} + ${l} + ${w} = <b>${2 * (l + w)} cm</b>.`] : [`Area = length × width.`, `${l} × ${w} = <b>${l * w} cm²</b>.`], target: 30 }); }
       if (t === 'tri') { const b = R(2, 12) * 2, h = R(3, 15); return Q({ prompt: `A triangle has a base of <b>${b} cm</b> and a perpendicular height of <b>${h} cm</b>. What is its area in cm²?`, type: 'input', answer: String(b * h / 2), explain: [`Area of a triangle = ½ × base × height.`, `${b} × ${h} = ${b * h}, then halve it: <b>${b * h / 2} cm²</b>.`], target: 35 }); }
       if (t === 'vol') { const a = R(2, 10), b = R(2, 8), c = R(2, 6); return Q({ prompt: `A box is <b>${a} cm</b> by <b>${b} cm</b> by <b>${c} cm</b>. What is its volume in cm³?`, type: 'input', answer: String(a * b * c), explain: [`Volume = length × width × height.`, `${a} × ${b} = ${a * b}, then × ${c} = <b>${a * b * c} cm³</b>.`], target: 35 }); }
@@ -191,10 +193,10 @@ export const MATHS = [
       tip: 'Always put the numbers in order first — it helps with median, mode and range.'
     },
     gen() {
-      const n = pick([5, 5, 7]); let nums = Array.from({ length: n }, () => R(2, 30)); const t = pick(['mean', 'median', 'range']);
+      const n = pick([5, 5, 7]); let nums = Array.from({ length: n }, () => R(2, 30)); const t = S(pick(['mean', 'median', 'range']));
       if (t === 'mean') { const tot = nums.reduce((a, b) => a + b, 0); const fix = (n - tot % n) % n; nums[0] += fix; const T = tot + fix; return Q({ prompt: `Find the <b>mean</b> of: ${nums.join(', ')}`, type: 'input', answer: String(T / n), explain: [`Add them up: ${nums.join(' + ')} = ${T}.`, `Divide by how many there are (${n}): ${T} ÷ ${n} = <b>${T / n}</b>.`], target: 50 }); }
       const s = nums.slice().sort((a, b) => a - b);
-      if (t === 'median') return Q({ prompt: `Find the <b>median</b> of: ${nums.join(', ')}`, ...mc(s[(n - 1) / 2], [nums[(n - 1) / 2], Math.round(s.reduce((a, b) => a + b, 0) / n), s[n - 1] - s[0], s[(n - 1) / 2 + 1], s[(n - 1) / 2 - 1], s[(n - 1) / 2] + 1, s[(n - 1) / 2] + 2, s[(n - 1) / 2] - 1]), explain: [`Put them in order: ${s.join(', ')}.`, `The middle one (position ${(n + 1) / 2}) is <b>${s[(n - 1) / 2]}</b>.`], target: 40 });
+      if (t === 'median') return Q({ prompt: `Find the <b>median</b> of: ${nums.join(', ')}`, mis: { [nums[(n - 1) / 2]]: 'Forgets to put the numbers in order first', [Math.round(s.reduce((a, b) => a + b, 0) / n)]: 'Confuses the median with the mean', [s[n - 1] - s[0]]: 'Confuses the median with the range' }, ...mc(s[(n - 1) / 2], [nums[(n - 1) / 2], Math.round(s.reduce((a, b) => a + b, 0) / n), s[n - 1] - s[0], s[(n - 1) / 2 + 1], s[(n - 1) / 2 - 1], s[(n - 1) / 2] + 1, s[(n - 1) / 2] + 2, s[(n - 1) / 2] - 1]), explain: [`Put them in order: ${s.join(', ')}.`, `The middle one (position ${(n + 1) / 2}) is <b>${s[(n - 1) / 2]}</b>.`], target: 40 });
       return Q({ prompt: `Find the <b>range</b> of: ${nums.join(', ')}`, type: 'input', answer: String(s[n - 1] - s[0]), explain: [`Biggest: ${s[n - 1]}. Smallest: ${s[0]}.`, `Range = ${s[n - 1]} − ${s[0]} = <b>${s[n - 1] - s[0]}</b>.`], target: 30 });
     }
   },
@@ -205,7 +207,7 @@ export const MATHS = [
       tip: 'RUCSAC: Read, Understand, Choose, Solve, Answer, Check.'
     },
     gen() {
-      const t = pick(['age', 'bus', 'reverse']);
+      const t = S(pick(['age', 'bus', 'reverse']));
       if (t === 'age') { const k = R(3, 5), s = R(4, 10), y = R(2, 8); return Q({ prompt: `Mum is <b>${k} times</b> as old as Ella. Ella is ${s}. How old will Mum be in <b>${y}</b> years?`, type: 'input', answer: String(k * s + y), explain: [`Mum now: ${k} × ${s} = ${k * s}.`, `In ${y} years: ${k * s} + ${y} = <b>${k * s + y}</b>.`], target: 45 }); }
       if (t === 'bus') { const per = pick([29, 33, 45, 52]), kids = R(100, 400); const buses = Math.ceil(kids / per); return Q({ prompt: `<b>${kids}</b> children go on a school trip. Each coach holds <b>${per}</b>. How many coaches are needed?`, type: 'input', answer: String(buses), explain: [`${kids} ÷ ${per} = ${(kids / per).toFixed(2)}.`, `You can't have part of a coach and nobody can be left behind, so round <b>up</b>: <b>${buses}</b> coaches.`], target: 50 }); }
       const x = R(3, 20), a = R(2, 5), b = R(3, 20); return Q({ prompt: `I think of a number, multiply it by <b>${a}</b>, then add <b>${b}</b>. The answer is <b>${a * x + b}</b>. What was my number?`, type: 'input', answer: String(x), explain: [`Work backwards using inverses.`, `Undo "+ ${b}": ${a * x + b} − ${b} = ${a * x}.`, `Undo "× ${a}": ${a * x} ÷ ${a} = <b>${x}</b>.`], target: 45 });

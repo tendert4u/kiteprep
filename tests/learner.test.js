@@ -1,0 +1,64 @@
+// Learner model tests: mastery tracking, stages, misconceptions, recommendations, diagnostic and planner.
+import assert from 'node:assert/strict';
+import * as L from '../assets/js/learner.js';
+import { question, TOPICS } from '../assets/js/data/syllabus.js';
+
+let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
+const kid = (exams = ['kent'], year = 5) => ({ id: 'c_t', name: 'T', year, exams, progress: {}, log: [], mocks: [], dailyMins: 30 });
+const answer = (c, topic, correct, opts = {}) => { const q = question(topic, opts.level || 2, opts.sub); return L.observe(c, q, { correct, seconds: opts.seconds ?? 25, level: q.level, hints: opts.hints || 0, given: opts.given ?? null, mode: opts.mode || 'practice' }); };
+
+// mastery rises with correct answers and falls gently with a slip
+let c = kid(); ok(L.stage(c, 'm-fractions').key === 'new', 'unseen topic is "new"');
+for (let i = 0; i < 3; i++) answer(c, 'm-fractions', false); ok(L.stage(c, 'm-fractions').key === 'gap', 'repeated errors → gap');
+for (let i = 0; i < 6; i++) answer(c, 'm-fractions', true); const p1 = L.mastery(c, 'm-fractions'); ok(p1 > 0.8, `correct answers raise mastery (${p1.toFixed(2)})`);
+answer(c, 'm-fractions', false); ok(L.mastery(c, 'm-fractions') > 0.45, 'one slip does not wipe out progress');
+for (let i = 0; i < 4; i++) answer(c, 'm-fractions', true);
+ok(L.stage(c, 'm-fractions').key === 'confident' && L.readyForCheck(c, 'm-fractions'), 'confident and ready for mastery check');
+ok(!L.completeCheck(c, 'm-fractions', 3, 5) && L.stage(c, 'm-fractions').key !== 'mastered', 'failing the check does not master');
+ok(L.completeCheck(c, 'm-fractions', 5, 5) && L.stage(c, 'm-fractions').key === 'mastered', 'passing the check → mastered');
+ok(!L.completeCheck(kid(), 'm-ratio', 5, 5, 1), 'a check with hints cannot pass');
+c.model.topics['m-fractions'].review.due = Date.now() - 1; ok(L.reviewDue(c).includes('m-fractions'), 'spaced review becomes due');
+const rv = L.completeReview(c, 'm-fractions', 5, 5); ok(rv.ok && rv.nextInDays > 3, `successful review lengthens the gap (${rv.nextInDays} days)`);
+
+// hints and level change the evidence
+const a = kid(), b = kid(); for (let i = 0; i < 4; i++) { answer(a, 'm-ratio', true); answer(b, 'm-ratio', true, { hints: 2 }); }
+ok(L.mastery(a, 'm-ratio') > L.mastery(b, 'm-ratio'), 'correct with hints counts as weaker evidence');
+
+// subtopics + misconceptions
+c = kid(); for (let i = 0; i < 4; i++) answer(c, 'm-place-value', false, { sub: 'decimal' }); for (let i = 0; i < 4; i++) answer(c, 'm-place-value', true, { sub: 'value' });
+const sk = L.skills(c, 'm-place-value'); ok(sk.find(s => s.sub === 'decimal').p < 0.3 && sk.find(s => s.sub === 'value').p > 0.6, 'subtopic mastery tracked separately');
+ok(L.gaps(c).some(g => g.topic === 'm-place-value' && g.sub === 'decimal'), 'subtopic gap identified');
+let q; do { q = question('m-place-value', 2, 'value'); } while (!q.mis);
+const wrong = Object.keys(q.mis)[0]; L.observe(c, q, { correct: false, given: wrong }); L.observe(c, q, { correct: false, given: wrong });
+ok(L.misconceptions(c)[0]?.label === q.mis[wrong], `misconception detected: “${q.mis[wrong]}”`);
+ok(L.recommend(c)[1]?.kind === 'fix' || L.recommend(c).some(r => r.kind === 'fix'), 'recommender schedules a fix for a repeated misconception');
+L.markFixed(c, 'm-place-value'); ok(!L.recommend(c).some(r => r.kind === 'fix' && r.topic === 'm-place-value'), 'fix clears after the fix lesson');
+
+// root cause: weak prerequisite is taught first
+c = kid(); L.startDiagnostic(c); Object.keys(L.currentDiag(c).parts).forEach(s => { L.currentDiag(c).parts[s].done = true; }); L.currentDiag(c).done = true;
+for (let i = 0; i < 3; i++) { answer(c, 'm-fdp', false); answer(c, 'm-fractions', false); }
+const recs = L.recommend(c, 8); ok(recs.some(r => r.kind === 'learn' && r.topic === 'm-fractions' && /foundation/.test(r.reason)), 'weak prerequisite (fractions) recommended before percentages');
+
+// diagnostic
+c = kid(); ok(L.recommend(c)[0].kind === 'diagnostic', 'first recommendation is the diagnostic');
+L.startDiagnostic(c); const items = L.diagnosticItems(c, 'maths'); ok(items.length === 24, '2 diagnostic questions per maths topic');
+const res = { answers: [], correct: 0, total: 0 };
+for (const it of items) { const qq = question(it.topic, 2); const corr = TOPICS[it.topic].order % 2 === 0; L.observe(c, qq, { correct: corr, mode: 'diagnostic' }); res.answers.push({ q: qq, correct: corr, secs: 30 }); res.total++; res.correct += corr; }
+L.finishDiagnosticPart(c, 'maths', res); const sum = L.diagnosticSummary(c);
+ok(sum.subjects.maths.strengths.length === 6 && sum.subjects.maths.gaps.length === 6, 'diagnostic summary splits strengths and gaps');
+ok(!sum.done && L.recommend(c)[0].title === 'Finish your check-up', 'unfinished parts are recommended');
+
+// readiness, history and planner
+c.planSettings = { examDate: new Date(Date.now() + 70 * 864e5).toISOString().slice(0, 10), daysPerWeek: 5, minsPerDay: 30, target: 115 };
+L.snapshot(c); const r = L.readinessModel(c); ok(r.readiness > 0 && r.predictedStd >= 69 && r.daysLeft === 70, `readiness ${r.readiness}%, predicted score ${r.predictedStd}`);
+c.model.history = [{ d: L.dayKey(Date.now() - 20 * 864e5), r: 10 }, { d: L.dayKey(Date.now() - 10 * 864e5), r: 20 }, { d: L.dayKey(), r: 30 }];
+const r2 = L.readinessModel(c); ok(r2.slopePerWeek > 6 && r2.projected > 30, `trajectory projected (+${r2.slopePerWeek}/week → ${r2.projected}% by exam)`);
+const plan = L.buildPlan(c); ok(plan.weeks.length === 10 && plan.phases[0].key === 'foundation' && plan.phases.at(-1).key === 'final', 'plan has 10 weeks: foundations → final revision');
+const sessions = plan.weeks.flatMap(w => w.sessions); ok(sessions.every(s => [1, 2, 3, 4, 5].includes(new Date(s.date).getDay())), 'sessions only on chosen weekdays');
+ok(sessions.some(s => s.items.some(i => i.kind === 'mock')), 'mocks scheduled');
+ok(plan.weeks[0].sessions.flatMap(s => s.items).some(i => i.topic && L.stage(c, i.topic).key === 'gap'), 'first week targets gaps');
+const fi = plan.weeks.flatMap(w => w.sessions.flatMap(s => s.items)).filter(i => i.topic).map(i => i.topic);
+ok(fi.indexOf('m-fractions') < fi.indexOf('m-fdp') || fi.indexOf('m-fdp') === -1, 'prerequisites scheduled first');
+ok(L.planToday({ ...c, plan }) != null, 'today\'s plan resolves');
+ok(L.pace(c).label && L.confidence(c, 'm-fractions').label, 'pace and confidence reported');
+console.log(`\n${passed} learner-model checks passed`);

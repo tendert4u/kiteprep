@@ -9,7 +9,7 @@ Studywise is a website and installable app (PWA) that works like a school, but o
 
 ```bash
 npm start                 # http://localhost:8080 — website, app, API and SQLite database (Node 22.13+, no installs)
-npm test                  # question generators + 48 end-to-end API/billing checks (fake Stripe)
+npm test                  # question generators, 30 learner-model checks, 56 API/billing/AI checks (fake Stripe & Claude)
 npm run stripe:setup      # create/update Stripe products & prices from assets/js/pricing.js
 ```
 
@@ -33,6 +33,24 @@ Without the server (static hosting or the preview link), the app falls back to a
 | Certificates | Topic, subject, mock and homework certificates, printable or saved as PDF. |
 | Parents | Family overview, per-child report (overview, syllabus, **cohort comparison**, homework, mocks, rewards, certificates, settings), teacher's comment, parental gate. |
 | Billing | Solo or Family plan, monthly or yearly; **extra siblings** at extra cost; add-ons (live tutor, writing marking, mock packs, interview & scholarship prep, workbooks, parent call). Payment by card, Apple Pay, Google Pay, PayPal, Direct Debit or Klarna, with invoices and two-click cancel. |
+
+## Personalised learning engine
+
+Studywise keeps a model of what each child knows (`assets/js/learner.js`) and uses it to decide what they learn next.
+
+| Feature | How it works |
+|---|---|
+| **Diagnostic check-up** | Two questions per topic in each exam subject. The second question adapts: harder after a right answer, easier after a wrong one. Children rate how sure they feel. Results set the starting point, list strengths and gaps per subject, and become the baseline for measuring improvement. It can be retaken after 4 weeks. |
+| **Mastery tracking** | Bayesian Knowledge Tracing per topic **and per subtopic** (e.g. *Rounding decimals*, *Inference*). It weighs difficulty level, hints used and speed. One slip never wipes out progress. |
+| **Stages** | Not started → Knowledge gap → Improving → Confident → **Mastered**. Mastery is confirmed by a 5-question mastery check (4/5, no hints), then kept fresh with spaced reviews at 3, 7, 15 and 33+ days. |
+| **What a child doesn't understand** | Wrong answers are matched to known **misconceptions** (e.g. *"Rounds the wrong way"*, *"Confuses rotation with reflection"*). Repeated ones trigger a "fix it" lesson: Pip's animated explanation of that mix-up, followed by guided practice. |
+| **Root causes** | A prerequisite map (e.g. fractions → percentages → ratio) means a gap is fixed at its source first. |
+| **Learning path** | Ranked next steps, each with a reason: finish the check-up, fix a misconception, learn (Pip lesson → guided practice), practise a weak skill, take a mastery check, review, or stretch. It updates after every answer. |
+| **Hints** | Up to three progressive hints per question that never reveal the answer: a strategy, the next step, then crossing out two wrong options. Hints are offered automatically when a question looks hard (time over target, or a gap topic). With an API key, an **AI hint from Pip** (Claude) asks a Socratic question and is checked so it never contains the answer. |
+| **Study planner** | Builds a week-by-week plan to the exam date from the days and minutes you choose: foundations (gaps, prerequisites first) → build & strengthen (mastery checks) → exam technique (timed practice, weekly mocks) → final revision. Subjects are interleaved within days, spaced reviews are kept up, and you're warned if the time isn't enough. It rebuilds every 3 days from the latest data. The child's daily timetable comes from it. With an API key, Claude explains the plan to parents. |
+| **Parent insights** | Exam readiness, predicted standardised score and progress chart projected to the exam date (on track or not), mastery by subject, improvement since the check-up, strengths and weaknesses, skill-level knowledge gaps with root causes, misconceptions, learning profile (pace, speed vs exam pace, routine and best time of day, hint independence, confidence calibration), next steps, homework and activity. With an API key, there's an AI-written coach summary with actions for home. |
+
+AI features use Claude (`claude-opus-5-5`) through the official Anthropic SDK with server-side refusal fallbacks enabled. They are switched on by setting `ANTHROPIC_API_KEY`, and only anonymous learning statistics or the question text are sent, never names. Everything else works without AI.
 
 Competitor research (Atom Learning, IXL, Synthesis) and how it shaped the design: [`docs/RESEARCH.md`](docs/RESEARCH.md).
 

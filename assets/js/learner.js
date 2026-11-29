@@ -1,0 +1,304 @@
+// Studywise learner model — the "brain" behind personalisation.
+// Pure functions over a child record (no DOM, no storage) so they run in the browser, on the server and in tests.
+//
+//  • Mastery: Bayesian Knowledge Tracing per topic and per subtopic, adjusted for difficulty level, hints and speed.
+//  • Stages: New → Gap → Improving → Confident → Mastered (mastery is confirmed by a no-hints mastery check).
+//  • Signals: misconceptions (which wrong answers), confidence (accuracy at level, speed, independence, self-rating),
+//    learning pace (mastery gained per 10 questions), spaced-review schedule, exam readiness + trajectory.
+//  • Decisions: next-best-step recommendations (root-cause first), diagnostic plan, and a study plan to the exam date.
+import { TOPICS, SYLLABUS } from './data/syllabus.js';
+import { SUBTOPICS, PREREQS, subName } from './data/skills.js';
+import { profileFor } from './data/exams.js';
+
+const DAY = 864e5;
+const BKT = { init: 0.15, learn: 0.12 };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+export const dayKey = (d = Date.now()) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const profile = c => profileFor((c.exams || []).filter(e => e !== 'universal').length ? c.exams.filter(e => e !== 'universal') : ['universal']);
+const examTopics = c => profile(c).subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing));
+
+export function ensureModel(c) {
+  c.model ||= { v: 1, topics: {}, diags: [], history: [], fixes: {} };
+  c.model.fixes ||= {}; c.model.diags ||= []; c.model.history ||= [];
+  return c.model;
+}
+const tm = (c, id) => { const m = ensureModel(c); return m.topics[id] ||= { p: BKT.init, p0: null, n: 0, subs: {}, mis: {}, recent: [], checked: null, review: null, target: 40, first: null }; };
+
+/* ---------------- Bayesian Knowledge Tracing ---------------- */
+function bkt(p, correct, { guess, slip, learn }) {
+  const post = correct ? p * (1 - slip) / (p * (1 - slip) + (1 - p) * guess) : p * slip / (p * slip + (1 - p) * (1 - guess));
+  return clamp(post + (1 - post) * learn, 0.01, 0.99);
+}
+function params(q, { hints = 0, seconds = 0, level = 2 } = {}) {
+  let guess = q.choices ? 1 / q.choices.length : 0.04; guess = Math.min(0.6, guess + 0.18 * hints);
+  const slip = level >= 3 ? 0.07 : level <= 1 ? 0.13 : 0.1;
+  let learn = BKT.learn * (level >= 3 ? 1.2 : level <= 1 ? 0.8 : 1);
+  if (seconds > (q.target || 40) * 2.2) learn *= 0.5; // correct but not yet fluent
+  return { guess, slip, learn };
+}
+
+/** Feed one answer into the model. Returns what changed (for feedback, rewards and reports). */
+export function observe(c, q, { correct, seconds = 0, level = 2, hints = 0, given = null, conf = null, mode = 'practice' } = {}) {
+  const t = tm(c, q.topic); const before = stage(c, q.topic).key;
+  if (t.p0 == null) t.p0 = t.p; if (!t.first) t.first = Date.now();
+  const pr = params(q, { hints, seconds, level });
+  t.p = bkt(t.p, correct, pr); t.n++; t.target = q.target || 40; t.last = Date.now();
+  if (q.sub) { const s = t.subs[q.sub] ||= { p: BKT.init, n: 0, k: 0 }; s.p = bkt(s.p, correct, pr); s.n++; s.k += correct ? 1 : 0; }
+  let misconception = null;
+  if (!correct && given != null && q.mis && q.mis[given]) { misconception = q.mis[given]; const m = t.mis[misconception] ||= { n: 0, last: 0 }; m.n++; m.last = Date.now(); }
+  t.recent.push({ c: correct ? 1 : 0, l: level, h: hints, s: Math.round(seconds), f: conf, m: misconception ? 1 : 0, d: Date.now(), x: mode === 'diagnostic' ? 1 : 0 });
+  if (t.recent.length > 30) t.recent.shift();
+  // A slip on a review means the topic is due again soon.
+  if (t.review && !correct && mode === 'review') { t.review.interval = 2; }
+  const after = stage(c, q.topic).key;
+  return { misconception, before, after, p: t.p };
+}
+export const mastery = (c, id) => (c.model?.topics?.[id]?.p) ?? 0;
+export const topicN = (c, id) => c.model?.topics?.[id]?.n || 0;
+
+/* ---------------- stages ---------------- */
+export const STAGES = {
+  new: { key: 'new', label: 'Not started', step: 0, chip: 'c-new', kid: 'Not started' },
+  gap: { key: 'gap', label: 'Knowledge gap', step: 1, chip: 'c-bad', kid: 'Let\'s learn this' },
+  improving: { key: 'improving', label: 'Improving', step: 2, chip: 'c-warn', kid: 'Getting better' },
+  confident: { key: 'confident', label: 'Confident', step: 3, chip: 'c-prog', kid: 'Confident' },
+  mastered: { key: 'mastered', label: 'Mastered', step: 4, chip: 'c-good', kid: 'Mastered' }
+};
+export function stage(c, id) {
+  const t = c.model?.topics?.[id]; const legacy = c.progress?.[id]?.done;
+  if (!t || !t.n) return legacy ? STAGES.mastered : STAGES.new;
+  if ((t.checked && t.p >= 0.75) || (legacy && t.p >= 0.7)) return STAGES.mastered;
+  return t.p < 0.4 ? STAGES.gap : t.p < 0.7 ? STAGES.improving : STAGES.confident;
+}
+export const readyForCheck = (c, id) => { const t = c.model?.topics?.[id]; return !!t && t.p >= 0.8 && t.n >= 8 && stage(c, id).key !== 'mastered'; };
+
+/** Mastery check: 5 questions, no hints. 4/5 or better confirms mastery and starts spaced reviews. */
+export function completeCheck(c, id, correct, total, hintsUsed = 0) {
+  const t = tm(c, id); const passed = total > 0 && correct / total >= 0.8 && !hintsUsed;
+  t.lastCheck = { at: Date.now(), correct, total, passed };
+  if (passed) { t.checked = Date.now(); t.review = { due: Date.now() + 3 * DAY, interval: 3 }; t.p = Math.max(t.p, 0.85); }
+  return passed;
+}
+/** Spaced review: success stretches the gap (3 → 7 → 15 → 33 days…), a slip brings it back. */
+export function completeReview(c, id, correct, total) {
+  const t = tm(c, id); const ok = total && correct / total >= 0.8; const iv = t.review?.interval || 3;
+  const next = ok ? Math.min(60, Math.round(iv * 2.2)) : 2; t.review = { due: Date.now() + next * DAY, interval: next, last: Date.now() };
+  if (!ok) t.p = Math.min(t.p, 0.7);
+  return { ok, nextInDays: next };
+}
+export const reviewDue = c => Object.entries(c.model?.topics || {}).filter(([, t]) => t.review && t.review.due <= Date.now() && t.checked).map(([id]) => id);
+
+/* ---------------- skills, gaps & misconceptions ---------------- */
+export function skills(c, id) {
+  const t = c.model?.topics?.[id]; const names = SUBTOPICS[id] || {};
+  return Object.entries(names).map(([sub, name]) => { const s = t?.subs?.[sub]; return { sub, name, p: s ? s.p : null, n: s ? s.n : 0, acc: s && s.n ? Math.round(s.k / s.n * 100) : null }; });
+}
+export function gaps(c, { limit = 10, subjects = null } = {}) {
+  const list = [];
+  for (const t of (subjects ? subjects.flatMap(s => SYLLABUS[s]) : examTopics(c))) {
+    if (t.writing) continue; const m = c.model?.topics?.[t.id]; if (!m || !m.n) continue;
+    const weakSubs = Object.entries(m.subs).filter(([k, s]) => subName(t.id, k) && s.n >= 2 && s.p < 0.5);
+    if (weakSubs.length && stage(c, t.id).key !== 'mastered') for (const [sub, s] of weakSubs) list.push({ topic: t.id, sub, name: subName(t.id, sub), p: s.p, n: s.n, subject: t.subject });
+    else if (m.p < 0.5) list.push({ topic: t.id, sub: null, name: null, p: m.p, n: m.n, subject: t.subject });
+  }
+  for (const g of list) { const root = (PREREQS[g.topic] || []).find(pq => { const pm = c.model?.topics?.[pq]; return pm && pm.n && pm.p < 0.5; }); if (root) g.root = root; }
+  return list.sort((a, b) => a.p - b.p).slice(0, limit);
+}
+export function misconceptions(c, { days = 30 } = {}) {
+  const out = []; const since = Date.now() - days * DAY;
+  for (const [id, t] of Object.entries(c.model?.topics || {})) for (const [label, m] of Object.entries(t.mis || {})) if (m.last >= since) out.push({ topic: id, label, count: m.n, last: m.last, fixed: (c.model.fixes[id] || 0) > m.last });
+  return out.sort((a, b) => (a.fixed - b.fixed) || b.count - a.count);
+}
+export const markFixed = (c, id) => { ensureModel(c).fixes[id] = Date.now(); };
+
+/* ---------------- confidence, independence & pace ---------------- */
+export function confidence(c, id) {
+  const t = c.model?.topics?.[id]; if (!t || !t.n) return { score: 0, label: '—' };
+  const r = t.recent.slice(-12); const atLevel = r.filter(x => x.l >= 2); const acc = avg((atLevel.length >= 3 ? atLevel : r).map(x => x.c));
+  const speed = avg(r.filter(x => x.c).map(x => clamp((t.target || 40) / Math.max(1, x.s), 0, 1.2))) || 0.5;
+  const indep = 1 - Math.min(1, avg(r.map(x => x.h)) / 2);
+  const rated = r.filter(x => x.f); const self = rated.length >= 3 ? avg(rated.map(x => x.f === 'sure' ? 1 : x.f === 'ok' ? 0.5 : 0)) : acc;
+  const score = Math.round(clamp(0.45 * acc + 0.2 * Math.min(1, speed) + 0.2 * indep + 0.15 * self, 0, 1) * 100);
+  return { score, label: score >= 80 ? 'High' : score >= 60 ? 'Good' : score >= 40 ? 'Building' : 'Low' };
+}
+export function calibration(c) {
+  const all = Object.values(c.model?.topics || {}).flatMap(t => t.recent).filter(x => x.f);
+  if (all.length < 8) return null;
+  const sure = all.filter(x => x.f === 'sure'), unsure = all.filter(x => x.f === 'unsure');
+  return { rated: all.length, overconfident: sure.length ? Math.round(sure.filter(x => !x.c).length / sure.length * 100) : 0, underconfident: unsure.length ? Math.round(unsure.filter(x => x.c).length / unsure.length * 100) : 0 };
+}
+export function independence(c) {
+  const all = Object.values(c.model?.topics || {}).flatMap(t => t.recent).filter(x => !x.x).sort((a, b) => a.d - b.d).slice(-120);
+  if (!all.length) return null; const half = Math.floor(all.length / 2);
+  const rate = a => a.length ? Math.round(a.filter(x => x.h > 0).length / a.length * 100) : 0;
+  return { hintRate: rate(all), earlier: rate(all.slice(0, half)), recent: rate(all.slice(half)), answers: all.length };
+}
+export function pace(c) {
+  const ts = Object.values(c.model?.topics || {}).filter(t => t.n >= 5 && t.p0 != null);
+  const velocity = ts.length ? avg(ts.map(t => (t.p - t.p0) / t.n * 10)) : null;
+  const rec = Object.values(c.model?.topics || {}).flatMap(t => t.recent.map(x => x.s / (t.target || 40))).slice(-150);
+  const speedRatio = rec.length ? avg(rec) : null;
+  const days = 14; const since = Date.now() - days * DAY; const log = (c.log || []).filter(l => l.d >= since);
+  const active = new Set(log.map(l => dayKey(l.d))).size;
+  const buckets = { Morning: [], Afternoon: [], Evening: [] }; for (const l of (c.log || []).slice(-400)) { const h = new Date(l.d).getHours(); (h < 12 ? buckets.Morning : h < 17 ? buckets.Afternoon : buckets.Evening).push(l.c); }
+  const best = Object.entries(buckets).filter(([, a]) => a.length >= 15).map(([k, a]) => [k, avg(a)]).sort((a, b) => b[1] - a[1])[0];
+  return {
+    velocity, label: velocity == null ? 'Not enough data yet' : velocity >= 0.12 ? 'Picks new topics up quickly' : velocity >= 0.05 ? 'Steady learner' : 'Needs more practice per topic',
+    advice: velocity == null ? 'Pace appears after a few practice sessions.' : velocity >= 0.12 ? 'Can move on quickly: the plan adds stretch questions and earlier mastery checks.' : velocity >= 0.05 ? 'Progressing well: keep short, regular sessions.' : 'Learns best with short, frequent sessions and more worked examples: the plan adds guided practice before independent work.',
+    speedRatio, speedLabel: speedRatio == null ? '—' : speedRatio <= 0.85 ? 'Faster than exam pace' : speedRatio <= 1.15 ? 'At exam pace' : 'Slower than exam pace',
+    perActiveDay: active ? Math.round(log.length / active) : 0, activeDays: active, best: best ? { when: best[0], acc: Math.round(best[1] * 100) } : null
+  };
+}
+
+/* ---------------- readiness, prediction & trajectory ---------------- */
+export function subjectMastery(c, subject) { const ts = SYLLABUS[subject].filter(t => !t.writing); return avg(ts.map(t => c.model?.topics?.[t.id]?.n ? c.model.topics[t.id].p : (c.progress?.[t.id]?.done ? 0.85 : 0.05))); }
+export function readinessModel(c) {
+  const pr = profile(c); let tot = 0, w = 0; const bySubject = {};
+  for (const s of pr.subjects) { const m = subjectMastery(c, s); bySubject[s] = Math.round(m * 100); tot += m * (pr.weights[s] || 25); w += pr.weights[s] || 25; }
+  const readiness = Math.round(tot / w * 100);
+  const recentMock = (c.mocks || []).find(m => Date.now() - m.date < 45 * DAY);
+  let predictedStd = Math.round(clamp(69 + readiness * 0.72, 69, 141)); if (recentMock) predictedStd = Math.round((predictedStd + recentMock.std) / 2);
+  const target = c.planSettings?.target || 111; const examDate = c.planSettings?.examDate ? new Date(c.planSettings.examDate).getTime() : null;
+  const daysLeft = examDate ? Math.ceil((examDate - Date.now()) / DAY) : null;
+  const h = (c.model?.history || []).filter(x => Date.now() - new Date(x.d).getTime() <= 42 * DAY);
+  let slope = null; if (h.length >= 3) { const xs = h.map(x => new Date(x.d).getTime() / DAY), ys = h.map(x => x.r); const mx = avg(xs), my = avg(ys); const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0); if (den > 4) slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den; }
+  let projected = null, projectedStd = null, onTrack = null;
+  if (daysLeft != null && daysLeft > 0 && slope != null) { projected = Math.round(clamp(readiness + slope * daysLeft * 0.75, 0, 100)); projectedStd = Math.round(clamp(69 + projected * 0.72, 69, 141)); onTrack = projectedStd >= target; }
+  const needed = daysLeft > 0 ? Math.max(0, Math.round(((target - 69) / 0.72 - readiness) / daysLeft * 7 * 10) / 10) : null;
+  return { readiness, bySubject, predictedStd, target, examDate, daysLeft, slopePerWeek: slope == null ? null : Math.round(slope * 7 * 10) / 10, projected, projectedStd, onTrack, neededPerWeek: needed, mockUsed: !!recentMock };
+}
+export function snapshot(c) {
+  const m = ensureModel(c); const d = dayKey(); const r = readinessModel(c);
+  const entry = { d, r: r.readiness, s: r.bySubject }; const last = m.history[m.history.length - 1];
+  if (last && last.d === d) Object.assign(last, entry); else m.history.push(entry);
+  if (m.history.length > 400) m.history.shift();
+}
+
+/* ---------------- recommendations: what to do next ---------------- */
+const KIND = {
+  diagnostic: { icon: '🧭', verb: 'Start check-up' }, fix: { icon: '🔧', verb: 'Fix it with Pip' }, learn: { icon: '🎬', verb: 'Learn it' },
+  practice: { icon: '💪', verb: 'Practise' }, check: { icon: '🏅', verb: 'Take mastery check' }, review: { icon: '🔁', verb: 'Quick review' }, stretch: { icon: '🚀', verb: 'Stretch' }
+};
+export const kindInfo = k => KIND[k];
+export function recommend(c, n = 5) {
+  const pr = profile(c); const maxW = Math.max(...Object.values(pr.weights)); const out = [];
+  const diag = currentDiag(c);
+  if (!diag || !diag.done) out.push({ kind: 'diagnostic', score: 1000, title: diag ? 'Finish your check-up' : 'Your Studywise check-up', reason: diag ? 'Finish the remaining parts so your learning plan fits you exactly.' : 'Find your starting point in each subject. It takes about 15 minutes per part.', mins: 15 });
+  const due = reviewDue(c);
+  for (const t of examTopics(c)) {
+    const id = t.id; const st = stage(c, id).key; const m = c.model?.topics?.[id]; const w = (pr.weights[t.subject] || 25) / maxW; const p = m?.p ?? 0;
+    const mis = Object.entries(m?.mis || {}).filter(([, x]) => x.last > (c.model.fixes[id] || 0) && x.n >= 2 && Date.now() - x.last < 21 * DAY).sort((a, b) => b[1].n - a[1].n)[0];
+    if (mis) { const subGuess = Object.entries(m.subs).filter(([k]) => subName(id, k)).sort((a, b) => a[1].p - b[1].p)[0]?.[0]; out.push({ kind: 'fix', topic: id, sub: subGuess, score: 120 + mis[1].n * 5, title: t.title, reason: `Keeps happening: “${mis[0]}”. Pip will show why, then you'll practise it step by step.`, mins: 10 }); continue; }
+    if (due.includes(id)) { out.push({ kind: 'review', topic: id, score: 50 + Math.min(20, (Date.now() - m.review.due) / DAY), title: t.title, reason: 'Mastered earlier: a quick review now keeps it in long-term memory.', mins: 5 }); continue; }
+    if (st === 'mastered') { if (m && m.p >= 0.9) out.push({ kind: 'stretch', topic: id, score: 5 * w, title: t.title, reason: 'Already mastered: try harder level-3 questions.', mins: 10 }); continue; }
+    if (readyForCheck(c, id)) { out.push({ kind: 'check', topic: id, score: 70 + 10 * w, title: t.title, reason: `You're ready! Get 4 out of 5 with no hints to master ${t.title}.`, mins: 5 }); continue; }
+    const weakPre = (PREREQS[id] || []).find(pq => { const pm = c.model?.topics?.[pq]; return pm && pm.n >= 2 && pm.p < 0.45; });
+    if ((st === 'gap' || st === 'improving') && weakPre) { out.push({ kind: 'learn', topic: weakPre, score: 65 + 30 * w * (1 - p), title: TOPICS[weakPre].title, reason: `Build the foundation first: ${TOPICS[weakPre].title} is the key to ${t.title}.`, mins: 15, root: id }); continue; }
+    const weakSub = Object.entries(m?.subs || {}).filter(([k, s]) => subName(id, k) && s.n >= 2 && s.p < 0.5).sort((a, b) => a[1].p - b[1].p)[0];
+    if (st === 'new') out.push({ kind: 'learn', topic: id, score: 30 + 30 * w - t.order, title: t.title, reason: diag?.done ? 'Not covered yet: watch Pip\'s lesson, then try guided questions.' : 'New topic: start with Pip\'s lesson.', mins: 15 });
+    else if (st === 'gap') out.push({ kind: 'learn', topic: id, sub: weakSub?.[0], score: 55 + 35 * w * (1 - p), title: t.title, reason: weakSub ? `Gap found in ${subName(id, weakSub[0])}. Learn it step by step with hints.` : 'A knowledge gap: re-learn the key idea, then guided practice.', mins: 15 });
+    else out.push({ kind: 'practice', topic: id, sub: weakSub?.[0], score: 45 + 30 * w * (1 - p), title: t.title, reason: weakSub ? `Nearly there: focus on ${subName(id, weakSub[0])}.` : st === 'confident' ? 'Confident: a little more practice and you can take the mastery check.' : 'Improving: practise to build accuracy and speed.', mins: 10 });
+  }
+  // Merge duplicates (e.g. a prerequisite suggested by two topics), keep the best score, then keep subjects varied.
+  const best = new Map(); for (const r of out) { const k = r.kind + (r.topic || ''); if (!best.has(k) || best.get(k).score < r.score) best.set(k, r); }
+  const sorted = [...best.values()].sort((a, b) => b.score - a.score); const picked = []; const perSub = {};
+  let reviews = 0; for (const r of sorted) { const s = r.topic ? TOPICS[r.topic].subject : 'all'; if ((perSub[s] || 0) >= 2 && sorted.length > n) continue; if (r.kind === 'review' && reviews++ >= 1 && sorted.length > n) continue; perSub[s] = (perSub[s] || 0) + 1; picked.push({ ...r, ...KIND[r.kind] }); if (picked.length >= n) break; }
+  return picked;
+}
+
+/* ---------------- diagnostic assessment ---------------- */
+export const currentDiag = c => { const d = c.model?.diags; return d && d.length ? d[d.length - 1] : null; };
+export function startDiagnostic(c) {
+  const m = ensureModel(c); const pr = profile(c);
+  const d = { id: 'dg' + Date.now().toString(36), at: Date.now(), parts: Object.fromEntries(pr.subjects.map(s => [s, { done: false }])), done: false, baseline: {} };
+  m.diags.push(d); return d;
+}
+/** Items for one part: two questions per topic. The second adapts (harder after a correct answer, easier after a wrong one). */
+export function diagnosticItems(c, subject) { const lvl = (c.year || 5) <= 4 ? 1 : 2; return SYLLABUS[subject].filter(t => !t.writing).flatMap(t => [{ topic: t.id, n: 1, level: lvl, section: t.title }, { topic: t.id, n: 1, level: 'adapt', section: t.title }]); }
+export function finishDiagnosticPart(c, subject, res) {
+  const d = currentDiag(c) || startDiagnostic(c); const avgT = avg(res.answers.map(a => a.secs / (a.q.target || 40)));
+  d.parts[subject] = { done: true, at: Date.now(), correct: res.correct, total: res.total, speed: Math.round(avgT * 100) / 100,
+    topics: Object.fromEntries(SYLLABUS[subject].filter(t => !t.writing).map(t => { const as = res.answers.filter(a => a.q.topic === t.id); return [t.id, { correct: as.filter(a => a.correct).length, total: as.length }]; })) };
+  for (const t of SYLLABUS[subject]) if (!t.writing) d.baseline[t.id] = mastery(c, t.id);
+  d.done = Object.values(d.parts).every(p => p.done); if (d.done) d.completedAt = Date.now();
+  return d;
+}
+export function diagnosticSummary(c, d = currentDiag(c)) {
+  if (!d) return null; const out = { at: d.at, done: d.done, subjects: {} };
+  for (const [s, part] of Object.entries(d.parts)) {
+    if (!part.done) { out.subjects[s] = { done: false }; continue; }
+    const rows = Object.entries(part.topics).map(([id, r]) => ({ id, title: TOPICS[id].title, ...r }));
+    out.subjects[s] = { done: true, score: Math.round(part.correct / part.total * 100), correct: part.correct, total: part.total, speed: part.speed,
+      strengths: rows.filter(r => r.total && r.correct === r.total), partial: rows.filter(r => r.correct > 0 && r.correct < r.total), gaps: rows.filter(r => r.total && r.correct === 0) };
+  }
+  return out;
+}
+export const canRetakeDiagnostic = c => { const d = currentDiag(c); return !!d && d.done && Date.now() - (d.completedAt || d.at) > 28 * DAY; };
+/** Improvement since the first check-up: per subject, baseline mastery vs now. */
+export function improvement(c) {
+  const d = c.model?.diags?.[0]; if (!d || !Object.keys(d.baseline).length) return null; const out = {};
+  for (const s of Object.keys(SYLLABUS)) { const ids = SYLLABUS[s].filter(t => !t.writing && d.baseline[t.id] != null).map(t => t.id); if (!ids.length) continue;
+    const then = avg(ids.map(id => d.baseline[id])) * 100, now = avg(ids.map(id => mastery(c, id))) * 100; out[s] = { then: Math.round(then), now: Math.round(now), change: Math.round(now - then) }; }
+  return { since: d.at, subjects: out };
+}
+
+/* ---------------- study planner ---------------- */
+const DAYSETS = { 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
+const PHASES = { foundation: { label: 'Foundations', goal: 'Close knowledge gaps, starting with the building blocks.' }, build: { label: 'Build & strengthen', goal: 'Turn "improving" topics into "confident", then pass mastery checks.' }, exam: { label: 'Exam technique', goal: 'Timed mixed practice and regular mocks in the real exam format.' }, final: { label: 'Final revision', goal: 'Light reviews, confidence and rest: no new topics.' } };
+export function buildPlan(c, settings = {}) {
+  const pr = profile(c); const now = new Date(); now.setHours(0, 0, 0, 0);
+  const s = { daysPerWeek: 5, minsPerDay: c.dailyMins || 30, target: 111, ...(c.planSettings || {}), ...settings };
+  const exam = s.examDate ? new Date(s.examDate) : new Date(now.getTime() + 16 * 7 * DAY); exam.setHours(0, 0, 0, 0);
+  const totalDays = Math.max(1, Math.round((exam - now) / DAY)); const weeks = Math.max(1, Math.ceil(totalDays / 7));
+  const perDay = Math.max(1, Math.floor(s.minsPerDay / 15)); const days = DAYSETS[s.daysPerWeek] || DAYSETS[5];
+  // phase boundaries (in weeks)
+  const fEnd = weeks >= 6 ? Math.round(weeks * 0.35) : 0, bEnd = weeks >= 3 ? Math.round(weeks * 0.75) : 0, finalWeeks = weeks >= 4 ? 1 : 0;
+  const phaseOf = w => w >= weeks - finalWeeks ? 'final' : w < fEnd ? 'foundation' : w < bEnd ? 'build' : 'exam';
+  // topic demand: exam weight × distance from mastery; foundation order respects prerequisites
+  const maxW = Math.max(...Object.values(pr.weights));
+  const demand = examTopics(c).map(t => { const p = c.model?.topics?.[t.id]?.n ? c.model.topics[t.id].p : (c.progress?.[t.id]?.done ? 0.85 : 0.15); const st = stage(c, t.id).key;
+    const sessions = st === 'mastered' ? 0 : Math.max(1, Math.ceil((0.88 - p) / 0.11)); return { id: t.id, subject: t.subject, p, st, sessions, w: (pr.weights[t.subject] || 25) / maxW, order: t.order }; });
+  const depth = id => (PREREQS[id] || []).reduce((d, x) => Math.max(d, 1 + depth(x)), 0);
+  const rank = st => st === 'gap' ? 0 : st === 'new' ? 1 : 2;
+  const queue = demand.filter(d => d.sessions > 0).sort((a, b) => rank(a.st) - rank(b.st) || depth(a.id) - depth(b.id) || (b.w * (1 - b.p)) - (a.w * (1 - a.p)));
+  const remaining = new Map(queue.map(d => [d.id, d.sessions])); const mastered = demand.filter(d => d.st === 'mastered').map(d => d.id);
+  const weeksOut = []; let reviewIdx = 0; let yesterday = new Set(); const writing = pr.writing;
+  for (let w = 0; w < weeks; w++) {
+    const start = new Date(now.getTime() + w * 7 * DAY); const phase = phaseOf(w); const sessions = []; const focus = new Set();
+    const mockWeek = phase === 'exam' || (phase === 'build' && (w - fEnd) % 3 === 2) || (phase === 'final' && w === weeks - 1 && weeks > 1);
+    const wkDates = [0, 1, 2, 3, 4, 5, 6].map(d => new Date(start.getTime() + d * DAY)).filter(date => date < exam && days.includes(date.getDay()));
+    wkDates.forEach((date, i) => {
+      const last = i === wkDates.length - 1; const items = [];
+      if (mockWeek && last && phase !== 'final') items.push({ kind: 'mock', mins: Math.min(45, s.minsPerDay + 15) });
+      else if (phase === 'final') { const pool = mastered.concat([...remaining.keys()]); const r = pool[reviewIdx++ % Math.max(1, pool.length)]; if (r) items.push({ kind: 'review', topic: r, mins: 10 }); if (mockWeek && i === 0) items.push({ kind: 'mock', mins: 40 }); }
+      else {
+        // interleave subjects: pick the next topic from a different subject than the previous item
+        while (items.length < perDay) {
+          const prevSub = items.length && items[items.length - 1].topic ? TOPICS[items[items.length - 1].topic].subject : null;
+          // vary topics day to day (spacing) and subjects within a day (interleaving); only look at the first few in priority order
+          const open = [...remaining.entries()].filter(([, k]) => k > 0).slice(0, 4);
+          const cand = open.find(([id]) => TOPICS[id].subject !== prevSub && !yesterday.has(id) && !items.some(x => x.topic === id)) || open.find(([id]) => !items.some(x => x.topic === id)) || open[0];
+          if (!cand) { // everything scheduled: keep mastered topics sharp with reviews and stretch work
+            const r = mastered[reviewIdx++ % Math.max(1, mastered.length)]; if (!r || items.some(x => x.topic === r)) break;
+            items.push(items.length % 2 ? { kind: 'stretch', topic: r, mins: 15 } : { kind: 'review', topic: r, mins: 10 }); continue; }
+          const [id, k] = cand; const st = stage(c, id).key; const doneN = demand.find(x => x.id === id).sessions - k;
+          const kind = phase === 'exam' ? 'timed' : (st === 'new' || st === 'gap') && doneN === 0 ? 'learn' : k === 1 ? 'check' : 'practice';
+          items.push({ kind, topic: id, mins: kind === 'check' ? 5 : 15 }); remaining.set(id, k - 1); focus.add(id);
+        }
+        if (writing && i === wkDates.length - 2 && phase !== 'foundation') items.push({ kind: 'writing', mins: 30 });
+        if (i === 0 && w > 0 && mastered.length) items.push({ kind: 'review', topic: mastered[reviewIdx++ % mastered.length], mins: 5 });
+      }
+      yesterday = new Set(items.map(x => x.topic).filter(Boolean));
+      sessions.push({ date: dayKey(date), items });
+    });
+    weeksOut.push({ n: w + 1, start: dayKey(start), phase, focus: [...focus], mock: mockWeek, sessions });
+  }
+  const left = [...remaining.values()].reduce((a, b) => a + b, 0);
+  const phases = Object.entries(PHASES).map(([key, v]) => { const ws = weeksOut.filter(w => w.phase === key); return ws.length ? { key, ...v, from: ws[0].start, to: dayKey(new Date(ws[ws.length - 1].start).getTime() + 6 * DAY), weeks: ws.length } : null; }).filter(Boolean);
+  return { created: Date.now(), settings: { ...s, examDate: dayKey(exam) }, examDate: dayKey(exam), weeks: weeksOut, phases,
+    stats: { weeks, sessionsPerWeek: days.length * perDay, topicsToMaster: queue.length, alreadyMastered: mastered.length, unscheduledSessions: left, fits: left === 0 } };
+}
+export function planToday(c) { const p = c.plan; if (!p) return null; const k = dayKey(); for (const w of p.weeks) for (const s of w.sessions) if (s.date === k) return { ...s, phase: w.phase }; return { date: k, items: [], rest: true }; }
+export const planStale = c => !c.plan || Date.now() - c.plan.created > 3 * DAY || (c.planSettings?.examDate && c.plan.settings.examDate !== c.planSettings.examDate);
+export { PHASES };

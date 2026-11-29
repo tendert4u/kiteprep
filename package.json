@@ -6,10 +6,13 @@
   "description": "Studywise - online 11+ school for English, maths, verbal and non-verbal reasoning",
   "scripts": {
     "start": "node --no-warnings server/server.js",
-    "test": "node tests/generators.test.js && node --no-warnings tests/api.test.js",
+    "test": "node tests/generators.test.js && node tests/learner.test.js && node --no-warnings tests/api.test.js",
     "stripe:setup": "node --no-warnings scripts/stripe-setup.js"
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
   }
 }

@@ -24,7 +24,11 @@ Any host that runs a Node process **with a persistent disk** works (Render, Rail
 
 HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it automatically.
 
-## 3. Back up the database
+## 3. Turn on the AI features (optional)
+
+Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries and AI plan explanations. Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
+
+## 4. Back up the database
 
 The whole database is one file. Back it up daily, for example:
 
@@ -34,7 +38,7 @@ node --no-warnings -e "const {DatabaseSync}=require('node:sqlite');new DatabaseS
 
 When you outgrow a single server (thousands of concurrent families), move to Postgres. All SQL lives in `server/app.js` and `server/db.js`.
 
-## 4. Go live checklist
+## 5. Go live checklist
 
 - [ ] Business name set, payment methods chosen, Stripe account activated for live payments
 - [ ] `npm run stripe:setup` run with the **live** key

@@ -37,6 +37,11 @@ await new Promise(r => stripeSrv.listen(0, r));
 process.env.STRIPE_API_BASE = `http://127.0.0.1:${stripeSrv.address().port}`;
 process.env.STRIPE_SECRET_KEY = 'sk_test_fake';
 const WH = 'whsec_test';
+/* ---------- fake Claude API ---------- */
+const aiCalls = []; let aiReply = { hint: 'Which digit sits just to the right of the place you are rounding to?' };
+const aiSrv = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; aiCalls.push({ path: req.url, headers: req.headers, body: JSON.parse(body || '{}') });
+  res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(aiReply) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } })); });
+await new Promise(r => aiSrv.listen(0, r)); process.env.ANTHROPIC_API_KEY = 'sk-ant-test'; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${aiSrv.address().port}`;
 const { createApp } = await import('../server/app.js');
 
 /* ---------- app ---------- */
@@ -117,6 +122,19 @@ ok((await A('POST', '/api/stripe/webhook', ev, { 'Stripe-Signature': signWebhook
 const old = signWebhook(ev, WH, Math.floor(Date.now() / 1000) - 3600);
 ok((await A('POST', '/api/stripe/webhook', ev.replace('evt_1', 'evt_2'), { 'Stripe-Signature': old, 'X-Studywise': '' })).status === 400, 'stale webhook timestamp rejected');
 
+// AI: hints and insights
+ok((await A('GET', '/api/health')).body.ai === true, 'health reports AI enabled');
+r = await A('POST', '/api/ai/hint', { topic: 'Place value & rounding', subject: 'maths', prompt: 'Round 4,567 to the nearest hundred.', choices: ['4,600', '4,500'], answer: '4,600', method: ['Look at the tens digit.'] });
+ok(r.status === 200 && r.body.hint.includes('digit'), 'AI hint returned');
+const call = aiCalls.at(-1); ok(call.body.model === 'claude-opus-5-5' && call.body.fallbacks === 'default' && String(call.headers['anthropic-beta']).includes('server-side-fallback-2026-07-01'), 'Claude request uses claude-opus-5-5 with server-side fallbacks');
+ok(call.body.output_config?.format?.type === 'json_schema' && call.body.output_config.effort === 'low', 'structured output + low effort for hints');
+aiReply = { hint: 'The answer is 4,600.' }; ok((await A('POST', '/api/ai/hint', { topic: 'x', prompt: 'Round 4,567 to the nearest hundred.', answer: '4,600' })).status === 422, 'a hint that reveals the answer is blocked');
+aiReply = { summary: 'Your child is doing well.\n\nKeep going.', actions: ['Practise 10 minutes a day'] };
+r = await A('POST', '/api/ai/insights', { facts: { kind: 'report', yearGroup: 5, readiness: 60, gaps: ['Fractions'] } });
+ok(r.status === 200 && r.body.actions.length === 1 && r.body.summary.includes('Your child'), 'AI insights returned');
+ok(!JSON.stringify(aiCalls.at(-1).body).includes('Ann'), 'no personal names sent to the AI');
+ok((await client()('POST', '/api/ai/hint', { prompt: 'x' })).status === 401, 'AI requires sign-in');
+
 // trial expiry blocks access
 D.q("UPDATE families SET trial_ends = ? WHERE id = (SELECT family_id FROM users WHERE email = 'bo@example.com')").run(Date.now() - 1000);
 ok((await B('GET', '/api/me')).body.family.access === false, 'expired trial → access false');
@@ -126,4 +144,4 @@ ok((await A('DELETE', '/api/children/c_leo1234')).status === 200, 'child deleted
 ok((await A('POST', '/api/logout')).status === 200 && (await A('GET', '/api/me')).status === 401, 'logout ends the session');
 
 console.log(`\n${passed} API checks passed`);
-app.close(); stripeSrv.close(); D.close();
+app.close(); stripeSrv.close(); aiSrv.close(); D.close();

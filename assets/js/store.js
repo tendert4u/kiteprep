@@ -3,10 +3,13 @@
 //  • server mode — a Studywise server is present: accounts, children, answers, mocks and billing live in the
 //    server database; the app keeps working copies in memory and syncs changes in the background.
 //  • local mode — static hosting / preview: everything is kept in this browser's localStorage (demo only).
-import { uid, seeded, R, pick } from './util.js';
+import { uid, seeded, R, pick, strip } from './util.js';
 import * as api from './api.js';
+import * as L from './learner.js';
+export { L };
 import { TOPICS, SYLLABUS } from './data/syllabus.js';
 import { EXAMS, profileFor } from './data/exams.js';
+import { SUBTOPICS } from './data/skills.js';
 
 const KEY = 'studywise:v1';
 const DAY = 864e5;
@@ -139,24 +142,42 @@ export function topicStats(c, topicId) {
   const speed = !avg ? null : avg <= target * .8 ? 'Fast' : avg <= target * 1.15 ? 'On pace' : 'Needs speed';
   const speedPct = avg ? Math.min(100, Math.round(target / avg * 100)) : 0;
   const perf = recent.length ? Math.round(acc * .75 + speedPct * .25) : 0;
-  const complete = p.done || (p.n >= 12 && acc >= 80);
+  const stg = L.stage(c, topicId); const complete = stg.key === 'mastered';
   const status = !p.n ? 'new' : complete ? 'complete' : acc >= 65 ? 'secure-ish' : 'learning';
   const medal = !complete ? null : acc >= 95 ? 'Gold' : acc >= 88 ? 'Silver' : 'Bronze';
-  return { answered: p.n, correct: p.k, lifetimeAcc: p.n ? Math.round(p.k / p.n * 100) : 0, acc, avgTime: Math.round(avg), target, speed, speedPct, perf, complete, status, medal, lastAt: p.last || null, title: t.title, subject: t.subject, sessions: p.sessions || 0, doneAt: p.doneAt || null };
+  const mp = c.model?.topics?.[topicId];
+  return { stage: stg, mastery: mp && mp.n ? Math.round(mp.p * 100) : (complete ? 85 : 0), confidence: L.confidence(c, topicId), checkReady: L.readyForCheck(c, topicId), answered: p.n, correct: p.k, lifetimeAcc: p.n ? Math.round(p.k / p.n * 100) : 0, acc, avgTime: Math.round(avg), target, speed, speedPct, perf, complete, status, medal, lastAt: p.last || null, title: t.title, subject: t.subject, sessions: p.sessions || 0, doneAt: p.doneAt || null };
 }
-export function recordAnswer(c, q, correct, seconds) {
+export function recordAnswer(c, q, correct, seconds, meta = {}) {
   const p = c.progress[q.topic] ||= { a: [], n: 0, k: 0, t: 0, sessions: 0 };
-  const wasComplete = topicStats(c, q.topic).complete;
   p.a.push({ c: correct ? 1 : 0, s: Math.round(seconds), d: Date.now() }); if (p.a.length > 60) p.a.shift();
   p.n++; p.k += correct ? 1 : 0; p.t += seconds; p.target = q.target || 40; p.last = Date.now();
   c.log.push({ d: Date.now(), topic: q.topic, c: correct ? 1 : 0, s: Math.round(seconds) }); if (c.log.length > 3000) c.log.shift();
   if (MODE === 'server') outbox.answers.push({ id: uid('a_'), childId: c.id, topic: q.topic, correct: !!correct, seconds: Math.round(seconds * 10) / 10, at: Date.now() });
   const events = [];
-  if (correct) { const bonus = seconds <= (q.target || 40) * .8 ? 5 : 0; c.coins += 10 + bonus; c.xp += 10 + bonus; c.housePoints += 1; events.push({ coins: 10 + bonus, speedBonus: !!bonus }); }
-  const st = topicStats(c, q.topic);
-  if (st.complete && !wasComplete) { p.done = true; p.doneAt = Date.now(); c.coins += 100; c.xp += 100; c.housePoints += 10; const cert = award(c, { type: 'topic', title: `${st.title} — ${st.medal}`, detail: `Completed with ${st.acc}% accuracy, ${st.avgTime}s average per question (${st.speed}).`, medal: st.medal, topic: q.topic }); events.push({ topicComplete: true, cert }); checkSubject(c, TOPICS[q.topic].subject, events); }
-  checkBadges(c, events); persist(); return events;
+  const obs = L.observe(c, q, { correct, seconds, level: meta.level || q.level || 2, hints: meta.hints || 0, given: meta.given ?? null, conf: meta.conf || null, mode: meta.mode || 'practice' });
+  if (obs.misconception) events.push({ misconception: obs.misconception });
+  if (obs.after !== obs.before && ['improving', 'confident'].includes(obs.after) && L.STAGES[obs.after].step > L.STAGES[obs.before].step) events.push({ stageUp: L.STAGES[obs.after] });
+  if (correct && meta.mode !== 'diagnostic') { const bonus = !meta.hints && seconds <= (q.target || 40) * .8 ? 5 : 0; const base = meta.hints ? 5 : 10; c.coins += base + bonus; c.xp += base + bonus; c.housePoints += 1; events.push({ coins: base + bonus, speedBonus: !!bonus }); }
+  L.snapshot(c); checkBadges(c, events); persist(); return events;
 }
+/** Called after a mastery check. Passing confirms mastery: tick, certificate, coins and spaced reviews. */
+export function finishCheck(c, topicId, correct, total, hintsUsed = 0) {
+  const passed = L.completeCheck(c, topicId, correct, total, hintsUsed); const events = [];
+  if (passed) {
+    const p = c.progress[topicId] ||= { a: [], n: 0, k: 0, t: 0, sessions: 0 }; const first = !p.done; p.done = true; p.doneAt = p.doneAt || Date.now();
+    if (first) { const st = topicStats(c, topicId); const medal = correct === total && st.speed !== 'Needs speed' ? 'Gold' : correct === total ? 'Silver' : 'Bronze';
+      c.coins += 100; c.xp += 100; c.housePoints += 10;
+      events.push({ topicComplete: true, cert: award(c, { type: 'topic', title: `${st.title} — ${medal}`, detail: `Mastered: ${correct}/${total} on the mastery check with no hints, ${st.acc}% recent accuracy, ${st.avgTime}s per question.`, medal, topic: topicId }) });
+      checkSubject(c, TOPICS[topicId].subject, events); }
+  }
+  L.snapshot(c); checkBadges(c, events); persist(); return { passed, events };
+}
+export function finishReview(c, topicId, correct, total) { const r = L.completeReview(c, topicId, correct, total); if (r.ok) c.coins += 20; L.snapshot(c); persist(); return r; }
+export function finishFix(c, topicId) { L.markFixed(c, topicId); c.coins += 15; persist(); }
+/** Keep the study plan current: rebuilt every few days and whenever the exam date changes. */
+export function refreshPlan(c, force = false) { if (force || L.planStale(c)) { c.plan = L.buildPlan(c); persist(); } return c.plan; }
+export function savePlanSettings(c, settings) { c.planSettings = { ...(c.planSettings || {}), ...settings }; c.plan = L.buildPlan(c); persist(); return c.plan; }
 function checkSubject(c, subject, events) {
   const list = SYLLABUS[subject].filter(t => !t.writing);
   if (list.every(t => topicStats(c, t.id).complete) && !c.certificates.some(x => x.type === 'subject' && x.subject === subject)) {
@@ -188,7 +209,8 @@ export function subjectSummary(c, subject) {
   const list = SYLLABUS[subject].filter(t => !t.writing); const st = list.map(t => topicStats(c, t.id)); const started = st.filter(s => s.answered);
   return { total: list.length, complete: st.filter(s => s.complete).length, acc: started.length ? Math.round(started.reduce((a, s) => a + s.acc, 0) / started.length) : 0, perf: started.length ? Math.round(started.reduce((a, s) => a + s.perf, 0) / started.length) : 0, answered: st.reduce((a, s) => a + s.answered, 0) };
 }
-export function readiness(c) {
+export function readiness(c) { return L.readinessModel(c).readiness; }
+export function readinessOld(c) {
   const pr = profile(c); let tot = 0, wsum = 0;
   for (const s of pr.subjects) { const sm = subjectSummary(c, s); const cover = sm.complete / sm.total; const score = sm.answered ? (sm.perf * .6 + cover * 100 * .4) : 0; tot += score * (pr.weights[s] || 25); wsum += pr.weights[s] || 25; }
   const mockBoost = c.mocks.length ? Math.min(10, c.mocks.slice(0, 3).reduce((a, m) => a + m.pct, 0) / 3 / 10) : 0;
@@ -196,7 +218,7 @@ export function readiness(c) {
 }
 export function weakest(c, n = 3) {
   const pr = profile(c); return pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, st: topicStats(c, t.id) }))
-    .sort((a, b) => (a.st.complete - b.st.complete) || ((a.st.answered ? a.st.perf : 50) - (b.st.answered ? b.st.perf : 50)) || (a.t.order - b.t.order)).slice(0, n);
+    .sort((a, b) => (a.st.complete - b.st.complete) || ((a.st.answered ? a.st.mastery : 30) - (b.st.answered ? b.st.mastery : 30)) || (a.t.order - b.t.order)).slice(0, n);
 }
 export function activity(c, days = 14) {
   const out = []; for (let i = days - 1; i >= 0; i--) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const s = d0.getTime() - i * DAY, e = s + DAY; const l = c.log.filter(x => x.d >= s && x.d < e); out.push({ day: new Date(s), n: l.length, ok: l.filter(x => x.c).length, mins: Math.round(l.reduce((a, x) => a + x.s, 0) / 60) }); }
@@ -249,7 +271,7 @@ export function ensureHomework(c) {
   const open = c.homework.filter(h => h.status !== 'done');
   if (open.length >= 2) return;
   const w = weakest(c, 6).filter(x => !open.some(h => h.topics.includes(x.t.id)));
-  for (const x of w.slice(0, 2 - open.length)) setHomework(c, { title: `${x.t.title}`, topics: [x.t.id], n: 10, dueDays: 3, mins: Math.max(10, Math.round((x.t.gen ? 10 * 45 : 600) / 60)), setBy: 'auto', note: 'Set by your Studywise teacher based on your progress.' });
+  for (const x of w.slice(0, 2 - open.length)) setHomework(c, { title: `${x.t.title}`, topics: [x.t.id], n: 10, dueDays: 3, mins: 15, setBy: 'auto', note: 'Set by your Studywise teacher based on your progress.' });
 }
 export function completeHomework(c, hwId, { correct, total, seconds }) {
   const h = c.homework.find(x => x.id === hwId); h.status = 'done'; h.completedAt = Date.now(); h.score = correct; h.total = total; h.seconds = Math.round(seconds); h.withinTime = seconds <= h.mins * 60;
@@ -297,6 +319,20 @@ export function subscribe(f, { tier, cycle, extraSeats, addOns, method }) {
   f.invoices.unshift({ id: 'INV-' + String(1000 + f.invoices.length + 1), date: now, amount: inTrial ? q.oneOff : q.total, desc: `${PLANS[tier].name} plan (${cycle})${f.plan.extraSeats ? ` + ${f.plan.extraSeats} sibling${f.plan.extraSeats > 1 ? 's' : ''}` : ''}${addOns.length ? ' + add-ons' : ''}${inTrial ? ' — first charge after free trial' : ''}`, method: method.label, status: 'Paid' });
   persist(); return q;
 }
+/* AI (server with ANTHROPIC_API_KEY): Socratic hints and a coach's summary. No names or personal details are sent. */
+export async function aiHint(q) {
+  const r = await api.call('POST', 'api/ai/hint', { topic: TOPICS[q.topic].title, subject: TOPICS[q.topic].subject, prompt: strip(q.prompt).slice(0, 1200), passage: q.passage ? strip(q.passage.text).slice(0, 2500) : null, choices: q.pics ? null : q.choices, answer: q.pics ? null : strip(q.answer), method: q.explain.map(strip) });
+  return r.hint;
+}
+export async function aiInsights(c, kind = 'report') {
+  const r = L.readinessModel(c); const pr = profile(c);
+  const facts = { kind, yearGroup: c.year, exam: pr.name, examDate: c.planSettings?.examDate || null, daysLeft: r.daysLeft, readiness: r.readiness, predictedScore: r.predictedStd, targetScore: r.target, trendPerWeek: r.slopePerWeek, onTrack: r.onTrack,
+    subjects: Object.fromEntries(pr.subjects.map(s => [s, r.bySubject[s]])), pace: L.pace(c).label, independence: L.independence(c), calibration: L.calibration(c),
+    gaps: L.gaps(c, { limit: 6 }).map(g => (TOPICS[g.topic].title + (g.name ? ' — ' + g.name : '')) + ` (${Math.round(g.p * 100)}%)`), misconceptions: L.misconceptions(c).slice(0, 4).map(m => m.label + ` (${TOPICS[m.topic].title}, ×${m.count})`),
+    strengths: Object.keys(c.model?.topics || {}).filter(id => L.stage(c, id).key === 'mastered').map(id => TOPICS[id].title).slice(0, 8), next: L.recommend(c, 5).map(x => `${x.verb}: ${x.title || ''}`),
+    plan: c.plan ? { phases: c.plan.phases.map(p => `${p.label} (${p.weeks} wk)`), sessionsPerWeek: c.plan.stats.sessionsPerWeek, fits: c.plan.stats.fits } : null };
+  const res = await api.call('POST', 'api/ai/insights', { facts }); c.ai = { ...(c.ai || {}), [kind]: { ...res, at: Date.now() } }; persist(); return res;
+}
 /* Server billing — Stripe Checkout, subscription changes and the customer portal. */
 export async function billingCheckout(choice) { await flush(); return api.call('POST', 'api/billing/checkout', choice); }
 export async function billingChange(choice) { return hydrateFamily(await api.call('POST', 'api/billing/change', choice)); }
@@ -323,13 +359,24 @@ export async function seedDemo() {
   const b = addChild({ name: 'Leo', year: 4, avatar: '🐼', pin: '', exams: ['universal'], schools: [] });
   const sim = (c, skill, days) => {
     for (const s of profile(c).subjects) for (const t of SYLLABUS[s]) { if (t.writing) continue; const n = R(0, 3) ? R(8, 28) : 0; const sk = skill + R(-15, 12) / 100;
-      for (let i = 0; i < n; i++) { const q = { topic: t.id, target: 40 }; const corr = Math.random() < sk; const d = Date.now() - R(0, days) * DAY; const p = c.progress[t.id] ||= { a: [], n: 0, k: 0, t: 0, sessions: 0 }; const sec = R(18, 60);
-        p.a.push({ c: corr ? 1 : 0, s: sec, d }); p.n++; p.k += corr; p.t += sec; p.target = 40; p.last = d; c.log.push({ d, topic: t.id, c: corr ? 1 : 0, s: sec }); void q; }
+      const subs = Object.keys(SUBTOPICS[t.id] || { core: 1 });
+      for (let i = 0; i < n; i++) { const q = { topic: t.id, target: 40, sub: subs[i % subs.length], choices: [1, 2, 3, 4, 5] }; const corr = Math.random() < sk; const d = Date.now() - R(0, days) * DAY; const p = c.progress[t.id] ||= { a: [], n: 0, k: 0, t: 0, sessions: 0 }; const sec = R(18, 60);
+        p.a.push({ c: corr ? 1 : 0, s: sec, d }); p.n++; p.k += corr; p.t += sec; p.target = 40; p.last = d; c.log.push({ d, topic: t.id, c: corr ? 1 : 0, s: sec }); L.observe(c, q, { correct: corr, seconds: sec, level: 2, hints: Math.random() < .15 ? 1 : 0 }); }
+      const mt = c.model?.topics?.[t.id]; if (mt && mt.p >= 0.85 && mt.n >= 12) { mt.checked = Date.now() - R(2, days) * DAY; mt.review = { due: Date.now() + R(-3, 10) * DAY, interval: 7 }; }
       const st = topicStats(c, t.id); if (st.complete) { c.progress[t.id].done = true; c.progress[t.id].doneAt = Date.now() - R(1, days) * DAY; award(c, { type: 'topic', title: `${st.title} — ${st.medal}`, detail: `Completed with ${st.acc}% accuracy, ${st.avgTime}s average per question (${st.speed}).`, medal: st.medal, topic: t.id }); } }
     c.log.sort((x, y) => x.d - y.d); c.coins = R(300, 900); c.xp = c.log.length * 10; c.housePoints = Math.round(c.log.length / 2); c.streak = R(2, 9); c.lastDay = new Date(Date.now() - DAY).toDateString();
     checkBadges(c, []);
   };
   sim(a, .82, 40); sim(b, .7, 20);
+  // Maya: completed check-up 6 weeks ago (baseline lower than now), daily readiness history, a misconception, exam date and plan
+  const d0 = L.startDiagnostic(a); d0.at = Date.now() - 42 * DAY; d0.completedAt = d0.at + 3 * DAY; d0.done = true;
+  for (const s of Object.keys(d0.parts)) d0.parts[s] = { done: true, at: d0.at, correct: R(8, 14), total: 20, speed: 1.1, topics: {} };
+  for (const [id, t] of Object.entries(a.model.topics)) d0.baseline[id] = Math.max(0.1, t.p - 0.2 - Math.random() * 0.2);
+  for (const sj of Object.keys(d0.parts)) { const tops = {}; let cr = 0, tt = 0; for (const t of SYLLABUS[sj]) { if (t.writing) continue; const bp = d0.baseline[t.id] ?? 0.2; const k = bp > 0.6 ? 2 : bp > 0.35 ? 1 : 0; tops[t.id] = { correct: k, total: 2 }; cr += k; tt += 2; } Object.assign(d0.parts[sj], { topics: tops, correct: cr, total: tt }); }
+  const now = L.readinessModel(a).readiness; a.model.history = Array.from({ length: 42 }, (_, i) => ({ d: L.dayKey(Date.now() - (41 - i) * DAY), r: Math.round(now - 18 + i * 0.43 + (Math.random() * 3 - 1.5)), s: {} }));
+  const pv = a.model.topics['m-place-value'] ||= { p: 0.4, p0: 0.2, n: 6, subs: {}, mis: {}, recent: [], target: 40 }; pv.mis['Rounds the wrong way: check the digit to the right'] = { n: 3, last: Date.now() - DAY }; pv.subs.decimal = { p: 0.3, n: 5, k: 1 }; pv.p = Math.min(pv.p, 0.55); pv.checked = null; if (a.progress['m-place-value']) a.progress['m-place-value'].done = false;
+  const cm = a.model.topics['e-comprehension']; if (cm) { cm.subs.inference = { p: 0.32, n: 6, k: 2 }; cm.p = Math.min(cm.p, 0.6); cm.checked = null; if (a.progress['e-comprehension']) a.progress['e-comprehension'].done = false; }
+  a.planSettings = { examDate: '2027-09-09', daysPerWeek: 5, minsPerDay: 30, target: 115 }; a.plan = L.buildPlan(a);
   saveMock(a, { exam: 'kent', examName: EXAMS.kent.name, correct: 24, total: 32, seconds: 1500, sections: [] });
   const done = setHomework(a, { title: 'Fractions', topics: ['m-fractions'], setBy: 'parent', dueDays: -2 }); Object.assign(done, { status: 'done', completedAt: done.due - 3600e3, score: 9, total: 10, seconds: 840, withinTime: true });
   setHomework(a, { title: 'Hidden words + analogies', topics: ['v-hidden-words', 'v-analogies'], setBy: 'parent', dueDays: 2, note: 'Do this before football on Thursday please!' });

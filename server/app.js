@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { familyDoc, examKey } from './db.js';
 import { stripe, stripeEnabled, prices, wantedItems, planFromSubscription, verifyWebhook } from './stripe.js';
 import { PLANS, SIBLING } from '../assets/js/pricing.js';
+import { aiEnabled, aiHint, aiInsights, Anthropic } from './ai.js';
 
 const scrypt = promisify(_scrypt);
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -89,11 +90,28 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     await syncFamily(f.id);
   }
   const validChoice = b => ({ tier: PLANS[b.tier] ? b.tier : bad('Unknown plan'), cycle: ['monthly', 'yearly'].includes(b.cycle) ? b.cycle : bad('Unknown billing cycle'), extraSeats: b.tier === 'family' ? Math.max(0, Math.min(SIBLING.max - 2, b.extraSeats | 0)) : 0, addOns: Array.isArray(b.addOns) ? b.addOns.map(String) : [] });
+  const aiCalls = new Map(); // family -> timestamps (cost guard: 40 AI calls per family per hour)
+  function aiGuard(u) {
+    if (!aiEnabled()) bad('AI features are not configured on this server.', 503);
+    const now = Date.now(); const a = (aiCalls.get(u.family_id) || []).filter(t => now - t < 3600e3); if (a.length >= 40) bad('You\'ve used a lot of AI help this hour. Please try again later.', 429); a.push(now); aiCalls.set(u.family_id, a);
+  }
   const needStripe = () => stripeEnabled() || bad('Payments are not configured on this server (STRIPE_SECRET_KEY is missing).', 503);
 
   /* ---------- routes ---------- */
   const routes = {
-    'GET /api/health': () => ({ ok: true, stripe: stripeEnabled(), time: Date.now() }),
+    'GET /api/health': () => ({ ok: true, stripe: stripeEnabled(), ai: aiEnabled(), time: Date.now() }),
+    'POST /api/ai/hint': async req => {
+      const u = need(req); aiGuard(u); const b = await json(req);
+      if (typeof b.prompt !== 'string' || !b.prompt.trim()) bad('Missing question');
+      const q = { topic: String(b.topic || '').slice(0, 80), subject: String(b.subject || '').slice(0, 20), prompt: b.prompt.slice(0, 1500), passage: b.passage ? String(b.passage).slice(0, 3000) : null,
+        choices: Array.isArray(b.choices) ? b.choices.slice(0, 6).map(x => String(x).slice(0, 200)) : null, answer: b.answer ? String(b.answer).slice(0, 200) : null, method: Array.isArray(b.method) ? b.method.slice(0, 6).map(x => String(x).slice(0, 400)) : null };
+      return { hint: await aiHint(q) };
+    },
+    'POST /api/ai/insights': async req => {
+      const u = need(req); aiGuard(u); const b = await json(req); const facts = b.facts && typeof b.facts === 'object' ? b.facts : bad('Missing facts');
+      const kind = facts.kind === 'plan' ? 'plan' : 'report'; const text = JSON.stringify(facts); if (text.length > 12000) bad('Too much data');
+      const out = await aiInsights(kind, facts); return { summary: String(out.summary || ''), actions: (out.actions || []).map(String).slice(0, 6) };
+    },
     'POST /api/signup': async (req, res) => {
       const b = await json(req); throttle(req.socket.remoteAddress);
       const email = String(b.email || '').trim().toLowerCase(); const name = String(b.name || '').trim().slice(0, 80);
@@ -257,6 +275,8 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const out = await r.fn(req, res, url.pathname.match(r.re).slice(1).map(decodeURIComponent), url);
       if (!res.headersSent && out !== undefined) send(res, 200, out);
     } catch (e) {
+      if (e instanceof Anthropic.APIError) { console.error(new Date().toISOString(), 'Anthropic', e.status, e.message); return send(res, e instanceof Anthropic.RateLimitError ? 429 : 503, { error: 'Pip\'s AI helper is busy right now. Please try again in a minute.' }); }
+      if (!(e instanceof HttpError) && e.status && url.pathname.startsWith('/api/ai/')) return send(res, e.status, { error: e.message });
       const status = e.status && e.status < 600 ? (e instanceof HttpError ? e.status : 502) : 500;
       if (status >= 500) console.error(new Date().toISOString(), req.method, url.pathname, e.stripe ? `Stripe: ${e.stripe.message}` : e);
       if (!res.headersSent) send(res, status, { error: e instanceof HttpError ? e.message : status === 502 ? 'We couldn\'t complete that with our payment provider. You have not been charged. Please try again in a few minutes, or contact us if it keeps happening.' : 'Something went wrong on our side. Please try again.' });
