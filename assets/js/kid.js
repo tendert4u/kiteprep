@@ -7,6 +7,7 @@ import * as st from './store.js';
 import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, showCert, go, ask, tip, $, $$ } from './ui.js';
 import { runSession, renderResults } from './session.js';
 import { lessonVideo, fixVideo, playVideo, estSeconds, PIP_SVG, say, soundSupported } from './tutor.js';
+import { challengeQuestion, setPendingChallenge } from './boards.js';
 import { subName } from './data/skills.js';
 import * as X from './explain.js';
 import * as H from './houses.js';
@@ -17,7 +18,7 @@ const house = c => st.HOUSES.find(h => h.id === c.house);
 const mins = s => Math.max(1, Math.round(s / 60));
 
 export function kidNav(active) {
-  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
+  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['boards', '✏️', 'Whiteboard'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
   return `<nav class="kidnav" aria-label="Pupil menu">${items.map(([id, ic, l]) => `<a href="#/kid/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 }
 const L_LVL = (c, id) => { const mn = st.L.minLevel(c, id), E = st.L.expectedLevel(c); return `<span class="chip ${mn < E ? 'c-warn' : 'c-new'}"${tip(mn < E ? `<b>Catching up</b><br>The check-up placed this topic below the Year ${c.year} standard, so questions start at ${st.L.levelName(mn)}. It steps up to the ${st.L.levelName(E)} once answers there are reliable (70%+ of the last 6).` : `<b>${st.L.levelName(E)} and above</b><br>Questions start at your year's standard and get harder as you answer well.`)}>${mn < E ? '⬆ Catching up: ' + st.L.LEVELS[mn].short : '🎒 ' + st.L.LEVELS[E].short + ' level+'}</span>`; };
@@ -119,8 +120,12 @@ export function stageStack(c, subjects) {
 export function watchLesson(topicId, onClose) {
   const t = TOPICS[topicId]; let ex = null;
   if (!t.writing) { ex = question(topicId, 1); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown in the explanation'; }
-  playVideo(lessonVideo(t, ex), { title: `${t.title}: animated lesson`, onClose });
+  playVideo(lessonVideo(t, ex, { challenge: chal(topicId) }), { title: `${t.title}: animated lesson`, onClose, cta: ctaFor(topicId) });
 }
+/* Pip ends each lesson with a challenge question to work out on the whiteboard ("Check my working" reads it). */
+let chalQ = null;
+const chal = topicId => { const t = TOPICS[topicId]; const c = st.activeChild(); if (!c || t.writing || t.subject === 'english') { chalQ = null; return null; } chalQ = challengeQuestion(c, topicId); return chalQ; };
+const ctaFor = topicId => chalQ ? { label: '✏️ Open my whiteboard', onClick: () => { setPendingChallenge(topicId, chalQ); go(`#/kid/challenge/${topicId}`); } } : null;
 
 /** Run any learning activity: learn (lesson → guided), fix, practice, check, review, stretch, timed, mock, writing. */
 export function startActivity(root, c, a, after) {
@@ -141,7 +146,7 @@ export function startActivity(root, c, a, after) {
   const run = (mode, items, onDone, extra = {}) => runSession(root, { child: c, mode, title: extra.title || t.title, items, limitSec: extra.limitSec, onExit: back, onFinish: onDone });
   const guided = () => run('guided', [{ topic: a.topic, n: 6, sub: a.sub }], res => { const s = st.topicStats(c, a.topic); finishWith(res, progressLine(c, a.topic), { title: 'Great learning!', next: { label: 'Keep practising →', go: () => startActivity(root, c, { kind: 'practice', topic: a.topic }) } }); void s; }, { title: `${t.title}: guided practice` });
   switch (a.kind) {
-    case 'learn': return playVideo(lessonVideo(t, (() => { const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown'; return ex; })()), { title: `${t.title}: animated lesson`, onClose: guided });
+    case 'learn': return playVideo(lessonVideo(t, (() => { const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown'; return ex; })(), { challenge: chal(a.topic) }), { title: `${t.title}: animated lesson`, onClose: guided, cta: ctaFor(a.topic) });
     case 'fix': { const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; const mis = st.L.misconceptions(c).find(m => m.topic === a.topic);
       return playVideo(fixVideo(t, ex, null, mis ? mis.label : null), { title: `Fixing a mix-up: ${t.title}`, onClose: () => run('fix', [{ topic: a.topic, n: 6, sub: a.sub }], res => { if (res.correct / res.total >= 0.67) st.finishFix(c, a.topic); finishWith(res, `<p>${res.correct / res.total >= 0.67 ? '🔧 <b>Mix-up fixed!</b> +15 coins. Pip will check it again in a review.' : 'Nearly there: we\'ll practise this again soon.'}</p>${progressLine(c, a.topic)}`, { next: nextStep() }); }, { title: `${t.title}: fixing a mix-up` }) }); }
     case 'check': return run('check', [{ topic: a.topic, n: 5 }], res => { const r = st.finishCheck(c, a.topic, res.correct, res.total, res.hints);
@@ -175,7 +180,7 @@ export function kidTopic(root, c, id) {
   <section class="card s-${t.subject}"><h3>🗺️ My journey</h3><ol class="journey">${['Learn with Pip', 'Guided practice', 'Practise', 'Mastery check', 'Mastered ✓'].map((l, i) => `<li class="${i < step || (i === 4 && step === 4) ? 'done' : i === step ? 'cur' : ''}">${l}</li>`).join('')}</ol>
     <div class="cta"><button class="btn primary" data-next>${rec.icon || '▶'} ${rec.verb} · ${rec.mins} min</button><span class="muted sm">${esc(rec.reason || '')}</span></div></section>
   <div class="topic-grid s-${t.subject}">
-    <section class="card lessoncard"><div class="lesson-pip">${PIP_SVG('mini')}</div><div><h3>🎬 Animated lesson with Pip</h3><p class="muted">The key ideas and a worked example in about ${Math.ceil(len / 60)} minute${len > 60 ? 's' : ''}.</p><div class="cta"><button class="btn video" data-watch>▶ Watch lesson</button><button class="btn" data-p10>Practise 10</button>${x.checkReady ? '<button class="btn" data-check>🏅 Mastery check</button>' : ''}</div></div></section>
+    <section class="card lessoncard"><div class="lesson-pip">${PIP_SVG('mini')}</div><div><h3>🎬 Animated lesson with Pip</h3><p class="muted">The key ideas and a worked example in about ${Math.ceil(len / 60)} minute${len > 60 ? 's' : ''}.</p><div class="cta"><button class="btn video" data-watch>▶ Watch lesson</button>${!t.writing && t.subject !== 'english' ? `<a class="btn" href="#/kid/challenge/${id}">✏️ Whiteboard challenge</a>` : ''}<button class="btn" data-p10>Practise 10</button>${x.checkReady ? '<button class="btn" data-check>🏅 Mastery check</button>' : ''}</div></div></section>
     <section class="card"><h3>📊 How I'm doing</h3><div class="stats"><div${tip(X.mastery(c, id), `topic/${id}/mastery`, c.id)}><b>${x.answered ? x.mastery + '%' : '—'}</b><small>Mastery</small></div><div${tip(X.confidence(c, id), `topic/${id}/confidence`, c.id)}><b>${x.answered ? x.confidence.label : '—'}</b><small>Confidence</small></div><div${tip(X.accuracy(c, id), `topic/${id}/accuracy`, c.id)}><b>${x.answered ? x.acc + '%' : '—'}</b><small>Recent accuracy</small></div><div${tip(X.speed(c, id), `topic/${id}/speed`, c.id)}><b>${x.answered ? x.avgTime + 's' : '—'}</b><small>Avg speed (target ${x.target}s)</small></div></div>
       <p class="muted sm">${x.answered && co.pct != null ? `Compared with Year ${c.year} pupils on the same exam you are <b class="tipu"${tip(X.percentile(c, id), `topic/${id}/percentile`, c.id)}>${co.band} (${co.pct}th percentile)</b>.` : 'Answer a few questions to see how you compare.'}</p></section>
     ${sk.length ? `<section class="card"><h3>🧩 Skills in this topic</h3><div class="skillrows">${sk.map(s => `<div class="skillrow"><span class="tipu"${tip(X.skill(c, id, s), `topic/${id}/skills`, c.id)}>${esc(s.name)}</span>${s.p == null ? '<span class="muted sm">not tried yet</span>' : bar(s.p * 100)}<small>${s.p == null ? '' : Math.round(s.p * 100) + '%'}</small><button class="btn sm ${s.p != null && s.p < 0.5 ? 'primary' : ''}" data-sub="${s.sub}">Practise</button></div>`).join('')}</div></section>` : ''}

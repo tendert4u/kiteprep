@@ -9,7 +9,8 @@ Studywise is a website and installable app (PWA) that works like a school, but o
 
 ```bash
 npm start                 # http://localhost:8080 — website, app, API and SQLite database (Node 22.13+, no installs)
-npm test                  # question generators, 42 learner-model checks, 56 API/billing/AI checks (fake Stripe & Claude)
+npm test                  # question generators, diagrams, 42 learner-model checks, 52 whiteboard checks, 90 API/billing/AI checks (fake Stripe & Claude)
+node tests/e2e/whiteboard.e2e.cjs   # optional browser test of the whiteboard and Pip's challenge (needs Playwright + Chromium)
 npm run stripe:setup      # create/update Stripe products & prices from assets/js/pricing.js
 ```
 
@@ -27,6 +28,8 @@ Without the server (static hosting or the preview link), the app falls back to a
 | School day | Daily timetable (registration, 3 lessons, break, homework, assembly), streaks, houses and the House Cup. |
 | Lessons | **Pip**, an animated child tutor, gives each lesson under 6 minutes: chalkboard scenes, pop-ups, confetti, captions, and a child-pitched voice via Web Speech, with speed control. |
 | Mistakes | Every wrong answer gets a **written step-by-step explanation** and an **animated video** of Pip solving that exact question from the foundations up. |
+| Diagrams | 31 teaching diagram types (shapes and compound shapes split into parts, bar models, fraction bars, hundred squares, number lines, timelines, balances, function machines, Venn diagrams, bar charts…) drawn **step by step** in Pip's videos and shown beside every written method. Compound L-shapes are taught as *split into rectangles A and B → find each area → add*. |
+| Whiteboard | Interactive whiteboard (pen with stylus pressure, highlighter, eraser, shapes, text with maths symbols, undo/redo, pages, squared/graph/lined paper, zoom and pan, pictures and **PDF worksheets** to annotate, autosave, PNG/PDF export) with lesson history. Each lesson ends with **Pip's challenge**: pupils work it out on the whiteboard and press *Check my working*. Claude reads the working, spots misconceptions and gives hints (never the answer), and pupils can correct anything it misreads. See [`docs/WHITEBOARD.md`](docs/WHITEBOARD.md). |
 | Homework | Auto-set from weakest topics, or set by a parent. Each has a deadline (7pm) and a time limit, with status: Due, Overdue, On time or Late. |
 | Mocks | Timed, exam-format mocks with no feedback until the end, then full review. Shows an estimated standardised score and percentile. |
 | Rewards | Coins (+speed bonus), badges, avatar shop, house points, parent-set real-world reward goals. |
@@ -73,6 +76,9 @@ assets/js/data/             exams, schools, learning outcomes, syllabus registry
 assets/js/store.js          accounts, progress analytics, cohort model, homework, rewards, billing
 assets/js/session.js        practice / homework / mock runner
 assets/js/tutor.js          Pip: animated video builder + player
+assets/js/diagrams.js       staged teaching diagrams (SVG, pure, tested in Node)
+assets/js/whiteboard/       independent whiteboard module: model (ops, undo), render, board UI, storage, PDF, export, modes
+assets/js/boards.js         whiteboard pages: lesson history, Pip's challenge + Check my working, parent view
 assets/js/kid.js, parent.js dashboards
 server/                     API, SQLite database (db.js), Stripe client + webhooks (stripe.js)
 scripts/stripe-setup.js     creates Stripe products/prices/portal from pricing.js
@@ -87,6 +93,7 @@ sw.js, manifest.webmanifest offline PWA
 | Accounts & database | **Done.** SQLite on the server; scrypt passwords; HttpOnly session cookies; CSRF header check; login throttling; families can only see their own children. |
 | Payments | **Done.** Stripe Checkout (subscriptions, trials, siblings, add-ons, one-off extras), plan changes with proration, cancel/resume, customer portal, signed webhooks, invoices. Tested against Stripe test mode. |
 | Cohort comparison | **Live** from real answers once a topic has 20+ pupils in the same year and exam; estimated until then (the parent dashboard says which). Demo accounts are excluded. |
+| Whiteboard | **Phase 1 done** (see [`docs/WHITEBOARD.md`](docs/WHITEBOARD.md)). Planned: MathLive/KaTeX equations, real-time collaboration, live tutoring and video, tutor accounts and classrooms, and tldraw (needs a commercial licence). Handwriting checking needs `ANTHROPIC_API_KEY`; without it a practice checker marks the typed answer. |
 | Pip's voice | Uses the device's text-to-speech. For a consistent child voice, record or license one and pre-render lesson audio. |
 | App stores | Installs as a PWA today. For App Store / Google Play, wrap with Capacitor. |
 | Legal | Privacy policy, terms and a UK GDPR / Age Appropriate Design Code review are still needed before launch. |

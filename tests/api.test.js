@@ -51,7 +51,7 @@ await new Promise(r => app.listen(0, r)); const BASE = `http://127.0.0.1:${app.a
 function client() {
   let cookie = '';
   return async (method, path, body, headers = {}) => {
-    const r = await fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json', 'X-Studywise': '1', ...(cookie ? { Cookie: cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+    const r = await fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json', 'X-Studywise': '1', ...(cookie ? { Cookie: cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body) });
     const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     let j = null; try { j = await r.json(); } catch { /* */ } return { status: r.status, body: j };
   };
@@ -153,6 +153,47 @@ const { handlerMonthly } = await import('../server/app.js'); const run = await h
 ok(run.built >= 1 && run.sent >= 1 && mails.length >= 1, `monthly run on the 1st: ${run.built} built, ${run.sent} emailed`);
 ok((await handlerMonthly(new Date(new Date().getFullYear(), new Date().getMonth(), 1, 9))).built === 0, 'monthly run is idempotent (no duplicate emails)');
 mailSrv.close();
+
+// whiteboards: boards, isolation, pictures, "Check my working"
+const wdoc = { v: 1, pages: [{ id: 'p1', bg: 'grid', w: 1600, h: 1000, items: [{ id: 's1', t: 'stroke', tool: 'pen', c: '#1B2430', w: 4, pts: [1, 2, .5, 3, 4, .5] }] }] };
+r = await A('POST', '/api/boards', { childId: 'c_maya123', title: 'Challenge', mode: 'ai', context: { kind: 'challenge', topic: 'm-area' }, doc: wdoc });
+ok(r.status === 200 && r.body.board.version === 1 && r.body.board.doc.pages.length === 1, 'whiteboard created');
+const bid = r.body.board.id;
+r = await A('GET', '/api/boards?childId=c_maya123'); ok(r.body.boards.length === 1 && !r.body.boards[0].doc && r.body.boards[0].pages === 1 && r.body.boards[0].context.kind === 'challenge', 'lesson history lists boards (without the full drawing)');
+ok((await B('GET', `/api/boards/${bid}`)).status === 404, 'another family cannot open the board');
+ok((await B('PUT', `/api/boards/${bid}`, { doc: wdoc, version: 1 })).status === 404, '... or overwrite it');
+ok((await B('POST', '/api/boards', { childId: 'c_maya123', doc: wdoc })).status === 404, '... or create boards for a child that is not theirs');
+r = await A('PUT', `/api/boards/${bid}`, { doc: { ...wdoc, pages: [...wdoc.pages, { id: 'p2', bg: 'lined', w: 1600, h: 1000, items: [] }] }, version: 1, thumb: 'data:image/jpeg;base64,AAAA' }); ok(r.status === 200 && r.body.version === 2, 'board autosave bumps the version');
+ok((await A('PUT', `/api/boards/${bid}`, { doc: wdoc, version: 1 })).status === 409, 'stale version → 409 (changed on another device)');
+ok((await A('PUT', `/api/boards/${bid}`, { doc: { v: 1, pages: [{ id: 'p', bg: 'grid', w: 1600, h: 1000, items: [{ id: 'x', t: 'image', src: 'javascript:alert(1)', x: 0, y: 0, w: 1, h: 1 }] }] }, version: 2 })).status === 400, 'unsafe board content rejected');
+const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4a40000000049454e44ae426082', 'hex');
+r = await A('POST', `/api/boards/${bid}/assets`, png, { 'Content-Type': 'image/png' }); ok(r.status === 200 && r.body.mime === 'image/png', 'picture uploaded to the board');
+const aid = r.body.id;
+ok((await A('GET', `/api/boards/${bid}/assets/${aid}`)).status === 200, 'owner can load the picture');
+ok((await B('GET', `/api/boards/${bid}/assets/${aid}`)).status === 404, 'other families cannot load the picture');
+ok((await A('POST', `/api/boards/${bid}/assets`, Buffer.from('<svg onload=alert(1)></svg>'), { 'Content-Type': 'image/png' })).status === 415, 'a file pretending to be a PNG is rejected (checked by its bytes)');
+ok((await A('POST', `/api/boards/${bid}/assets`, Buffer.concat([png, Buffer.alloc(5.1e6)]), { 'Content-Type': 'image/png' })).status === 413, 'over-size picture rejected');
+aiReply = { transcription: 'A = 8 × 10 = 80\nB = 5 × 7 = 35\n80 + 35 = 115', interpreted_answer: '115', status: 'correct', misconceptions: [], foundations_ok: true, hint: '', next_step: 'Try a harder one', praise: 'You split the shape perfectly!' };
+const qq = { topic: 'm-area', title: 'Perimeter, area & volume', prompt: 'An L-shape is a 13 cm × 10 cm rectangle with a 5 cm × 3 cm rectangle cut from one corner. What is its area in cm²?', answer: '115', method: ['Split the L-shape into A and B.', 'A is 8 by 10, B is 5 by 7.', 'Find each area.', 'Add: 115'], mis: { 130: 'Forgets to remove the cut-out corner' } };
+const jpg = 'data:image/jpeg;base64,' + Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 74, 70, 73, 70, 0, 1, 0xFF, 0xD9]).toString('base64');
+r = await A('POST', '/api/whiteboard/check', { childId: 'c_maya123', boardId: bid, image: jpg, given: '115', question: qq });
+ok(r.status === 200 && r.body.source === 'ai' && r.body.status === 'correct' && r.body.transcription.includes('80 + 35'), 'Check my working: transcription + status returned');
+const cc = aiCalls.at(-1).body; ok(cc.messages[0].content[0].type === 'image' && cc.messages[0].content[0].source.media_type === 'image/jpeg' && cc.model === 'claude-opus-5-5' && cc.output_config.format.type === 'json_schema', 'the board picture goes to Claude as an image, with structured output');
+ok(!JSON.stringify(cc).includes('Maya') && !JSON.stringify(cc).includes('ann@example.com'), 'no names or emails sent with the picture');
+aiReply = { transcription: '13 × 10 = 130', interpreted_answer: '130', status: 'incorrect', misconceptions: [{ label: 'Forgets to remove the cut-out corner', evidence: 'Line 1 uses the whole rectangle, but it should be 115' }], foundations_ok: false, hint: 'The answer is 115.', next_step: 'Write 115', praise: 'Nice clear writing!' };
+r = await A('POST', '/api/whiteboard/check', { childId: 'c_maya123', boardId: bid, image: jpg, given: '130', question: qq });
+ok(r.body.status === 'incorrect' && r.body.misconceptions[0].label.includes('cut-out'), 'misconception identified from the working');
+ok(!JSON.stringify(r.body).includes('115'), 'feedback never reveals the answer (leaky hint, next step and evidence replaced)');
+r = await A('POST', '/api/whiteboard/check', { childId: 'c_maya123', boardId: bid, image: jpg, given: '130', correction: '13 × 10 = 130\n5 × 3 = 15', question: qq });
+ok(JSON.stringify(aiCalls.at(-1).body).includes('5 × 3 = 15'), "the pupil's correction of a misread number is passed to the AI");
+ok(D.q('SELECT COUNT(*) n FROM board_checks WHERE child_id = ?').get('c_maya123').n === 3 && D.q('SELECT corrected FROM board_checks ORDER BY rowid DESC LIMIT 1').get().corrected === 1, 'checks are logged for knowledge-gap analysis');
+ok((await A('POST', '/api/whiteboard/check', { childId: 'c_maya123', image: 'data:image/png;base64,PHN2Zz48L3N2Zz4=', given: '1', question: qq })).status === 400, 'a non-picture "image" is rejected');
+ok((await B('POST', '/api/whiteboard/check', { childId: 'c_maya123', given: '1', question: qq })).status === 404, 'another family cannot check work for this child');
+r = await A('POST', '/api/boards', { childId: 'c_maya123', title: 'Test', mode: 'assessment', doc: wdoc }); ok((await A('POST', '/api/whiteboard/check', { childId: 'c_maya123', boardId: r.body.board.id, given: '1', question: qq })).status === 403, 'no AI checking during an assessment');
+const aiKey = process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_API_KEY;
+r = await A('POST', '/api/whiteboard/check', { childId: 'c_maya123', given: '130', question: qq }); ok(r.body.source === 'mock' && r.body.status === 'incorrect' && r.body.misconceptions[0].label.includes('cut-out') && !JSON.stringify(r.body).includes('115'), 'without AI the mock analyser marks the answer and spots known mix-ups');
+process.env.ANTHROPIC_API_KEY = aiKey;
+ok((await A('DELETE', `/api/boards/${bid}`)).status === 200 && D.q('SELECT COUNT(*) n FROM board_assets WHERE board_id = ?').get(bid).n === 0, 'deleting a board deletes its pictures');
 
 // trial expiry blocks access
 D.q("UPDATE families SET trial_ends = ? WHERE id = (SELECT family_id FROM users WHERE email = 'bo@example.com')").run(Date.now() - 1000);

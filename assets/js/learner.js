@@ -69,7 +69,7 @@ function params(q, { hints = 0, seconds = 0, level = 2 } = {}) {
 }
 
 /** Feed one answer into the model. Returns what changed (for feedback, rewards and reports). */
-export function observe(c, q, { correct, seconds = 0, level = 2, hints = 0, given = null, conf = null, mode = 'practice' } = {}) {
+export function observe(c, q, { correct, seconds = 0, level = 2, hints = 0, given = null, conf = null, mode = 'practice', misLabel = null } = {}) {
   const t = tm(c, q.topic); const before = stage(c, q.topic).key;
   if (t.p0 == null) t.p0 = t.p; if (!t.first) t.first = Date.now();
   const pr = params(q, { hints, seconds, level });
@@ -78,7 +78,8 @@ export function observe(c, q, { correct, seconds = 0, level = 2, hints = 0, give
   if (level < E) t.p = Math.min(t.p, 0.69); // confidence and mastery are measured at the child's own year standard
   if (q.sub) { const s = t.subs[q.sub] ||= { p: BKT.init, n: 0, k: 0 }; s.p = bkt(s.p, correct, pr); s.n++; s.k += correct ? 1 : 0; }
   let misconception = null;
-  if (!correct && given != null && q.mis && q.mis[given]) { misconception = q.mis[given]; const m = t.mis[misconception] ||= { n: 0, last: 0 }; m.n++; m.last = Date.now(); }
+  // misLabel: a misconception spotted in the pupil's written working (whiteboard check), otherwise the known one for this wrong answer
+  if (!correct && (misLabel || (given != null && q.mis && q.mis[given]))) { misconception = String(misLabel || q.mis[given]).slice(0, 120); const m = t.mis[misconception] ||= { n: 0, last: 0 }; m.n++; m.last = Date.now(); }
   t.recent.push({ c: correct ? 1 : 0, l: level, h: hints, s: Math.round(seconds), f: conf, m: misconception ? 1 : 0, d: Date.now(), x: mode === 'diagnostic' ? 1 : 0, p: Math.round(t.p * 100), mo: mode, sb: q.sub || null });
   if (t.recent.length > 30) t.recent.shift();
   let levelUp = null; // catching up: once reliable at the year standard, the floor rises to it

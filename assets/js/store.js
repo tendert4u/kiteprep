@@ -165,7 +165,7 @@ export function recordAnswer(c, q, correct, seconds, meta = {}) {
   c.log.push({ d: Date.now(), topic: q.topic, c: correct ? 1 : 0, s: Math.round(seconds) }); if (c.log.length > 3000) c.log.shift();
   if (MODE === 'server') outbox.answers.push({ id: uid('a_'), childId: c.id, topic: q.topic, correct: !!correct, seconds: Math.round(seconds * 10) / 10, at: Date.now() });
   const events = [];
-  const obs = L.observe(c, q, { correct, seconds, level: meta.level || q.level || 2, hints: meta.hints || 0, given: meta.given ?? null, conf: meta.conf || null, mode: meta.mode || 'practice' });
+  const obs = L.observe(c, q, { correct, seconds, level: meta.level || q.level || 2, hints: meta.hints || 0, given: meta.given ?? null, conf: meta.conf || null, mode: meta.mode || 'practice', misLabel: meta.misLabel || null });
   if (obs.misconception) events.push({ misconception: obs.misconception });
   if (obs.levelUp) events.push({ levelUp: obs.levelUp });
   if (obs.after !== obs.before && ['improving', 'confident'].includes(obs.after) && L.STAGES[obs.after].step > L.STAGES[obs.before].step) events.push({ stageUp: L.STAGES[obs.after] });

@@ -81,7 +81,7 @@ const TYPES = {
     return { h: 218, s, label: `Cuboid ${a} by ${b} by ${c}` };
   },
   // Compound L-shape: split into two rectangles A and B, pull them apart, find each area, add.
-  lshape({ W, H, cw, ch }, { g }) {
+  lshape({ W, H, cw, ch }, { g, stage }) {
     const sc = Math.min(140 / W, 140 / H), x = 20, y = 22, w = W * sc, h = H * sc, aw = (W - cw) * sc, bw = cw * sc, bh = (H - ch) * sc, chs = ch * sc;
     const L = [[x, y], [x + aw, y], [x + aw, y + chs], [x + w, y + chs], [x + w, y + h], [x, y + h]];
     let s = g(0, Rc(x + aw, y, bw, chs, { dash: '4 4', w: 1.2, op: .5 }) + T(x + aw + bw / 2, y + chs / 2 + 4, 'cut', { size: 10, weight: 600 }) +
@@ -100,7 +100,7 @@ const TYPES = {
     s += g(3, T(200, ry, `Area A = ${W - cw} × ${H} = ${(W - cw) * H} cm²`, { fill: A, size: 14 }));
     s += g(4, T(200, ry + 20, `Area B = ${cw} × ${H - ch} = ${cw * (H - ch)} cm²`, { fill: B, size: 14 }));
     s += g(5, Rc(80, ry + 29, 240, 26, { fill: '#000', op: .3, w: 0, rx: 8 }) + T(200, ry + 47, `A + B = ${(W - cw) * H} + ${cw * (H - ch)} = ${W * H - cw * ch} cm²`, { size: 15, fill: '#FFE27A' }));
-    return { h: ry + 62, s, label: `L-shape split into rectangles A and B` };
+    return { h: stage >= 3 ? ry + 62 : y + h + 30, s, label: `L-shape split into rectangles A and B` };
   },
   'tri-angles'({ a, b }, { g, stage }) {
     const ra = a * Math.PI / 180, rb = b * Math.PI / 180, cc = Math.PI - ra - rb; const side = Math.sin(rb) / Math.sin(cc); // law of sines, base = 1

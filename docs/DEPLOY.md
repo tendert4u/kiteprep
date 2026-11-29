@@ -26,7 +26,7 @@ HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it
 
 ## 3. Turn on the AI features (optional)
 
-Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries and AI plan explanations. Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
+Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries, AI plan explanations and **whiteboard "Check my working"** (Claude reads a picture of the pupil's working, about $0.03–0.05 per check; without a key a practice checker marks the typed answer only). Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
 
 ## 4. Monthly report emails
 
@@ -56,6 +56,8 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 - [ ] `PUBLIC_URL` is your https domain
 - [ ] Privacy policy, terms and a children's data (UK GDPR / Age Appropriate Design Code) review done
 - [ ] Daily database backups scheduled
+- [ ] Privacy notice mentions that pupils' whiteboard working can be checked by an AI service (Anthropic), with no names attached
+- [ ] PDF uploads load PDF.js from `cdnjs.cloudflare.com` (allowed in the CSP). To avoid the CDN, copy `pdfjs-dist@3.11.174/build/pdf.min.js` and `pdf.worker.min.js` into `assets/vendor/` and change `BASE` in `assets/js/whiteboard/pdf.js`
 - [ ] Resend domain verified and `RESEND_API_KEY` / `EMAIL_FROM` set for monthly report emails
 
 ## What's stored where
@@ -69,5 +71,8 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 | Mock results (for mock percentiles) | `mocks` |
 | Invoices (mirrored from Stripe) | `invoices` |
 | Processed webhook IDs (no double-processing) | `stripe_events` |
+| Whiteboards (pages and drawings as JSON, thumbnail, lesson context) | `boards` |
+| Pictures and PDF pages on whiteboards (PNG/JPEG/WebP only, 5 MB each, 60 MB per family) | `board_assets` |
+| "Check my working" results (status, misconceptions, whether the pupil corrected a misread) | `board_checks` |
 
 Card details never touch Studywise: they're entered on Stripe's own Checkout page.

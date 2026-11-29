@@ -33,7 +33,20 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS reports (
     id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, month TEXT NOT NULL, created_at INTEGER NOT NULL,
     data TEXT NOT NULL, emailed_at INTEGER, email_status TEXT, UNIQUE(child_id, month))`,
-  `CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, type TEXT NOT NULL, received_at INTEGER NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, type TEXT NOT NULL, received_at INTEGER NOT NULL)`,
+  // Whiteboards: one row per board (pages + items as JSON), uploaded pictures and PDF pages as assets, and AI working checks.
+  `CREATE TABLE IF NOT EXISTS boards (
+    id TEXT PRIMARY KEY, family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    title TEXT NOT NULL, mode TEXT NOT NULL, context TEXT NOT NULL DEFAULT '{}', doc TEXT NOT NULL, thumb TEXT, version INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS boards_child ON boards(child_id, updated_at)`,
+  `CREATE TABLE IF NOT EXISTS board_assets (
+    id TEXT PRIMARY KEY, board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE, family_id TEXT NOT NULL, mime TEXT NOT NULL,
+    bytes INTEGER NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS board_assets_family ON board_assets(family_id)`,
+  `CREATE TABLE IF NOT EXISTS board_checks (
+    id TEXT PRIMARY KEY, board_id TEXT, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, topic TEXT NOT NULL, status TEXT NOT NULL,
+    misconceptions TEXT NOT NULL DEFAULT '[]', source TEXT NOT NULL, corrected INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`
 ];
 
 export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') {

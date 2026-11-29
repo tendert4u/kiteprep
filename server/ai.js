@@ -6,11 +6,18 @@ const MODEL = process.env.STUDYWISE_AI_MODEL || 'claude-opus-5-5';
 export const aiEnabled = () => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 let client = null; const anthropic = () => (client ||= new Anthropic()); // reads ANTHROPIC_API_KEY (and ANTHROPIC_BASE_URL if set)
 
+/** Does `text` give away `answer`? (numbers matched as whole numbers, words as substrings) */
+export function leaks(text, answer) {
+  const a = String(answer ?? '').trim().toLowerCase(); if (!a || !text) return false; const t = String(text).toLowerCase().replace(/,/g, '');
+  if (/^[\d.,/£% -]+$/.test(a)) { const core = a.replace(/[£%\s,]/g, ''); if (!core) return false; return new RegExp(`(^|[^\\d.])${core.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}([^\\d]|$)`).test(t); }
+  return t.includes(a);
+}
+
 async function structured({ system, user, schema, effort = 'medium', maxTokens = 16000 }) {
   const res = await anthropic().beta.messages.create({
     model: MODEL, max_tokens: maxTokens,
     betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', // re-run on a fallback model if a request is declined
-    system, messages: [{ role: 'user', content: user }],
+    system, messages: [{ role: 'user', content: user }], // user: a string, or content blocks (image + text)
     output_config: { effort, format: { type: 'json_schema', schema } }
   });
   if (res.stop_reason === 'refusal') throw Object.assign(new Error('The AI declined this request.'), { status: 422 });
@@ -29,8 +36,7 @@ export async function aiHint(q) {
   const hint = String(out.hint || '').trim();
   if (!hint) throw Object.assign(new Error('No hint was produced.'), { status: 502 });
   // Never let the answer slip out: if the hint contains it, refuse rather than spoil the question.
-  const a = String(q.answer || '').trim().toLowerCase();
-  if (a && (/^[\d.,/£% -]+$/.test(a) ? new RegExp(`(^|[^\\d.])${a.replace(/[£%\s,]/g, '').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}([^\\d]|$)`).test(hint.toLowerCase().replace(/,/g, '')) : hint.toLowerCase().includes(a))) throw Object.assign(new Error('Try one of the step-by-step hints instead.'), { status: 422 });
+  if (leaks(hint, q.answer)) throw Object.assign(new Error('Try one of the step-by-step hints instead.'), { status: 422 });
   return hint;
 }
 
@@ -49,5 +55,52 @@ Return:
 export async function aiInsights(kind, facts) {
   return structured({ system: kind === 'plan' ? PLAN_SYSTEM : REPORT_SYSTEM, user: JSON.stringify(facts), effort: 'medium',
     schema: { type: 'object', properties: { summary: { type: 'string' }, actions: { type: 'array', items: { type: 'string' } } }, required: ['summary', 'actions'], additionalProperties: false } });
+}
+
+/* ---------- whiteboard: "Check my working" ---------- */
+const CHECK_SYSTEM = `You are Pip, a warm, patient tutor for children aged 7 to 11 preparing for UK 11+ exams. A pupil has worked out a challenge question on a digital whiteboard and pressed "Check my working".
+You receive: a picture of their whiteboard page (it may be blank or messy), the question, the correct answer and worked method (SECRET: for your accuracy only), common misconceptions for this question type, the pupil's typed final answer, and sometimes the pupil's own correction of how you read their writing.
+Do this:
+1. transcription: write out the pupil's working exactly as written, one line per line, using ×, ÷, −, =, ², ³ and digits. Do not fix their mistakes. Mark anything you can't read as [unclear]. If the pupil has supplied a correction, treat their correction as exactly what they wrote and return it as the transcription.
+2. interpreted_answer: the final answer the pupil gives (their typed answer if there is one, otherwise the last result in their working), or an empty string.
+3. status, one of: "correct" (right answer, sound method), "method_slip" (sound method but a small calculation or copying slip), "partly" (some right steps, but a gap in understanding stops them), "incorrect" (the approach does not work), "unclear" (no working or it cannot be read).
+4. misconceptions: the specific misunderstandings the working shows, each with a short child-neutral label (reuse a label from the supplied list when it fits) and the evidence (which line shows it). Empty if none. Do not invent misconceptions the working does not show.
+5. foundations_ok: true if the working shows they understand the key idea the lesson taught, even if there is a slip.
+6. hint: ONE short Socratic hint (at most two sentences, under 40 words) that helps them find their own mistake or take the next step.
+7. next_step: one short, concrete thing to try now (under 30 words), e.g. which line to look at again.
+8. praise: one specific, honest encouraging sentence about something they did well (under 25 words).
+Rules: unless status is "correct", never state the correct final answer, never say which number is right, and never do the final calculation for them. Point to the step instead. Use simple British English. Be kind: mistakes are how we learn.`;
+const CHECK_SCHEMA = { type: 'object', additionalProperties: false, required: ['transcription', 'interpreted_answer', 'status', 'misconceptions', 'foundations_ok', 'hint', 'next_step', 'praise'],
+  properties: { transcription: { type: 'string' }, interpreted_answer: { type: 'string' }, status: { type: 'string', enum: ['correct', 'method_slip', 'partly', 'incorrect', 'unclear'] },
+    misconceptions: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'evidence'], properties: { label: { type: 'string' }, evidence: { type: 'string' } } } },
+    foundations_ok: { type: 'boolean' }, hint: { type: 'string' }, next_step: { type: 'string' }, praise: { type: 'string' } } };
+const SAFE_HINT = 'Look back at each line of your working. Which step would you check first?';
+const SAFE_NEXT = 'Re-read the question, then check each calculation line by line.';
+/** Make sure nothing in the feedback gives the answer away (unless the pupil already has it right). */
+function guard(out, q) {
+  const ok = out.status === 'correct';
+  const fix = (v, safe) => (!ok && leaks(v, q.answer)) ? safe : String(v || '').trim().slice(0, 400) || safe;
+  return { transcription: String(out.transcription || '').slice(0, 3000), interpreted: String(out.interpreted_answer || '').slice(0, 120), status: out.status,
+    misconceptions: (out.misconceptions || []).slice(0, 4).map(m => ({ label: String(m.label || '').slice(0, 120), evidence: ok ? String(m.evidence || '').slice(0, 200) : (leaks(m.evidence, q.answer) ? '' : String(m.evidence || '').slice(0, 200)) })).filter(m => m.label),
+    foundationsOk: !!out.foundations_ok, hint: fix(out.hint, SAFE_HINT), nextStep: fix(out.next_step, SAFE_NEXT), praise: fix(out.praise, 'Great effort showing your working!') };
+}
+export async function checkWorking({ q, given, correction, image }) {
+  const facts = { question: q.prompt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), topic: q.title || q.topic, correct_answer_secret: q.answer, worked_method_secret: q.method.map(x => x.replace(/<[^>]*>/g, '')),
+    common_misconceptions: Object.values(q.mis || {}), pupil_typed_answer: given || '(none)', pupil_correction_of_your_reading: correction || undefined };
+  const content = [];
+  if (image) content.push({ type: 'image', source: { type: 'base64', media_type: image.mime, data: image.data } });
+  content.push({ type: 'text', text: (image ? 'The picture above is the pupil\'s whiteboard page.\n' : 'There is no picture: rely on the typed answer and any correction.\n') + JSON.stringify(facts) });
+  const out = await structured({ system: CHECK_SYSTEM, user: content, schema: CHECK_SCHEMA, effort: 'medium', maxTokens: 16000 });
+  return guard(out, q);
+}
+const norm = v => String(v ?? '').toLowerCase().replace(/[£,\s]|cm²|cm³|cm|°|%|p$/g, '');
+/** Offline stand-in for checkWorking(): marks the typed answer and finds known misconceptions. It cannot read handwriting. */
+export function mockCheck({ q, given, correction }) {
+  const g = String(given || '').trim(); const right = !!g && [q.answer, ...(q.accept || [])].some(x => norm(x) === norm(g));
+  const mis = !right && g && q.mis && q.mis[g] ? [{ label: q.mis[g], evidence: `Your answer ${g}` }] : [];
+  const steps = (q.method || []).slice(0, -1).map(x => x.replace(/<[^>]*>/g, '')).filter(x => !leaks(x, q.answer));
+  return guard({ transcription: correction || '', interpreted_answer: g, status: !g ? 'unclear' : right ? 'correct' : mis.length ? 'incorrect' : 'partly', misconceptions: mis, foundations_ok: !!right,
+    hint: right ? 'Brilliant! Can you explain each step out loud, like a teacher?' : steps[0] || SAFE_HINT, next_step: right ? 'Try another challenge, or a harder level.' : steps[1] || SAFE_NEXT,
+    praise: g ? 'Well done for having a go and showing your answer.' : 'Write your working on the board and type your answer, then check again.' }, q);
 }
 export { Anthropic };

@@ -25,7 +25,7 @@ export const speakable = h => SPOKEN.reduce((s, [a, b]) => s.replace(a, b), stri
 
 /* ---------- video builders ---------- */
 const POPS = ['⭐', '🌟', '✨', '💡', '🎉', '🧠', '🚀', '👏'];
-export function lessonVideo(topic, example) {
+export function lessonVideo(topic, example, { challenge = null } = {}) {
   const sc = [];
   sc.push({ mood: 'wave', title: topic.title, show: `<div class="v-title"><small>${esc(topic.strand || '')}</small><h2>${esc(topic.title)}</h2></div>`, say: `Hi! I'm Pip, your Studywise buddy! Today we're learning ${topic.title}. Let's go!`, pop: '👋' });
   topic.lesson.ideas.forEach((idea, i) => sc.push({ mood: i % 2 ? 'think' : 'happy', title: `Big idea ${i + 1}`, show: withDgm(`<div class="v-idea"><span class="v-num">${i + 1}</span><p>${idea}</p></div>`, CONCEPT[topic.id]?.[i], 99, 'all'), say: speakable(idea), pop: POPS[i % POPS.length] }));
@@ -35,7 +35,8 @@ export function lessonVideo(topic, example) {
     sc.push({ mood: 'wow', title: 'The answer', show: withDgm(`<div class="v-ans">Answer: <b>${esc(strip(example.answerLabel || example.answer))}</b></div>`, example.diagram, 99, 'none'), say: `So the answer is ${speakable(example.answerLabel || example.answer)}. Brilliant!`, confetti: true, pop: '🎉' });
   }
   sc.push({ mood: 'happy', title: 'Top tip', show: withDgm(`<div class="v-tip"><b>Top tip</b><p>${topic.lesson.tip}</p></div>`, TIP_DIAGRAM[topic.id], 99, 'all'), say: `Here's my top tip. ${speakable(topic.lesson.tip)}`, pop: '💡' });
-  sc.push({ mood: 'wave', title: 'You\'ve got this', show: `<div class="v-title"><h2>You've got this! 🙌</h2><small>Now try some practice questions.</small></div>`, say: `You've got this! Now let's try some practice questions. See you soon!`, pop: '🙌' });
+  if (challenge) sc.push({ mood: 'think', title: 'Your turn! Pip\'s challenge', cta: true, show: withDgm(`<div class="v-q"><div class="v-qp">${challenge.prompt}</div><p class="v-chal">✏️ Work it out on your whiteboard, then press <b>Check my working</b>. I'll give you a hint, not the answer!</p></div>`, challenge.diagram && ['rect', 'tri-area', 'cuboid', 'lshape', 'line-angles', 'iso', 'polygon', 'tri-angles'].includes(challenge.diagram.type) ? challenge.diagram : null, 0), say: `Now it's your turn! Here's a challenge. ${speakable(challenge.prompt)} Work it out on your whiteboard, show every step, then press check my working. I'll give you a hint, but not the answer!`, pop: '✏️' });
+  else sc.push({ mood: 'wave', title: 'You\'ve got this', show: `<div class="v-title"><h2>You've got this! 🙌</h2><small>Now try some practice questions.</small></div>`, say: `You've got this! Now let's try some practice questions. See you soon!`, pop: '🙌' });
   return trim(sc);
 }
 export function fixVideo(topic, q, given, misLabel = null) {
@@ -75,13 +76,13 @@ export function say(text, { onstart, onend, rate = 1 } = {}) {
 }
 
 /* ---------- player ---------- */
-export function playVideo(scenes, { title = 'Lesson', onClose } = {}) {
+export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}) {
   const total = estSeconds(scenes);
   const el = document.createElement('div'); el.className = 'vmodal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
   el.innerHTML = `<div class="vplayer">
     <div class="vtop"><b>🎬 ${esc(title)}</b><span class="vlen">${mmss(total)}</span><button class="vx" aria-label="Close video">✕</button></div>
     <div class="vstage"><div class="vboard"><div class="vchalk"></div></div><div class="vpip">${PIP_SVG()}</div><div class="vpops"></div><div class="vconf"></div>
-      <div class="vcap" aria-live="polite"></div><button class="vbig" aria-label="Play with sound">▶</button><div class="vnosound" hidden>🔇 No sound? Turn your volume up and check this tab isn't muted. Some browsers have no built-in voices: captions are on so you won't miss anything.</div></div>
+      ${cta ? `<button class="btn primary vcta" hidden>${esc(cta.label)}</button>` : ''}<div class="vcap" aria-live="polite"></div><button class="vbig" aria-label="Play with sound">▶</button><div class="vnosound" hidden>🔇 No sound? Turn your volume up and check this tab isn't muted. Some browsers have no built-in voices: captions are on so you won't miss anything.</div></div>
     <div class="vbar"><div class="vprog"><i></i>${scenes.map((_, i) => `<span style="left:${scenes.slice(0, i).reduce((t, s) => t + estSeconds([s]), 0) / total * 100}%"></span>`).join('')}</div></div>
     <div class="vctl"><button class="vb vprev" aria-label="Previous scene">⏮</button><button class="vb vplay" aria-label="Play">▶</button><button class="vb vnext" aria-label="Next scene">⏭</button>
       <span class="vscene"></span><span class="vsp"></span>
@@ -96,7 +97,7 @@ export function playVideo(scenes, { title = 'Lesson', onClose } = {}) {
     const s = scenes[i]; const pip = $('.vpip .pip'); pip.dataset.mood = s.mood || 'happy';
     $('.vchalk').innerHTML = `<div class="vscene-t">${esc(s.title || '')}</div><div class="vshow">${s.show}</div>`;
     $('.vcap').textContent = s.say; $('.vcap').hidden = !$('.vcc').checked;
-    $('.vscene').textContent = `${i + 1} / ${scenes.length}`;
+    $('.vscene').textContent = `${i + 1} / ${scenes.length}`; if (cta) $('.vcta').hidden = !s.cta;
     const before = scenes.slice(0, i).reduce((t, x) => t + estSeconds([x]), 0); $('.vprog i').style.width = (before / total * 100) + '%';
     if (s.pop) { const p = document.createElement('span'); p.className = 'vpop'; p.textContent = s.pop; p.style.left = (55 + Math.random() * 35) + '%'; p.style.top = (8 + Math.random() * 30) + '%'; $('.vpops').appendChild(p); setTimeout(() => p.remove(), 2600); }
     if (s.confetti) confetti($('.vconf'));
@@ -123,11 +124,12 @@ export function playVideo(scenes, { title = 'Lesson', onClose } = {}) {
   function play() { playing = true; ui(); speak(); }
   function pause() { playing = false; stop(); ui(); }
   function go(d) { stop(); i = Math.max(0, Math.min(scenes.length - 1, i + d)); render(); if (playing) speak(); }
-  function close() { pause(); el.remove(); document.body.classList.remove('noscroll'); document.removeEventListener('keydown', key); onClose && onClose(); }
+  function close(skip = false) { pause(); el.remove(); document.body.classList.remove('noscroll'); document.removeEventListener('keydown', key); if (!skip) onClose && onClose(); }
+  if (cta) $('.vcta').onclick = () => { close(true); cta.onClick(); };
   const key = e => { if (e.key === 'Escape') close(); if (e.key === ' ' && e.target.tagName !== 'SELECT') { e.preventDefault(); playing ? pause() : play(); } if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
   document.addEventListener('keydown', key);
   $('.vplay').onclick = () => playing ? pause() : play(); $('.vbig').onclick = play;
-  $('.vprev').onclick = () => go(-1); $('.vnext').onclick = () => go(1); $('.vx').onclick = close;
+  $('.vprev').onclick = () => go(-1); $('.vnext').onclick = () => go(1); $('.vx').onclick = () => close();
   $('.vcc').onchange = () => { $('.vcap').hidden = !$('.vcc').checked; };
   $('.vvoice').onchange = () => { if (playing) { stop(); speak(); } };
   el.addEventListener('click', e => { if (e.target === el) close(); });

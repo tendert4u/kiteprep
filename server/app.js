@@ -7,7 +7,8 @@ import { promisify } from 'node:util';
 import { familyDoc, examKey } from './db.js';
 import { stripe, stripeEnabled, prices, wantedItems, planFromSubscription, verifyWebhook } from './stripe.js';
 import { PLANS, SIBLING } from '../assets/js/pricing.js';
-import { aiEnabled, aiHint, aiInsights, Anthropic } from './ai.js';
+import { aiEnabled, aiHint, aiInsights, checkWorking, mockCheck, Anthropic } from './ai.js';
+import { validateDoc, docBytes, LIMITS, createDoc } from '../assets/js/whiteboard/model.js';
 import { sendEmail, emailEnabled } from './email.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
@@ -33,6 +34,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   /* ---------- helpers ---------- */
   const send = (res, status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); res.end(body === undefined ? '' : JSON.stringify(body)); };
   async function rawBody(req, limit = 4e6) { let n = 0; const chunks = []; for await (const c of req) { n += c.length; if (n > limit) bad('Request too large', 413); chunks.push(c); } return Buffer.concat(chunks).toString('utf8'); }
+  async function rawBuf(req, limit) { let n = 0; const chunks = []; for await (const c of req) { n += c.length; if (n > limit) bad('That file is too big.', 413); chunks.push(c); } return Buffer.concat(chunks); }
   async function json(req) { const raw = await rawBody(req); try { return raw ? JSON.parse(raw) : {}; } catch { bad('Invalid JSON'); } }
   const origin = req => publicUrl || `${req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http')}://${req.headers.host}`;
   const secureCookie = req => (publicUrl || '').startsWith('https') || req.headers['x-forwarded-proto'] === 'https';
@@ -98,6 +100,16 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     if (!aiEnabled()) bad('AI features are not configured on this server.', 503);
     const now = Date.now(); const a = (aiCalls.get(u.family_id) || []).filter(t => now - t < 3600e3); if (a.length >= 40) bad('You\'ve used a lot of AI help this hour. Please try again later.', 429); a.push(now); aiCalls.set(u.family_id, a);
   }
+  /* ---------- whiteboards ---------- */
+  const boardOf = (u, bid) => D.q('SELECT * FROM boards WHERE id = ? AND family_id = ?').get(bid, u.family_id) || bad('Board not found', 404);
+  const boardJson = (b, full = true) => ({ id: b.id, childId: b.child_id, title: b.title, mode: b.mode, context: JSON.parse(b.context), thumb: b.thumb, version: b.version, created: b.created_at, updated: b.updated_at, ...(full ? { doc: JSON.parse(b.doc) } : { pages: JSON.parse(b.doc).pages.length }) });
+  const BOARD_MODES = ['practice', 'ai', 'assessment'];
+  const validBoard = d => { try { return validateDoc(d); } catch (e) { bad(e.message); } };
+  const cleanCtx = c => { const t = JSON.stringify(c && typeof c === 'object' ? c : {}); if (t.length > 20000) bad('Board details are too large'); return t; };
+  const cleanThumb = t => typeof t === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(t) && t.length < 120000 ? t : null;
+  // Only real pictures: check the file's first bytes, not just what the browser claims.
+  const sniff = buf => buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG' ? 'image/png' : buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF ? 'image/jpeg' : buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp' : null;
+  const ASSET_MAX = 5e6, FAMILY_ASSETS_MAX = 60e6;
   const needStripe = () => stripeEnabled() || bad('Payments are not configured on this server (STRIPE_SECRET_KEY is missing).', 503);
 
   /* ---------- monthly reports ---------- */
@@ -149,6 +161,47 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       }
       return { week: from, houses: Object.values(out) };
     },
+    'GET /api/boards': (req, res, _, url) => { const u = need(req); const k = childOf(u, url.searchParams.get('childId'));
+      return { boards: D.q('SELECT * FROM boards WHERE child_id = ? AND family_id = ? ORDER BY updated_at DESC LIMIT 200').all(k.id, u.family_id).map(b => boardJson(b, false)) }; },
+    'POST /api/boards': async req => {
+      const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const mode = BOARD_MODES.includes(b.mode) ? b.mode : 'practice';
+      const doc = validBoard(b.doc || createDoc()); const text = JSON.stringify(doc); if (text.length > LIMITS.bytes) bad('This board is too large to save.', 413);
+      if (D.q('SELECT COUNT(*) n FROM boards WHERE child_id = ?').get(k.id).n >= 500) bad('This pupil has 500 boards. Please delete some old ones first.', 409);
+      const bid = id('b_'), now = Date.now();
+      D.q('INSERT INTO boards (id, family_id, child_id, title, mode, context, doc, thumb, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').run(bid, u.family_id, k.id, String(b.title || 'Whiteboard').slice(0, 120), mode, cleanCtx(b.context), text, cleanThumb(b.thumb), now, now);
+      return { board: boardJson(boardOf(u, bid)) }; },
+    'GET /api/boards/:id': (req, res, [bid]) => ({ board: boardJson(boardOf(need(req), bid)) }),
+    'PUT /api/boards/:id': async (req, res, [bid]) => {
+      const u = need(req); const cur = boardOf(u, bid); const b = await json(req);
+      if (Number.isInteger(b.version) && b.version !== cur.version) bad('This board was changed on another device.', 409);
+      const doc = validBoard(b.doc); const text = JSON.stringify(doc); if (text.length > LIMITS.bytes) bad('This board is too large to save. Try splitting it into a new board.', 413);
+      const now = Date.now(); D.q('UPDATE boards SET doc = ?, thumb = COALESCE(?, thumb), context = ?, title = ?, version = version + 1, updated_at = ? WHERE id = ?')
+        .run(text, cleanThumb(b.thumb), b.context ? cleanCtx(b.context) : cur.context, b.title ? String(b.title).slice(0, 120) : cur.title, now, bid);
+      return { version: cur.version + 1, updated: now }; },
+    'DELETE /api/boards/:id': (req, res, [bid]) => { const u = need(req); boardOf(u, bid); D.q('DELETE FROM boards WHERE id = ? AND family_id = ?').run(bid, u.family_id); return { ok: true }; },
+    'POST /api/boards/:id/assets': async (req, res, [bid]) => {
+      const u = need(req); boardOf(u, bid); const buf = await rawBuf(req, ASSET_MAX); const mime = sniff(buf);
+      if (!mime) bad('Only PNG, JPEG and WebP pictures can be added. PDFs are turned into pictures in your browser first.', 415);
+      const used = D.q('SELECT COALESCE(SUM(bytes), 0) n FROM board_assets WHERE family_id = ?').get(u.family_id).n; if (used + buf.length > FAMILY_ASSETS_MAX) bad('Your family has used all of its whiteboard picture space. Delete some old boards to make room.', 413);
+      const aid = id('a_'); D.q('INSERT INTO board_assets (id, board_id, family_id, mime, bytes, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(aid, bid, u.family_id, mime, buf.length, buf, Date.now());
+      return { id: aid, mime, bytes: buf.length }; },
+    'GET /api/boards/:id/assets/:aid': (req, res, [bid, aid]) => {
+      const u = need(req); const a = D.q('SELECT mime, data FROM board_assets WHERE id = ? AND board_id = ? AND family_id = ?').get(aid, bid, u.family_id) || bad('Not found', 404);
+      res.writeHead(200, { 'Content-Type': a.mime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' }); res.end(Buffer.from(a.data)); },
+    // "Check my working": reads the pupil's board (Claude vision), never reveals the answer. Mock analyser when AI is off.
+    'POST /api/whiteboard/check': async req => {
+      const u = need(req); const b = await json(req); const k = childOf(u, b.childId);
+      let board = null; if (b.boardId) { board = boardOf(u, b.boardId); if (board.mode === 'assessment') bad('Checking is switched off during assessments.', 403); }
+      const q = b.question && typeof b.question === 'object' ? b.question : bad('Missing question');
+      const Qn = { topic: String(q.topic || '').slice(0, 80), title: String(q.title || '').slice(0, 120), prompt: String(q.prompt || '').slice(0, 1500), answer: String(q.answer ?? '').slice(0, 200), accept: Array.isArray(q.accept) ? q.accept.slice(0, 6).map(x => String(x).slice(0, 60)) : [], method: Array.isArray(q.method) ? q.method.slice(0, 8).map(x => String(x).slice(0, 400)) : [], mis: q.mis && typeof q.mis === 'object' ? Object.fromEntries(Object.entries(q.mis).slice(0, 8).map(([x, y]) => [String(x).slice(0, 60), String(y).slice(0, 160)])) : {} };
+      if (!Qn.prompt) bad('Missing question');
+      const given = b.given == null ? '' : String(b.given).slice(0, 200), correction = b.correction ? String(b.correction).slice(0, 3000) : null;
+      let image = null; if (b.image) { const m = /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.image)); if (!m) bad('The working must be sent as a JPEG or PNG picture.'); if (m[2].length > 2.8e6) bad('That picture is too big to check.', 413); const mime = sniff(Buffer.from(m[2].slice(0, 64), 'base64')); if (mime !== m[1]) bad('That picture could not be read.'); image = { mime: m[1], data: m[2] }; }
+      let out;
+      if (aiEnabled()) { aiGuard(u); out = { ...(await checkWorking({ q: Qn, given, correction, image })), source: 'ai' }; }
+      else out = { ...mockCheck({ q: Qn, given, correction }), source: 'mock' };
+      D.q('INSERT INTO board_checks (id, board_id, child_id, topic, status, misconceptions, source, corrected, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id('k_'), board ? board.id : null, k.id, Qn.topic, out.status, JSON.stringify(out.misconceptions || []), out.source, correction ? 1 : 0, Date.now());
+      return out; },
     'POST /api/ai/hint': async req => {
       const u = need(req); aiGuard(u); const b = await json(req);
       if (typeof b.prompt !== 'string' || !b.prompt.trim()) bad('Missing question');
@@ -310,7 +363,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const data = await readFile(file);
       res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': extname(file) === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=300',
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com" });
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com" });
       res.end(data);
     } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); }
   }

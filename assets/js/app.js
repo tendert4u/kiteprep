@@ -4,7 +4,8 @@ import * as st from './store.js';
 import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
 import * as X from './explain.js';
 import { renderDetail } from './detail.js';
-import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse } from './kid.js';
+import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav } from './kid.js';
+import { kidBoards, kidChallenge } from './boards.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 
 const app = $('#app');
@@ -72,6 +73,8 @@ async function route() {
       case 'rewards': return kidRewards(m, kid);
       case 'certificates': return kidCerts(m, kid);
       case 'writing': return kidWriting(m, kid);
+      case 'boards': return kidBoards(m, kid, kidNav('boards'), c ? decodeURIComponent(c) : null);
+      case 'challenge': return kidChallenge(m, kid, kidNav('boards'), c);
       default: return kidHome(m, kid);
     }
   }
