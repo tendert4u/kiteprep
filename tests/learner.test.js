@@ -4,7 +4,7 @@ import * as L from '../assets/js/learner.js';
 import { question, TOPICS } from '../assets/js/data/syllabus.js';
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
-const kid = (exams = ['kent'], year = 5) => ({ id: 'c_t', name: 'T', year, exams, progress: {}, log: [], mocks: [], dailyMins: 30 });
+const kid = (exams = ['kent'], year = 4) => ({ id: 'c_t', name: 'T', year, exams, progress: {}, log: [], mocks: [], dailyMins: 30 });
 const answer = (c, topic, correct, opts = {}) => { const q = question(topic, opts.level || 2, opts.sub); return L.observe(c, q, { correct, seconds: opts.seconds ?? 25, level: q.level, hints: opts.hints || 0, given: opts.given ?? null, mode: opts.mode || 'practice' }); };
 
 // mastery rises with correct answers and falls gently with a slip
@@ -63,7 +63,7 @@ ok(L.planToday({ ...c, plan }) != null, 'today\'s plan resolves');
 ok(L.pace(c).label && L.confidence(c, 'm-fractions').label, 'pace and confidence reported');
 // year-group standards and catch-up
 const y6 = kid(['kent'], 6), y4 = kid(['kent'], 4);
-ok(L.expectedLevel(y6) === 3 && L.expectedLevel(kid(['kent'], 5)) === 2 && L.expectedLevel(y4) === 1, 'expected level follows the year group (Y4→1, Y5→2, Y6→3)');
+ok(L.expectedLevel(kid(['kent'], 2)) === 1 && L.expectedLevel(kid(['kent'], 3)) === 1 && L.expectedLevel(y4) === 2 && L.expectedLevel(kid(['kent'], 5)) === 3 && L.expectedLevel(y6) === 3, 'level climbs Y2–3 foundation → Y4 → 11+ standard in Year 5');
 ok(L.diagnosticItems(y6, 'maths')[0].level === 3, 'Year 6 check-up starts at the Year 6 / 11+ standard');
 L.startDiagnostic(y6); const dres = { answers: [], correct: 0, total: 0 };
 for (const t of ['m-fractions', 'm-ratio']) { const q1 = question(t, 3); const q2 = question(t, 2); const good = t === 'm-ratio';
@@ -79,4 +79,10 @@ ok(L.recommend(y6, 10).some(r => r.topic === 'm-fractions' && /Catching up|Below
 const yplan = L.buildPlan(y6); ok(yplan.catchUp.includes('m-fractions') && yplan.phases[0].label.startsWith('Catch-up'), 'plan starts with catch-up to the year standard');
 let lu = null; for (let i = 0; i < 6 && !lu; i++) lu = L.observe(y6, question('m-fractions', 3), { correct: true, level: 3 }).levelUp;
 ok(lu === 3 && !L.belowExpected(y6, 'm-fractions'), 'reliable at the Year 6 standard → floor rises to it');
+// goal: 11+ ready by the end of Year 5
+const y3 = kid(['kent'], 3); const g = L.goalInfo(y3); const gd = new Date(g.date);
+ok(g.label === 'end of Year 5' && gd.getMonth() === 6 && gd.getDate() === 31 && gd > new Date(Date.now() + 365 * 864e5), `Year 3 goal is 31 July of Year 5 (${gd.toDateString()})`);
+const p3 = L.buildPlan(y3, { minsPerDay: 40 }); const day = p3.weeks[0].sessions.find(x => x.items.some(i => i.topic));
+ok(p3.goal === 'end of Year 5' && p3.phases.find(x => x.key === 'exam').weeks <= 12, 'long plan: exam technique only in the last 12 weeks');
+ok(day.items.filter(i => i.topic && i.kind !== 'review').length >= 2 && day.items.at(-1).kind === 'revision', '30–45 min of lessons, then 15 min of revision each day');
 console.log(`\n${passed} learner-model checks passed`);

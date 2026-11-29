@@ -10,7 +10,7 @@ export const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
 export const norm = s => String(s).toLowerCase().replace(/[£%,\s]/g, '').replace(/\.$/, '').replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 export const uid = (p = '') => p + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 export const sample = (a, n) => shuffle(a).slice(0, n);
-export const strip = s => String(s).replace(/<\/(p|div|li|h\d|tr)>|<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+export const strip = s => String(s).replace(/<\/?(p|div|li|h\d|tr|br)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
 
 export const ckey = s => /^[\d£.,%\s/°p-]+$/.test(String(s)) ? norm(s) : String(s).trim().toLowerCase();
 

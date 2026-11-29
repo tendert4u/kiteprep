@@ -3,6 +3,7 @@ import { esc } from './util.js';
 import * as st from './store.js';
 import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
 import * as X from './explain.js';
+import { renderDetail } from './detail.js';
 import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic } from './kid.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 
@@ -11,10 +12,10 @@ const app = $('#app');
 function topbar() {
   const s = st.state().session; const f = st.family(); const c = st.activeChild();
   let right = '';
-  if (c) right = `<span class="who"${tip(X.pupil(c))}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c))}>🪙 ${c.coins}</span><button class="btn sm ghost" data-parent>👤 Parent</button>`;
+  if (c) right = `<span class="who"${tip(X.pupil(c), 'year', c.id)}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c), 'rewards', c.id)}>🪙 ${c.coins}</span><button class="btn sm ghost" data-parent>👤 Parent</button>`;
   else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div><button class="btn sm ghost" data-logout>Log out</button>`;
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
-  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>Studywise</span></a><span class="mode">${c ? 'Pupil' : s ? 'Parent' : ''}</span><div class="top-r">${right}<button class="btn sm ghost theme" data-theme aria-label="Toggle dark mode">🌓</button></div></div></header>`;
+  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>Studywise</span></a><span class="mode">${c ? 'Pupil' : s ? 'Parent' : ''}</span><div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
 }
 
 function authPage(mode = 'login') {
@@ -33,7 +34,7 @@ function authPage(mode = 'login') {
 }
 
 function bindTop() {
-  const t = document.querySelector('[data-theme]'); if (t) t.onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('studywise:theme', r.dataset.theme); } catch (e) { /* ignore */ } };
+  const t = document.querySelector('button[data-themetoggle]'); if (t) t.onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('studywise:theme', r.dataset.theme); } catch (e) { /* ignore */ } };
   const l = document.querySelector('[data-logout]'); if (l) l.onclick = async () => { await st.logout(); go('#/login'); };
   const p = document.querySelector('[data-parent]'); if (p) p.onclick = parentGate;
   document.querySelectorAll('[data-kid]').forEach(b => b.onclick = () => enterAs(b.dataset.kid));
@@ -61,10 +62,11 @@ async function route() {
     app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
     switch (b) {
       case 'subjects': return kidSubjects(m, kid, c);
+      case 'explain': await st.loadCohort(kid); return renderDetail(m, kid, parts.slice(2), { base: '#/kid' });
       case 'path': return kidPath(m, kid);
       case 'diagnostic': return kidDiagnostic(m, kid, c);
       case 'topic': await st.loadCohort(kid); return kidTopic(m, kid, c);
-      case 'homework': return kidHomework(m, kid, c);
+      case 'homework': return kidHomework(m, kid, c, d, params);
       case 'mocks': await st.loadCohort(kid); return kidMocks(m, kid, c);
       case 'rewards': return kidRewards(m, kid);
       case 'certificates': return kidCerts(m, kid);
@@ -74,6 +76,7 @@ async function route() {
   }
   if (kid) return go('#/kid');
   app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
+  if (a === 'parent' && b === 'child' && d === 'explain') { await st.loadCohort(st.child(c)); return renderDetail(m, st.child(c), parts.slice(4), { base: `#/parent/child/${c}`, parent: true }); }
   if (a === 'parent' && b === 'child') { await st.loadCohort(st.child(c)); return childReport(m, c, d || 'overview'); }
   if (a === 'parent' && b === 'add') return addChildPage(m);
   if (a === 'parent' && b === 'billing') return billing(m, params);

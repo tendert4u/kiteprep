@@ -22,8 +22,18 @@ const examTopics = c => profile(c).subjects.flatMap(s => SYLLABUS[s].filter(t =>
    Question difficulty levels map to school-year standards. Each child is taught and tested at their own
    year's standard and above. Only when the check-up shows a topic is below that standard do they start lower,
    and the plan then brings that topic up to (and beyond) their year's standard. */
-export const LEVELS = { 1: { short: 'Year 3–4', name: 'Year 3–4 standard' }, 2: { short: 'Year 5', name: 'Year 5 standard' }, 3: { short: 'Year 6 / 11+', name: 'Year 6 / 11+ exam standard' } };
-export const expectedLevel = c => (c.year || 5) <= 4 ? 1 : c.year === 5 ? 2 : 3;
+// The goal: every child 11+ ready by the end of Year 5, whatever year they start in or level they start at.
+export const LEVELS = { 1: { short: 'Foundation', name: 'Foundation standard (Years 2–3)' }, 2: { short: 'Year 4', name: 'Year 4 standard' }, 3: { short: '11+', name: '11+ exam standard' } };
+export const expectedLevel = c => (c.year || 5) <= 3 ? 1 : c.year === 4 ? 2 : 3;
+/** The date the plan works towards: 31 July of Year 5 (or the exam, if that comes first). */
+export function goalInfo(c) {
+  const now = new Date(); const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const endY5 = new Date(startYear + Math.max(0, 5 - (c.year || 5)) + 1, 6, 31);
+  const exam = c.planSettings?.examDate ? new Date(c.planSettings.examDate) : null;
+  if ((c.year || 5) <= 5 && endY5 > now && (!exam || exam > endY5)) return { date: endY5.getTime(), label: 'end of Year 5', short: 'end of Year 5', exam: exam ? exam.getTime() : null };
+  if (exam && exam > now) return { date: exam.getTime(), label: 'the exam', short: 'exam', exam: exam.getTime() };
+  return { date: now.getTime() + 16 * 7 * DAY, label: '16 weeks from now', short: 'goal', exam: null };
+}
 export const levelName = l => (LEVELS[l] || LEVELS[2]).name;
 /** The lowest level a topic is practised at: the child's year standard, unless the check-up placed them below it. */
 export function minLevel(c, id) { const E = expectedLevel(c); const t = c.model?.topics?.[id]; return t && t.floor && t.floor < E ? t.floor : E; }
@@ -69,7 +79,7 @@ export function observe(c, q, { correct, seconds = 0, level = 2, hints = 0, give
   if (q.sub) { const s = t.subs[q.sub] ||= { p: BKT.init, n: 0, k: 0 }; s.p = bkt(s.p, correct, pr); s.n++; s.k += correct ? 1 : 0; }
   let misconception = null;
   if (!correct && given != null && q.mis && q.mis[given]) { misconception = q.mis[given]; const m = t.mis[misconception] ||= { n: 0, last: 0 }; m.n++; m.last = Date.now(); }
-  t.recent.push({ c: correct ? 1 : 0, l: level, h: hints, s: Math.round(seconds), f: conf, m: misconception ? 1 : 0, d: Date.now(), x: mode === 'diagnostic' ? 1 : 0 });
+  t.recent.push({ c: correct ? 1 : 0, l: level, h: hints, s: Math.round(seconds), f: conf, m: misconception ? 1 : 0, d: Date.now(), x: mode === 'diagnostic' ? 1 : 0, p: Math.round(t.p * 100), mo: mode, sb: q.sub || null });
   if (t.recent.length > 30) t.recent.shift();
   let levelUp = null; // catching up: once reliable at the year standard, the floor rises to it
   if (t.floor && t.floor < E) { const wl = workingLevel(c, q.topic); if (wl && wl > t.floor) { t.floor = Math.min(E, wl); levelUp = t.floor; if (t.floor >= E) t.reachedExpected = Date.now(); } }
@@ -183,7 +193,7 @@ export function readinessModel(c) {
   const readiness = Math.round(tot / w * 100);
   const recentMock = (c.mocks || []).find(m => Date.now() - m.date < 45 * DAY);
   let predictedStd = Math.round(clamp(69 + readiness * 0.72, 69, 141)); if (recentMock) predictedStd = Math.round((predictedStd + recentMock.std) / 2);
-  const target = c.planSettings?.target || 111; const examDate = c.planSettings?.examDate ? new Date(c.planSettings.examDate).getTime() : null;
+  const target = c.planSettings?.target || 111; const goal = goalInfo(c); const examDate = goal.date;
   const daysLeft = examDate ? Math.ceil((examDate - Date.now()) / DAY) : null;
   const h = (c.model?.history || []).filter(x => Date.now() - new Date(x.d).getTime() <= 42 * DAY);
   let slope = null; if (h.length >= 3) { const xs = h.map(x => new Date(x.d).getTime() / DAY), ys = h.map(x => x.r); const mx = avg(xs), my = avg(ys); const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0); if (den > 4) slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den; }
@@ -191,7 +201,7 @@ export function readinessModel(c) {
   if (daysLeft != null && daysLeft > 0 && slope != null) { projected = Math.round(clamp(readiness + slope * daysLeft * 0.75, 0, 100)); projectedStd = Math.round(clamp(69 + projected * 0.72, 69, 141)); onTrack = projectedStd >= target; }
   const needed = daysLeft > 0 ? Math.max(0, Math.round(((target - 69) / 0.72 - readiness) / daysLeft * 7 * 10) / 10) : null;
   const baseStd = Math.round(clamp(69 + readiness * 0.72, 69, 141));
-  return { baseStd, mockStd: recentMock ? recentMock.std : null, weights: pr.weights, subjects: pr.subjects, expected: expectedLevel(c), below: belowList(c), points: h.length, readiness, bySubject, predictedStd, target, examDate, daysLeft, slopePerWeek: slope == null ? null : Math.round(slope * 7 * 10) / 10, projected, projectedStd, onTrack, neededPerWeek: needed, mockUsed: !!recentMock };
+  return { goalLabel: goal.label, goalShort: goal.short, actualExam: goal.exam, baseStd, mockStd: recentMock ? recentMock.std : null, weights: pr.weights, subjects: pr.subjects, expected: expectedLevel(c), below: belowList(c), points: h.length, readiness, bySubject, predictedStd, target, examDate, daysLeft, slopePerWeek: slope == null ? null : Math.round(slope * 7 * 10) / 10, projected, projectedStd, onTrack, neededPerWeek: needed, mockUsed: !!recentMock };
 }
 export function snapshot(c) {
   const m = ensureModel(c); const d = dayKey(); const r = readinessModel(c);
@@ -289,12 +299,12 @@ const DAYSETS = { 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3
 const PHASES = { foundation: { label: 'Foundations', goal: 'Close knowledge gaps, starting with the building blocks.' }, build: { label: 'Build & strengthen', goal: 'Turn "improving" topics into "confident", then pass mastery checks.' }, exam: { label: 'Exam technique', goal: 'Timed mixed practice and regular mocks in the real exam format.' }, final: { label: 'Final revision', goal: 'Light reviews, confidence and rest: no new topics.' } };
 export function buildPlan(c, settings = {}) {
   const pr = profile(c); const now = new Date(); now.setHours(0, 0, 0, 0);
-  const s = { daysPerWeek: 5, minsPerDay: c.dailyMins || 30, target: 111, ...(c.planSettings || {}), ...settings };
-  const exam = s.examDate ? new Date(s.examDate) : new Date(now.getTime() + 16 * 7 * DAY); exam.setHours(0, 0, 0, 0);
+  const s = { daysPerWeek: 5, minsPerDay: c.dailyMins || 40, target: 111, ...(c.planSettings || {}), ...settings };
+  const goal = goalInfo({ ...c, planSettings: s }); const exam = new Date(goal.date); exam.setHours(0, 0, 0, 0);
   const totalDays = Math.max(1, Math.round((exam - now) / DAY)); const weeks = Math.max(1, Math.ceil(totalDays / 7));
-  const perDay = Math.max(1, Math.floor(s.minsPerDay / 15)); const days = DAYSETS[s.daysPerWeek] || DAYSETS[5];
+  const perDay = Math.max(2, Math.min(3, Math.round(Math.min(45, Math.max(30, s.minsPerDay)) / 15))); const days = DAYSETS[s.daysPerWeek] || DAYSETS[5];
   // phase boundaries (in weeks)
-  const fEnd = weeks >= 6 ? Math.round(weeks * 0.35) : 0, bEnd = weeks >= 3 ? Math.round(weeks * 0.75) : 0, finalWeeks = weeks >= 4 ? 1 : 0;
+  const finalWeeks = weeks >= 4 ? 1 : 0; const examWeeks = weeks >= 3 ? Math.min(12, Math.round(weeks * 0.25)) : 0; const bEnd = weeks - finalWeeks - examWeeks; const fEnd = weeks >= 6 ? Math.round(bEnd * 0.45) : 0;
   const phaseOf = w => w >= weeks - finalWeeks ? 'final' : w < fEnd ? 'foundation' : w < bEnd ? 'build' : 'exam';
   // topic demand: exam weight × distance from mastery; foundation order respects prerequisites
   const maxW = Math.max(...Object.values(pr.weights));
@@ -331,6 +341,7 @@ export function buildPlan(c, settings = {}) {
         if (i === 0 && w > 0 && mastered.length) items.push({ kind: 'review', topic: mastered[reviewIdx++ % mastered.length], mins: 5 });
       }
       yesterday = new Set(items.map(x => x.topic).filter(Boolean));
+      if (items.some(x => x.topic) && !items.some(x => x.kind === 'mock')) items.push({ kind: 'revision', mins: 15 }); // reinforce what was learned today
       sessions.push({ date: dayKey(date), items });
     });
     weeksOut.push({ n: w + 1, start: dayKey(start), phase, focus: [...focus], mock: mockWeek, sessions });
@@ -339,9 +350,9 @@ export function buildPlan(c, settings = {}) {
   const E = expectedLevel(c); const catchUp = demand.filter(d => d.below).map(d => d.id);
   const PH = { ...PHASES, foundation: catchUp.length ? { label: 'Catch-up & foundations', goal: `Bring ${catchUp.length} topic${catchUp.length > 1 ? 's' : ''} up to ${LEVELS[E].name}, then close the remaining gaps.` } : PHASES.foundation };
   const phases = Object.entries(PH).map(([key, v]) => { const ws = weeksOut.filter(w => w.phase === key); return ws.length ? { key, ...v, from: ws[0].start, to: dayKey(new Date(ws[ws.length - 1].start).getTime() + 6 * DAY), weeks: ws.length } : null; }).filter(Boolean);
-  return { created: Date.now(), settings: { ...s, examDate: dayKey(exam) }, examDate: dayKey(exam), weeks: weeksOut, phases,
+  return { goal: goal.label, created: Date.now(), settings: { ...s }, examDate: dayKey(exam), weeks: weeksOut, phases,
     expected: E, catchUp, stats: { weeks, sessionsPerWeek: days.length * perDay, topicsToMaster: queue.length, alreadyMastered: mastered.length, unscheduledSessions: left, fits: left === 0 } };
 }
 export function planToday(c) { const p = c.plan; if (!p) return null; const k = dayKey(); for (const w of p.weeks) for (const s of w.sessions) if (s.date === k) return { ...s, phase: w.phase }; return { date: k, items: [], rest: true }; }
-export const planStale = c => !c.plan || Date.now() - c.plan.created > 3 * DAY || (c.planSettings?.examDate && c.plan.settings.examDate !== c.planSettings.examDate);
+export const planStale = c => !c.plan || !c.plan.goal || Date.now() - c.plan.created > 3 * DAY || (c.planSettings?.examDate || null) !== (c.plan.settings.examDate || null);
 export { PHASES };

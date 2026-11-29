@@ -9,7 +9,7 @@ Studywise is a website and installable app (PWA) that works like a school, but o
 
 ```bash
 npm start                 # http://localhost:8080 — website, app, API and SQLite database (Node 22.13+, no installs)
-npm test                  # question generators, 39 learner-model checks, 56 API/billing/AI checks (fake Stripe & Claude)
+npm test                  # question generators, 42 learner-model checks, 56 API/billing/AI checks (fake Stripe & Claude)
 npm run stripe:setup      # create/update Stripe products & prices from assets/js/pricing.js
 ```
 
@@ -40,7 +40,11 @@ Studywise keeps a model of what each child knows (`assets/js/learner.js`) and us
 
 | Feature | How it works |
 |---|---|
-| **Year-group standards** | Difficulty levels map to school-year standards: Year 3–4, Year 5, and Year 6 / 11+ exam standard. Each child is taught and tested **at their own year's standard and above**. The year group comes from the date of birth when one is given, and moves up each September. |
+| **Goal: 11+ ready by the end of Year 5** | Whatever year a child starts in (from Year 2) and whatever level they start at, the plan works towards the 11+ exam standard in every topic by 31 July of Year 5, or by the exam date if that comes first. Levels climb on the way: Foundation (Years 2–3), then Year 4, then the 11+ standard from Year 5. |
+| **Daily routine** | 30–45 minutes of lessons (two or three 15-minute sessions from the plan), an optional break, then 15 minutes of revision: mixed questions on that day's topics to help them stick. |
+| **Full breakdowns** | Clicking any explained figure (or tapping it twice on a phone) opens a full breakdown page. These cover the readiness calculation per subject and topic, predicted score steps, trend and projection, a streak calendar, a coins and house-points ledger, year-group levels by topic, each topic answer by answer (with mastery after each), subject tables, activity by day, percentiles by topic, and the learning profile. |
+| **Homework history** | The pupil's homework diary, timetable rows and learning-path items are all clickable. The homework page filters To do, Overdue, Done on time and Done late. Each homework has its own page: what was set, by whom, due date, time limit, and once handed in, the score, time taken and a question-by-question review. Parents can open the same details from the Homework tab. |
+ Difficulty levels map to standards on the way to the 11+: Foundation (Years 2–3), Year 4, and the 11+ exam standard (Year 5 onwards). Each child is taught and tested **at their own year's standard and above**. The year group comes from the date of birth when one is given, and moves up each September. |
 | **Catch-up route** | If the check-up finds a topic below the year standard (wrong at year level, right one level down), that topic starts one level lower. Its mastery is capped below "confident", and it goes first in the plan ("Catch-up & foundations") with extra sessions. It steps up automatically once answers at the higher level are reliable (70%+ of the last 6), with the aim of reaching the year standard and going beyond it. |
 | **Explained numbers** | Hover over (or tap, or tab to) any figure, such as exam ready, predicted score, trend, accuracy, mastery, confidence, speed, percentile, streak, coins, house points, year group or plan totals, to see what it means and exactly how it was calculated from the child's own data (`assets/js/explain.js`). |
 | **Diagnostic check-up** | Two questions per topic in each exam subject, starting at the child's year standard. The second adapts: one level harder after a right answer, one level easier after a wrong one. Children rate how sure they feel. Results set the starting point, list strengths and gaps per subject, and become the baseline for measuring improvement. It can be retaken after 4 weeks. |

@@ -363,3 +363,18 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .yearchip { display: inline-flex; align-items: center; gap: 6px; background: var(--sun); color: var(--sun-ink); font-family: var(--display); font-weight: 600; padding: 4px 12px; border-radius: 99px; font-size: 1rem; }
 .who .yr { font-family: var(--body); font-size: .72rem; font-weight: 800; background: var(--sun); color: var(--sun-ink); padding: 1px 7px; border-radius: 99px; } .yearline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; } .yearline .eyebrow { margin: 0; }
 .yearchip.sm { font-size: .78rem; padding: 2px 9px; vertical-align: middle; }
+/* breakdown pages */
+.detail { display: flex; flex-direction: column; gap: 16px; }
+.detail .card { scroll-margin-top: 80px; } .detail .card.flash { animation: flash 1.6s ease; } @keyframes flash { 0%, 40% { box-shadow: 0 0 0 4px var(--sun); } }
+.ptable tr.hl td { background: color-mix(in srgb, var(--sun) 18%, transparent); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(22px, 34px)); gap: 5px; font-size: .72rem; font-weight: 800; color: var(--muted); text-align: center; }
+.cal-d { aspect-ratio: 1; border-radius: 6px; background: color-mix(in srgb, var(--good) calc(var(--a) * 100%), var(--soft)); display: block; } .cal-pad { aspect-ratio: 1; }
+.scale3 { display: flex; gap: 6px; flex-wrap: wrap; } .scale3 span { padding: 6px 10px; border-radius: 10px; background: var(--soft); font-weight: 700; font-size: .85rem; } .scale3 span.on { background: var(--brand); color: #fff; }
+.tipbox .more { color: var(--sun); }
+
+.clickrow { cursor: pointer; transition: transform .08s, box-shadow .15s; } .clickrow:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc, var(--brand)) 40%, transparent); } .clickrow:focus-visible { outline: 3px solid var(--sun); }
+.hwcounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; } .hwc { display: flex; flex-direction: column; align-items: center; background: var(--soft); border-radius: 10px; padding: 6px; text-decoration: none; } .hwc b { font-family: var(--display); font-size: 1.3rem; } .hwc small { font-size: .7rem; color: var(--muted); font-weight: 700; text-align: center; }
+.kpi-link { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; text-decoration: none; } .kpi-link b { font-family: var(--display); font-size: 1.9rem; } .kpi-link small { color: var(--muted); font-weight: 700; } .kpi-link.on { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent); }
+.hw.overdue, .hw.late { border-left: 4px solid var(--bad); } .hw.ontime { border-left: 4px solid var(--good); } .hw.todo { border-left: 4px solid var(--sun); }
+
+.goalchip { display: inline-flex; align-items: center; background: var(--good-bg); color: var(--good); font-weight: 800; padding: 3px 10px; border-radius: 99px; font-size: .85rem; }

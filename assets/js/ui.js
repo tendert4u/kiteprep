@@ -22,11 +22,13 @@ export function rel(d) { const s = (d - Date.now()) / 1000; const a = Math.abs(s
 /* ---------- explanatory tooltips ----------
    Any element with data-tip="<html>" shows an explanation on hover, keyboard focus or tap.
    tip(html) returns the attributes to add (the HTML is escaped into the attribute). */
-export const tip = html => ` data-tip="${esc(html)}" tabindex="0"`;
+export const tip = (html, detail = null, cid = '') => ` data-tip="${esc(html)}" tabindex="0"${detail ? ` data-detail="${esc(cid + '|' + detail)}"` : ''}`;
+/** Where a tooltip's "full breakdown" lives: the pupil area, or the child's report in the parent area. */
+export function detailHref(v) { const [cid, d] = v.split('|'); if (location.hash.startsWith('#/kid')) return `#/kid/explain/${d}`; const m = location.hash.match(/^#\/parent\/child\/([^/?]+)/); const id = cid || (m && m[1]); return id ? `#/parent/child/${id}/explain/${d}` : null; }
 let tipEl = null, tipFor = null;
 function showTip(el) {
   if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tipbox'; tipEl.setAttribute('role', 'tooltip'); tipEl.id = 'sw-tip'; document.body.appendChild(tipEl); }
-  tipFor = el; tipEl.innerHTML = el.dataset.tip; tipEl.hidden = false; el.setAttribute('aria-describedby', 'sw-tip');
+  tipFor = el; tipEl.innerHTML = el.dataset.tip + (el.dataset.detail ? `<span class="tf more">${matchMedia('(hover: hover)').matches ? 'Click' : 'Tap again'} for the full breakdown →</span>` : ''); tipEl.hidden = false; el.setAttribute('aria-describedby', 'sw-tip');
   const r = el.getBoundingClientRect(); const w = Math.min(340, window.innerWidth - 24); tipEl.style.maxWidth = w + 'px';
   const tw = tipEl.offsetWidth, th = tipEl.offsetHeight; let x = r.left + r.width / 2 - tw / 2; x = Math.max(12, Math.min(window.innerWidth - tw - 12, x));
   let y = r.bottom + 8; if (y + th > window.innerHeight - 8) y = Math.max(8, r.top - th - 8);
@@ -39,8 +41,13 @@ export function initTips() {
   document.addEventListener('mouseover', e => { if (!hoverable) return; const el = e.target.closest('[data-tip]'); if (el && el !== tipFor) showTip(el); else if (!el && tipFor) hideTip(); });
   document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el) showTip(el); });
   document.addEventListener('focusout', e => { if (e.target.closest('[data-tip]')) hideTip(); });
-  document.addEventListener('click', e => { const el = e.target.closest('[data-tip]'); if (el && !e.target.closest('a,button:not([data-tip]),input,select')) { tipFor === el ? hideTip() : showTip(el); } else if (!e.target.closest('.tipbox')) hideTip(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+  // Click (or second tap on touch screens) opens the full breakdown page; captured so it wins over row links.
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-tip]');
+    if (el && el.dataset.detail && (hoverable || tipFor === el)) { const href = detailHref(el.dataset.detail); if (href) { e.preventDefault(); e.stopPropagation(); hideTip(); go(href); return; } }
+    if (el && !e.target.closest('a,button:not([data-tip]),input,select')) { tipFor === el ? hideTip() : showTip(el); } else if (!e.target.closest('.tipbox')) hideTip();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); const el = e.target.closest && e.target.closest('[data-detail]'); if (el && (e.key === 'Enter' || e.key === ' ')) { const href = detailHref(el.dataset.detail); if (href) { e.preventDefault(); hideTip(); go(href); } } });
   window.addEventListener('scroll', hideTip, { passive: true }); window.addEventListener('hashchange', hideTip);
 }
 

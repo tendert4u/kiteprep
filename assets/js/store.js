@@ -132,7 +132,7 @@ export function addChild({ name, year, avatar, pin, exams, schools, dob }) {
   const f = family(); const id = uid('c_');
   const house = HOUSES[Object.keys(S.children).length % 4].id;
   S.children[id] = { id, familyId: f.id, name: name.trim(), year: +year, avatar: avatar || pick(AVATARS), pin: pin || '', exams: exams && exams.length ? exams : ['universal'], schools: schools || [], house,
-    dob: dob || null, created: Date.now(), coins: 50, xp: 0, housePoints: 0, streak: 0, lastDay: null, progress: {}, log: [], homework: [], certificates: [], badges: [], mocks: [], owned: ['bg-sky'], equipped: { bg: 'bg-sky', hat: null }, writing: [], dailyMins: 30 };
+    dailyMins: 40, dob: dob || null, created: Date.now(), coins: 50, xp: 0, housePoints: 0, streak: 0, lastDay: null, progress: {}, log: [], homework: [], certificates: [], badges: [], mocks: [], owned: ['bg-sky'], equipped: { bg: 'bg-sky', hat: null }, writing: [] };
   f.children.push(id); ensureHomework(S.children[id]); persist(); return S.children[id];
 }
 export function updateChild(id, patch) { Object.assign(S.children[id], patch); persist(); }
@@ -169,7 +169,7 @@ export function recordAnswer(c, q, correct, seconds, meta = {}) {
   if (obs.misconception) events.push({ misconception: obs.misconception });
   if (obs.levelUp) events.push({ levelUp: obs.levelUp });
   if (obs.after !== obs.before && ['improving', 'confident'].includes(obs.after) && L.STAGES[obs.after].step > L.STAGES[obs.before].step) events.push({ stageUp: L.STAGES[obs.after] });
-  if (correct && meta.mode !== 'diagnostic') { const bonus = !meta.hints && seconds <= (q.target || 40) * .8 ? 5 : 0; const base = meta.hints ? 5 : 10; c.coins += base + bonus; c.xp += base + bonus; c.housePoints += 1; events.push({ coins: base + bonus, speedBonus: !!bonus }); }
+  if (correct && meta.mode !== 'diagnostic') { const bonus = !meta.hints && seconds <= (q.target || 40) * .8 ? 5 : 0; const base = meta.hints ? 5 : 10; earn(c, base, meta.hints ? 'Correct answers with a hint' : 'Correct answers', 1); if (bonus) earn(c, bonus, 'Speed bonuses'); c.xp += base + bonus; events.push({ coins: base + bonus, speedBonus: !!bonus }); }
   L.snapshot(c); checkBadges(c, events); persist(); return events;
 }
 /** Called after a mastery check. Passing confirms mastery: tick, certificate, coins and spaced reviews. */
@@ -178,14 +178,14 @@ export function finishCheck(c, topicId, correct, total, hintsUsed = 0) {
   if (passed) {
     const p = c.progress[topicId] ||= { a: [], n: 0, k: 0, t: 0, sessions: 0 }; const first = !p.done; p.done = true; p.doneAt = p.doneAt || Date.now();
     if (first) { const st = topicStats(c, topicId); const medal = correct === total && st.speed !== 'Needs speed' ? 'Gold' : correct === total ? 'Silver' : 'Bronze';
-      c.coins += 100; c.xp += 100; c.housePoints += 10;
+      earn(c, 100, `Mastered ${TOPICS[topicId].title}`, 10); c.xp += 100;
       events.push({ topicComplete: true, cert: award(c, { type: 'topic', title: `${st.title} — ${medal}`, detail: `Mastered: ${correct}/${total} on the mastery check with no hints, ${st.acc}% recent accuracy, ${st.avgTime}s per question.`, medal, topic: topicId }) });
       checkSubject(c, TOPICS[topicId].subject, events); }
   }
   L.snapshot(c); checkBadges(c, events); persist(); return { passed, events };
 }
-export function finishReview(c, topicId, correct, total) { const r = L.completeReview(c, topicId, correct, total); if (r.ok) c.coins += 20; L.snapshot(c); persist(); return r; }
-export function finishFix(c, topicId) { L.markFixed(c, topicId); c.coins += 15; persist(); }
+export function finishReview(c, topicId, correct, total) { const r = L.completeReview(c, topicId, correct, total); if (r.ok) earn(c, 20, `Review passed: ${TOPICS[topicId].title}`); L.snapshot(c); persist(); return r; }
+export function finishFix(c, topicId) { L.markFixed(c, topicId); earn(c, 15, `Fixed a mix-up: ${TOPICS[topicId].title}`); persist(); }
 /** Keep the study plan current: rebuilt every few days and whenever the exam date changes. */
 export function refreshPlan(c, force = false) { if (force || L.planStale(c)) { c.plan = L.buildPlan(c); persist(); } return c.plan; }
 export function savePlanSettings(c, settings) { c.planSettings = { ...(c.planSettings || {}), ...settings }; c.plan = L.buildPlan(c); persist(); return c.plan; }
@@ -194,8 +194,15 @@ function checkSubject(c, subject, events) {
   if (list.every(t => topicStats(c, t.id).complete) && !c.certificates.some(x => x.type === 'subject' && x.subject === subject)) {
     const avg = Math.round(list.reduce((s, t) => s + topicStats(c, t.id).acc, 0) / list.length);
     events.push({ cert: award(c, { type: 'subject', subject, title: `${({ maths: 'Maths', english: 'English', vr: 'Verbal Reasoning', nvr: 'Non-Verbal Reasoning' })[subject]} syllabus complete`, detail: `Every topic mastered with ${avg}% average accuracy.`, medal: avg >= 92 ? 'Gold' : avg >= 85 ? 'Silver' : 'Bronze' }) });
-    c.coins += 500;
+    earn(c, 500, `Completed the ${subject} syllabus`);
   }
+}
+/** Every coin and house point is recorded in a ledger (grouped by day and reason) so the totals can be explained. */
+export function earn(c, coins, reason, hp = 0, d = L.dayKey()) {
+  c.coins += coins; if (hp) c.housePoints += hp; const led = c.ledger ||= [];
+  const last = led.findLast ? led.findLast(x => x.d === d && x.r === reason) : [...led].reverse().find(x => x.d === d && x.r === reason);
+  if (last) { last.c += coins; last.h += hp; last.n++; } else led.push({ d, r: reason, c: coins, h: hp, n: 1 });
+  if (led.length > 800) led.splice(0, led.length - 800);
 }
 export function award(c, cert) { const x = { id: uid('cert_'), date: Date.now(), name: c.name, ...cert }; c.certificates.unshift(x); return x; }
 export const BADGES = [
@@ -211,7 +218,7 @@ export const BADGES = [
   { id: 'all4', name: 'All-Rounder', icon: '🌈', test: c => ['maths', 'english', 'vr', 'nvr'].every(s => c.log.some(l => TOPICS[l.topic]?.subject === s)), text: 'Practise all four subjects' },
   { id: 'speedy', name: 'Lightning', icon: '⚡', test: c => c.log.slice(-10).length === 10 && c.log.slice(-10).every(l => l.c), text: '10 correct in a row' }
 ];
-function checkBadges(c, events) { for (const b of BADGES) if (!c.badges.includes(b.id) && b.test(c)) { c.badges.push(b.id); c.coins += 25; events.push({ badge: b }); } }
+function checkBadges(c, events) { for (const b of BADGES) if (!c.badges.includes(b.id) && b.test(c)) { c.badges.push(b.id); earn(c, 25, `Badge: ${b.name}`); events.push({ badge: b }); } }
 function touchStreak(c) {
   const today = new Date().toDateString(); if (c.lastDay === today) return;
   const y = new Date(Date.now() - DAY).toDateString(); c.streak = c.lastDay === y ? c.streak + 1 : 1; c.bestStreak = Math.max(c.bestStreak || 0, c.streak); c.lastDay = today; checkBadges(c, []);
@@ -284,10 +291,11 @@ export function ensureHomework(c) {
   const w = weakest(c, 6).filter(x => !open.some(h => h.topics.includes(x.t.id)));
   for (const x of w.slice(0, 2 - open.length)) setHomework(c, { title: `${x.t.title}`, topics: [x.t.id], n: 10, dueDays: 3, mins: 15, setBy: 'auto', note: 'Set by your Studywise teacher based on your progress.' });
 }
-export function completeHomework(c, hwId, { correct, total, seconds }) {
+export function completeHomework(c, hwId, { correct, total, seconds, answers = [] }) {
   const h = c.homework.find(x => x.id === hwId); h.status = 'done'; h.completedAt = Date.now(); h.score = correct; h.total = total; h.seconds = Math.round(seconds); h.withinTime = seconds <= h.mins * 60;
+  h.review = answers.map(a => ({ t: a.q.topic, c: a.correct ? 1 : 0, s: Math.round(a.secs), h: a.hints || 0, q: strip(a.q.prompt).slice(0, 220), a: a.q.pics ? 'the correct figure' : strip(a.q.answer).slice(0, 80), g: a.q.pics ? (a.correct ? 'the correct figure' : 'a different figure') : strip(a.given ?? '').slice(0, 80) }));
   const onTime = h.completedAt <= h.due; const ev = [];
-  if (onTime) { c.coins += 30; c.housePoints += 5; }
+  if (onTime) earn(c, 30, `Homework on time: ${h.title}`, 5);
   if (onTime && h.withinTime && correct / total >= .8) ev.push({ cert: award(c, { type: 'homework', title: `Homework star: ${h.title}`, detail: `${correct}/${total} correct, finished in ${Math.round(seconds / 60)} min, before the deadline.`, medal: correct === total ? 'Gold' : 'Silver' }) });
   checkBadges(c, ev); ensureHomework(c); persist(); return { onTime, ev };
 }
@@ -299,7 +307,7 @@ export function saveMock(c, m) {
   const cohortMean = useReal ? rm.mean : 58 + rnd() * 10; const sd = useReal ? rm.sd : 15; const cp = Math.round(ncdf((pct - cohortMean) / sd) * 100);
   const rec = { id: uid('mock_'), date: Date.now(), ...m, pct, std: stdScore(cp), cohortPct: cp, liveCohort: !!useReal };
   if (MODE === 'server') outbox.mocks.push({ id: rec.id, childId: c.id, exam: m.exam, correct: m.correct, total: m.total, seconds: Math.round(m.seconds) });
-  c.mocks.unshift(rec); c.coins += 150; c.housePoints += 15;
+  c.mocks.unshift(rec); earn(c, 150, `Mock exam: ${m.examName}`, 15);
   // Certificates are earned: a mock certificate needs at least 50%.
   const cert = pct >= 50 ? award(c, { type: 'mock', title: `${m.examName} mock exam`, detail: `Scored ${m.correct}/${m.total} (${pct}%) — estimated standardised score ${rec.std}.`, medal: pct >= 85 ? 'Gold' : pct >= 70 ? 'Silver' : 'Bronze' }) : null;
   checkBadges(c, []); persist(); return { rec, cert };
@@ -318,7 +326,7 @@ export const SHOP = [
   { id: 'hat-wizard', kind: 'hat', name: 'Wizard', cost: 350, emoji: '🧙' },
   { id: 'hat-tophat', kind: 'hat', name: 'Top hat', cost: 200, emoji: '🎩' }
 ];
-export function buy(c, id) { const it = SHOP.find(x => x.id === id); if (c.owned.includes(id)) return equip(c, id); if (c.coins < it.cost) throw new Error(`You need ${it.cost - c.coins} more coins.`); c.coins -= it.cost; c.owned.push(id); equip(c, id); }
+export function buy(c, id) { const it = SHOP.find(x => x.id === id); if (c.owned.includes(id)) return equip(c, id); if (c.coins < it.cost) throw new Error(`You need ${it.cost - c.coins} more coins.`); earn(c, -it.cost, `Shop: ${it.name}`); c.owned.push(id); equip(c, id); }
 export function equip(c, id) { const it = SHOP.find(x => x.id === id); c.equipped[it.kind] = id; persist(); }
 export function addRewardGoal(f, g) { f.rewardGoals.push({ id: uid('g_'), ...g, created: Date.now(), claimed: false }); persist(); }
 
@@ -372,10 +380,13 @@ export async function seedDemo() {
     for (const s of profile(c).subjects) for (const t of SYLLABUS[s]) { if (t.writing) continue; const n = R(0, 3) ? R(8, 28) : 0; const sk = skill + R(-15, 12) / 100;
       const subs = Object.keys(SUBTOPICS[t.id] || { core: 1 });
       for (let i = 0; i < n; i++) { const q = { topic: t.id, target: 40, sub: subs[i % subs.length], choices: [1, 2, 3, 4, 5] }; const corr = Math.random() < sk; const d = Date.now() - R(0, days) * DAY; const p = c.progress[t.id] ||= { a: [], n: 0, k: 0, t: 0, sessions: 0 }; const sec = R(18, 60);
-        p.a.push({ c: corr ? 1 : 0, s: sec, d }); p.n++; p.k += corr; p.t += sec; p.target = 40; p.last = d; c.log.push({ d, topic: t.id, c: corr ? 1 : 0, s: sec }); L.observe(c, q, { correct: corr, seconds: sec, level: 2, hints: Math.random() < .15 ? 1 : 0 }); }
+        p.a.push({ c: corr ? 1 : 0, s: sec, d }); p.n++; p.k += corr; p.t += sec; p.target = 40; p.last = d; c.log.push({ d, topic: t.id, c: corr ? 1 : 0, s: sec }); L.observe(c, q, { correct: corr, seconds: sec, level: L.expectedLevel(c), hints: Math.random() < .15 ? 1 : 0 }); }
       const mt = c.model?.topics?.[t.id]; if (mt && mt.p >= 0.85 && mt.n >= 12) { mt.checked = Date.now() - R(2, days) * DAY; mt.review = { due: Date.now() + R(-3, 10) * DAY, interval: 7 }; }
       const st = topicStats(c, t.id); if (st.complete) { c.progress[t.id].done = true; c.progress[t.id].doneAt = Date.now() - R(1, days) * DAY; award(c, { type: 'topic', title: `${st.title} — ${st.medal}`, detail: `Completed with ${st.acc}% accuracy, ${st.avgTime}s average per question (${st.speed}).`, medal: st.medal, topic: t.id }); } }
-    c.log.sort((x, y) => x.d - y.d); c.coins = R(300, 900); c.xp = c.log.length * 10; c.housePoints = Math.round(c.log.length / 2); c.streak = R(2, 9); c.lastDay = new Date(Date.now() - DAY).toDateString();
+    c.log.sort((x, y) => x.d - y.d); c.coins = 50; c.housePoints = 0; c.ledger = []; c.xp = c.log.length * 10;
+    for (const l of c.log) if (l.c) earn(c, 10, 'Correct answers', 1, L.dayKey(l.d));
+    for (const [id, p] of Object.entries(c.progress)) if (p.done) earn(c, 100, `Mastered ${TOPICS[id].title}`, 10, L.dayKey(p.doneAt || Date.now()));
+    c.ledger.sort((x, y) => x.d < y.d ? -1 : 1); earn(c, -Math.min(c.coins - 300, 650), 'Shop: Galaxy background, Crown', 0, L.dayKey(Date.now() - 3 * DAY)); c.streak = R(2, 9); c.lastDay = new Date(Date.now() - DAY).toDateString();
     checkBadges(c, []);
   };
   sim(a, .82, 40); sim(b, .7, 20);
