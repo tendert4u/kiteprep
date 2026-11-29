@@ -1,6 +1,10 @@
-// Studywise data layer. Runs entirely in the browser (localStorage) so the app works offline and
-// can be hosted as static files. Swap `persist()`/`load()` for API calls to move to a server database.
+// Studywise data layer.
+// Two modes, chosen automatically at start-up by init():
+//  • server mode — a Studywise server is present: accounts, children, answers, mocks and billing live in the
+//    server database; the app keeps working copies in memory and syncs changes in the background.
+//  • local mode — static hosting / preview: everything is kept in this browser's localStorage (demo only).
 import { uid, seeded, R, pick } from './util.js';
+import * as api from './api.js';
 import { TOPICS, SYLLABUS } from './data/syllabus.js';
 import { EXAMS, profileFor } from './data/exams.js';
 
@@ -10,46 +14,68 @@ const blank = () => ({ v: 1, users: {}, families: {}, children: {}, session: nul
 let S = load();
 
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) { /* private mode */ } return blank(); }
-export function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* quota / private mode: keep in memory */ } }
+let MODE = 'local'; let SERVER = null;
+export const serverMode = () => MODE === 'server';
+export const serverInfo = () => SERVER;
+const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } } };
+
+/** Decide the mode and load the signed-in family (server) or the local copy. Call once before rendering. */
+export async function init() {
+  SERVER = await api.probe(); if (!SERVER) { MODE = 'local'; S = load(); return MODE; }
+  MODE = 'server'; S = blank();
+  try { hydrate(await api.call('GET', 'api/me')); } catch (e) { if (e.status !== 401) throw e; }
+  const r = ls.get('studywise:role'); if (S.session && r && r.email === S.session.email && r.role === 'child' && S.children[r.childId]) { S.session.role = 'child'; S.session.childId = r.childId; }
+  outbox = ls.get('studywise:outbox') || { answers: [], mocks: [] }; flushSoon();
+  return MODE;
+}
+const synced = { children: {}, family: '' };
+function hydrate(d) {
+  S.users = { [d.user.email]: { email: d.user.email, name: d.user.name, familyId: d.family.id } };
+  S.families = { [d.family.id]: d.family }; S.children = {};
+  for (const c of d.children) { S.children[c.id] = c; synced.children[c.id] = JSON.stringify(c); }
+  synced.family = JSON.stringify(d.family.rewardGoals || []);
+  S.session = { email: d.user.email, role: 'parent' };
+}
+function hydrateFamily(d) { const f = d.family; const old = S.families[f.id]; S.families[f.id] = { ...f, children: old ? [...new Set([...f.children, ...old.children])] : f.children, rewardGoals: old ? old.rewardGoals : f.rewardGoals }; return S.families[f.id]; }
+
+/* Background sync (server mode) */
+let outbox = { answers: [], mocks: [] }; let syncTimer = null; let syncing = false;
+const emit = (type, detail) => { try { window.dispatchEvent(new CustomEvent('studywise:sync', { detail: { type, ...detail } })); } catch (e) { /* node */ } };
+function flushSoon(ms = 700) { clearTimeout(syncTimer); syncTimer = setTimeout(flush, ms); }
+export async function flush() {
+  if (MODE !== 'server' || syncing || !S.session) return; syncing = true;
+  try {
+    for (const c of Object.values(S.children)) {
+      const j = JSON.stringify(c); if (synced.children[c.id] === j) continue;
+      try { await api.call('PUT', `api/children/${encodeURIComponent(c.id)}`, { doc: c }); synced.children[c.id] = j; }
+      catch (e) { if (e.status === 402 || e.status === 400) { emit('rejected', { message: e.message, childId: c.id }); synced.children[c.id] = j; } else throw e; }
+    }
+    const f = family(); if (f) { const g = JSON.stringify(f.rewardGoals || []); if (g !== synced.family) { await api.call('PUT', 'api/family', { rewardGoals: f.rewardGoals }); synced.family = g; } }
+    if (outbox.answers.length) { const batch = outbox.answers.slice(0, 500); await api.call('POST', 'api/answers', { answers: batch }); outbox.answers = outbox.answers.slice(batch.length); }
+    while (outbox.mocks.length) { await api.call('POST', 'api/mocks', outbox.mocks[0]); outbox.mocks.shift(); }
+    ls.set('studywise:outbox', outbox); emit('ok', {});
+    if (outbox.answers.length) flushSoon(50);
+  } catch (e) { ls.set('studywise:outbox', outbox); emit('error', { message: e.message, offline: !!e.offline }); if (e.status === 401) { S.session = null; emit('signedout', {}); } else flushSoon(e.offline ? 15000 : 5000); }
+  finally { syncing = false; }
+}
+if (typeof window !== 'undefined') { window.addEventListener('online', () => flushSoon(100)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }); }
+
+export function persist() {
+  if (MODE === 'server') { const s = S.session; ls.set('studywise:role', s ? { email: s.email, role: s.role, childId: s.childId } : null); ls.set('studywise:outbox', outbox); flushSoon(); return; }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* quota / private mode: keep in memory */ }
+}
 export const state = () => S;
 export function resetAll() { S = blank(); persist(); }
-
-/* ---------------- pricing ---------------- */
-export const PLANS = {
-  solo: { name: 'Solo', seats: 1, monthly: 24.99, yearly: 199, blurb: 'One child, everything included' },
-  family: { name: 'Family', seats: 2, monthly: 34.99, yearly: 279, blurb: 'Two children, plus add more siblings' }
-};
-export const SIBLING = { monthly: 9.99, yearly: 79, max: 6 };
-export const ADDONS = [
-  { id: 'tutor', name: 'Live 1:1 tutor sessions', price: 119, per: 'month', detail: '4 × 45-minute online sessions a month with a qualified 11+ tutor, booked around your diary.' },
-  { id: 'writing', name: 'Creative writing marking', price: 19.99, per: 'month', detail: '4 pieces of writing marked each month by an English specialist, with detailed feedback within 72 hours.' },
-  { id: 'mocks', name: 'School-specific mock exam pack', price: 14.99, per: 'one-off', detail: '6 full-length timed mocks in your target school\'s exact format, with national ranking.' },
-  { id: 'interview', name: 'Interview & scholarship prep', price: 29.99, per: 'month', detail: 'Independent-school interview practice, scholarship stretch papers and a mock interview video call.' },
-  { id: 'books', name: 'Printed workbook bundle', price: 24.99, per: 'one-off', detail: 'Four printed practice books (one per subject) posted to your door for offline practice.' },
-  { id: 'coach', name: 'Parent strategy call', price: 39, per: 'one-off', detail: '30-minute call with an 11+ consultant: school choices, timeline and a personal study plan.' }
-];
-export const PAY_METHODS = [
-  { id: 'card', name: 'Debit / credit card', icons: 'Visa · Mastercard · Amex' },
-  { id: 'apple', name: 'Apple Pay', icons: '' }, { id: 'google', name: 'Google Pay', icons: '' },
-  { id: 'paypal', name: 'PayPal', icons: '' }, { id: 'dd', name: 'Direct Debit', icons: 'UK bank account' },
-  { id: 'klarna', name: 'Klarna — pay yearly in 3', icons: 'Yearly plans only' }
-];
-export function quote(tier, cycle, extraSeats = 0, addOns = []) {
-  const p = PLANS[tier]; const base = p[cycle]; const sib = (tier === 'family' ? extraSeats : 0) * SIBLING[cycle];
-  const recurring = ADDONS.filter(a => addOns.includes(a.id) && a.per === 'month').reduce((t, a) => t + a.price * (cycle === 'yearly' ? 12 : 1), 0);
-  const oneOff = ADDONS.filter(a => addOns.includes(a.id) && a.per === 'one-off').reduce((t, a) => t + a.price, 0);
-  const total = base + sib + recurring + oneOff;
-  const saving = cycle === 'yearly' ? (p.monthly * 12 + (tier === 'family' ? extraSeats * SIBLING.monthly * 12 : 0)) - (base + sib) : 0;
-  return { base, sib, recurring, oneOff, total: Math.round(total * 100) / 100, saving: Math.round(saving * 100) / 100, seats: p.seats + (tier === 'family' ? extraSeats : 0) };
-}
-export const money = n => '£' + Number(n).toFixed(2).replace(/\.00$/, '');
-
+/* ---------------- pricing (shared with the server) ---------------- */
+export { PLANS, SIBLING, ADDONS, PAY_METHODS, quote, money } from './pricing.js';
+import { PLANS, SIBLING, quote } from './pricing.js';
 /* ---------------- accounts ---------------- */
 async function hash(pw) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('studywise:' + pw)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
   catch (e) { let h = 0; for (const c of pw) h = Math.imul(h ^ c.charCodeAt(0), 2654435761); return 'f' + (h >>> 0).toString(16); }
 }
 export async function signup({ name, email, password }) {
+  if (MODE === 'server') { hydrate(await api.call('POST', 'api/signup', { name, email, password })); persist(); return family(); }
   email = email.trim().toLowerCase();
   if (S.users[email]) throw new Error('An account with that email already exists. Try logging in.');
   if (password.length < 8) throw new Error('Please use a password of at least 8 characters.');
@@ -60,11 +86,17 @@ export async function signup({ name, email, password }) {
   S.session = { email, role: 'parent' }; persist(); return S.families[fid];
 }
 export async function login(email, password) {
+  if (MODE === 'server') { await flush(); hydrate(await api.call('POST', 'api/login', { email, password })); persist(); return; }
   const u = S.users[email.trim().toLowerCase()];
   if (!u || u.hash !== await hash(password)) throw new Error('That email and password don\'t match an account.');
   S.session = { email: u.email, role: 'parent' }; persist();
 }
-export function logout() { S.session = null; persist(); }
+export async function logout() { if (MODE === 'server') { await flush().catch(() => {}); await api.call('POST', 'api/logout').catch(() => {}); S = blank(); ls.set('studywise:role', null); return; } S.session = null; persist(); }
+/** Parental gate: check the parent password without changing who is signed in. */
+export async function verifyParent(password) {
+  if (MODE === 'server') { await api.call('POST', 'api/verify-password', { password }); return true; }
+  const u = me(); if (!u || u.hash !== await hash(password)) throw new Error('That password isn\'t right.'); return true;
+}
 export const me = () => S.session && S.users[S.session.email];
 export const family = () => { const u = me(); return u && S.families[u.familyId]; };
 export const child = id => S.children[id];
@@ -72,6 +104,7 @@ export const kids = () => { const f = family(); return f ? f.children.map(id => 
 export function enterChild(id, pin) {
   const c = S.children[id]; if (!c) throw new Error('Child not found');
   if (c.pin && pin !== c.pin) throw new Error('That PIN isn\'t right. Ask a grown-up!');
+  if (family().access === false) throw new Error('The free trial has ended. Ask a grown-up to choose a plan in Plan & billing.');
   S.session.role = 'child'; S.session.childId = id; touchStreak(c); ensureHomework(c); persist(); return c;
 }
 export function exitChild() { if (S.session) { S.session.role = 'parent'; delete S.session.childId; persist(); } }
@@ -90,7 +123,7 @@ export function addChild({ name, year, avatar, pin, exams, schools }) {
   f.children.push(id); ensureHomework(S.children[id]); persist(); return S.children[id];
 }
 export function updateChild(id, patch) { Object.assign(S.children[id], patch); persist(); }
-export function removeChild(id) { const f = family(); f.children = f.children.filter(x => x !== id); delete S.children[id]; persist(); }
+export async function removeChild(id) { if (MODE === 'server') await api.call('DELETE', `api/children/${encodeURIComponent(id)}`); const f = family(); f.children = f.children.filter(x => x !== id); delete S.children[id]; delete synced.children[id]; persist(); }
 export const profile = c => profileFor(c.exams.filter(e => e !== 'universal').length ? c.exams.filter(e => e !== 'universal') : ['universal']);
 
 /* ---------------- learning analytics ---------------- */
@@ -117,6 +150,7 @@ export function recordAnswer(c, q, correct, seconds) {
   p.a.push({ c: correct ? 1 : 0, s: Math.round(seconds), d: Date.now() }); if (p.a.length > 60) p.a.shift();
   p.n++; p.k += correct ? 1 : 0; p.t += seconds; p.target = q.target || 40; p.last = Date.now();
   c.log.push({ d: Date.now(), topic: q.topic, c: correct ? 1 : 0, s: Math.round(seconds) }); if (c.log.length > 3000) c.log.shift();
+  if (MODE === 'server') outbox.answers.push({ id: uid('a_'), childId: c.id, topic: q.topic, correct: !!correct, seconds: Math.round(seconds * 10) / 10, at: Date.now() });
   const events = [];
   if (correct) { const bonus = seconds <= (q.target || 40) * .8 ? 5 : 0; c.coins += 10 + bonus; c.xp += 10 + bonus; c.housePoints += 1; events.push({ coins: 10 + bonus, speedBonus: !!bonus }); }
   const st = topicStats(c, q.topic);
@@ -173,17 +207,33 @@ export function activity(c, days = 14) {
 // In production these figures come from anonymised results of Studywise users in the same school year
 // sitting the same exam. Locally we model the cohort deterministically so comparisons are stable.
 const ncdf = z => { const t = 1 / (1 + .2316419 * Math.abs(z)); const d = .3989423 * Math.exp(-z * z / 2); const p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
+const cohortCache = {};
+/** Server mode: fetch real cohort statistics for this child's year group and exam. */
+export async function loadCohort(c) {
+  if (MODE !== 'server' || !c) return null; const hit = cohortCache[c.id]; if (hit && Date.now() - hit.at < 300e3) return hit.data;
+  try { const data = await api.call('GET', `api/cohort?childId=${encodeURIComponent(c.id)}`); cohortCache[c.id] = { at: Date.now(), data }; return data; } catch (e) { return null; }
+}
+/** Where comparison figures come from: real pupils, or the model while a cohort is still small. */
+export function cohortSource(c) {
+  const d = cohortCache[c.id]?.data; if (!d) return { live: false, size: 0, min: 20 };
+  const live = Object.values(d.topics).filter(t => t.n >= d.minChildren).length; return { live: live > 0, liveTopics: live, size: d.size, min: d.minChildren };
+}
 export function cohort(c, topicId) {
+  const real = cohortCache[c.id]?.data; const rt = real && real.topics[topicId];
+  if (rt && rt.n >= real.minChildren) { const st = topicStats(c, topicId); const pct = st.answered ? Math.max(1, Math.min(99, Math.round(ncdf((st.acc - rt.mean) / rt.sd) * 100))) : null;
+    return { mean: rt.mean, sd: rt.sd, time: rt.time, size: rt.n, pct, live: true, band: bandOf(pct) }; }
   const ex = profile(c).ids.join('+'); const rnd = seeded(`${ex}|${c.year}|${topicId}`);
   const t = TOPICS[topicId]; const mean = Math.round(62 + rnd() * 16 - (t.subject === 'nvr' ? 4 : 0) + (c.year - 5) * 4), sd = 13 + Math.round(rnd() * 4);
   const time = Math.round((c.progress[topicId]?.target || 40) * (1 + rnd() * .3)); const size = 800 + Math.floor(rnd() * 3400);
   const st = topicStats(c, topicId); const pct = st.answered ? Math.max(1, Math.min(99, Math.round(ncdf((st.acc - mean) / sd) * 100))) : null;
-  return { mean, sd, time, size, pct, band: pct == null ? '—' : pct >= 90 ? 'Top 10%' : pct >= 75 ? 'Above average' : pct >= 40 ? 'Average' : pct >= 20 ? 'Below average' : 'Needs support' };
+  return { mean, sd, time, size, pct, live: false, band: bandOf(pct) };
 }
+const bandOf = pct => pct == null ? '—' : pct >= 90 ? 'Top 10%' : pct >= 75 ? 'Above average' : pct >= 40 ? 'Average' : pct >= 20 ? 'Below average' : 'Needs support';
 export function cohortOverall(c) {
   const pr = profile(c); const ids = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing).map(t => t.id)).filter(id => topicStats(c, id).answered);
   if (!ids.length) return null; const p = Math.round(ids.reduce((a, id) => a + cohort(c, id).pct, 0) / ids.length); const r = seeded(pr.ids.join('+') + c.year);
-  return { pct: p, size: 2400 + Math.floor(r() * 5200), label: pr.name, year: c.year };
+  const src = cohortSource(c);
+  return { pct: p, size: src.live ? src.size : 2400 + Math.floor(r() * 5200), live: src.live, label: pr.name, year: c.year };
 }
 /** Estimated standardised score (mean 100, SD 15, typical 11+ scale 69–141). */
 export const stdScore = pct => Math.max(69, Math.min(141, Math.round(100 + 15 * zFromP(pct / 100))));
@@ -212,8 +262,10 @@ export function completeHomework(c, hwId, { correct, total, seconds }) {
 /* ---------------- mocks ---------------- */
 export function saveMock(c, m) {
   const pct = Math.round(m.correct / m.total * 100); const rnd = seeded(profile(c).ids.join('+') + c.year + 'mock');
-  const cohortMean = 58 + rnd() * 10; const sd = 15; const cp = Math.round(ncdf((pct - cohortMean) / sd) * 100);
-  const rec = { id: uid('mock_'), date: Date.now(), ...m, pct, std: stdScore(cp), cohortPct: cp };
+  const rm = cohortCache[c.id]?.data?.mock; const useReal = rm && rm.n >= 20;
+  const cohortMean = useReal ? rm.mean : 58 + rnd() * 10; const sd = useReal ? rm.sd : 15; const cp = Math.round(ncdf((pct - cohortMean) / sd) * 100);
+  const rec = { id: uid('mock_'), date: Date.now(), ...m, pct, std: stdScore(cp), cohortPct: cp, liveCohort: !!useReal };
+  if (MODE === 'server') outbox.mocks.push({ id: rec.id, childId: c.id, exam: m.exam, correct: m.correct, total: m.total, seconds: Math.round(m.seconds) });
   c.mocks.unshift(rec); c.coins += 150; c.housePoints += 15;
   // Certificates are earned: a mock certificate needs at least 50%.
   const cert = pct >= 50 ? award(c, { type: 'mock', title: `${m.examName} mock exam`, detail: `Scored ${m.correct}/${m.total} (${pct}%) — estimated standardised score ${rec.std}.`, medal: pct >= 85 ? 'Gold' : pct >= 70 ? 'Silver' : 'Bronze' }) : null;
@@ -245,16 +297,28 @@ export function subscribe(f, { tier, cycle, extraSeats, addOns, method }) {
   f.invoices.unshift({ id: 'INV-' + String(1000 + f.invoices.length + 1), date: now, amount: inTrial ? q.oneOff : q.total, desc: `${PLANS[tier].name} plan (${cycle})${f.plan.extraSeats ? ` + ${f.plan.extraSeats} sibling${f.plan.extraSeats > 1 ? 's' : ''}` : ''}${addOns.length ? ' + add-ons' : ''}${inTrial ? ' — first charge after free trial' : ''}`, method: method.label, status: 'Paid' });
   persist(); return q;
 }
+/* Server billing — Stripe Checkout, subscription changes and the customer portal. */
+export async function billingCheckout(choice) { await flush(); return api.call('POST', 'api/billing/checkout', choice); }
+export async function billingChange(choice) { return hydrateFamily(await api.call('POST', 'api/billing/change', choice)); }
+export async function billingCancel() { return hydrateFamily(await api.call('POST', 'api/billing/cancel')); }
+export async function billingResume() { return hydrateFamily(await api.call('POST', 'api/billing/resume')); }
+export async function billingPortal() { return api.call('POST', 'api/billing/portal'); }
+export async function billingSync(sessionId) { return hydrateFamily(await api.call('POST', 'api/billing/sync', sessionId ? { sessionId } : {})); }
+export async function addSeat() { return hydrateFamily(await api.call('POST', 'api/billing/seats')); }
 export function cancelPlan(f) { f.plan.cancelAt = f.plan.renews; f.plan.status = 'cancelling'; persist(); }
 export function resumePlan(f) { f.plan.cancelAt = null; f.plan.status = 'active'; persist(); }
 
 /* ---------------- demo family ---------------- */
 export async function seedDemo() {
   const email = 'demo@studywise.app';
-  if (S.users[email]) { S.session = { email, role: 'parent' }; persist(); return; }
-  await signup({ name: 'Alex Morgan', email, password: 'demo-password' });
-  const f = family(); f.plan = { ...f.plan, tier: 'family', cycle: 'yearly', status: 'active', extraSeats: 1, addOns: ['writing'], method: { type: 'card', label: 'Visa •••• 4242' }, renews: Date.now() + 200 * DAY };
-  f.invoices.push({ id: 'INV-1001', date: Date.now() - 165 * DAY, amount: quote('family', 'yearly', 1, ['writing']).total, desc: 'Family plan (yearly) + 1 sibling + add-ons', method: 'Visa •••• 4242', status: 'Paid' });
+  if (MODE === 'server') {
+    try { await login(email, 'demo-password'); } catch (e) { if (e.status !== 401) throw e; await signup({ name: 'Alex Morgan', email, password: 'demo-password' }); }
+    if (kids().length) return;
+  } else if (S.users[email]) { S.session = { email, role: 'parent' }; persist(); return; }
+  else await signup({ name: 'Alex Morgan', email, password: 'demo-password' });
+  const f = family();
+  if (MODE === 'local') f.plan = { ...f.plan, tier: 'family', cycle: 'yearly', status: 'active', extraSeats: 1, addOns: ['writing'], method: { type: 'card', label: 'Visa •••• 4242' }, renews: Date.now() + 200 * DAY };
+  if (MODE === 'local') f.invoices.push({ id: 'INV-1001', date: Date.now() - 165 * DAY, amount: quote('family', 'yearly', 1, ['writing']).total, desc: 'Family plan (yearly) + 1 sibling + add-ons', method: 'Visa •••• 4242', status: 'Paid' });
   const a = addChild({ name: 'Maya', year: 5, avatar: '🦊', pin: '1234', exams: ['kent'], schools: ['Tonbridge Grammar School'] });
   const b = addChild({ name: 'Leo', year: 4, avatar: '🐼', pin: '', exams: ['universal'], schools: [] });
   const sim = (c, skill, days) => {
@@ -270,6 +334,6 @@ export async function seedDemo() {
   const done = setHomework(a, { title: 'Fractions', topics: ['m-fractions'], setBy: 'parent', dueDays: -2 }); Object.assign(done, { status: 'done', completedAt: done.due - 3600e3, score: 9, total: 10, seconds: 840, withinTime: true });
   setHomework(a, { title: 'Hidden words + analogies', topics: ['v-hidden-words', 'v-analogies'], setBy: 'parent', dueDays: 2, note: 'Do this before football on Thursday please!' });
   addRewardGoal(f, { childId: a.id, title: 'Cinema trip', coins: 1500 });
-  S.session = { email, role: 'parent' }; persist();
+  S.session = { email, role: 'parent' }; persist(); if (MODE === 'server') await flush();
 }
 export const DAYMS = DAY;

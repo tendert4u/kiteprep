@@ -8,11 +8,14 @@ Studywise is a website and installable app (PWA) that works like a school, but o
 ## Run it
 
 ```bash
-npm start            # http://localhost:8080 (zero dependencies, Node 18+)
-npm test             # fuzz-tests all 38 question generators (14,800 questions)
+npm start                 # http://localhost:8080 — website, app, API and SQLite database (Node 22.13+, no installs)
+npm test                  # question generators + 48 end-to-end API/billing checks (fake Stripe)
+npm run stripe:setup      # create/update Stripe products & prices from assets/js/pricing.js
 ```
 
-Or serve the folder with any static host (GitHub Pages, Netlify, S3). Click **"Explore the demo family"** to load a parent (password `demo-password`) with two children: Maya (Year 5, Kent Test, PIN `1234`) and Leo (Year 4, All-Rounder).
+Payments use Stripe. Set `STRIPE_SECRET_KEY` (and `STRIPE_WEBHOOK_SECRET` for webhooks). See [`docs/DEPLOY.md`](docs/DEPLOY.md) for the full set-up and go-live checklist.
+
+Without the server (static hosting or the preview link), the app falls back to a **local demo mode** that stores everything in the browser and simulates payments. Click **"Explore the demo family"** to load a parent (password `demo-password`) with two children: Maya (Year 5, Kent Test, PIN `1234`) and Leo (Year 4, All-Rounder).
 
 ## What's in it
 
@@ -43,17 +46,19 @@ assets/js/store.js          accounts, progress analytics, cohort model, homework
 assets/js/session.js        practice / homework / mock runner
 assets/js/tutor.js          Pip: animated video builder + player
 assets/js/kid.js, parent.js dashboards
-server/server.js            static server + optional Stripe Checkout endpoint
+server/                     API, SQLite database (db.js), Stripe client + webhooks (stripe.js)
+scripts/stripe-setup.js     creates Stripe products/prices/portal from pricing.js
+assets/js/pricing.js        prices shared by site, app and server
 sw.js, manifest.webmanifest offline PWA
 ```
 
-## Going to production
+## Production status
 
-These parts run in **demo mode** today and need a backend before launch:
-
-1. **Accounts and data.** Everything is stored in the browser (`localStorage`). Replace `load()`/`persist()` in `store.js` with an API and database (for example Postgres or Supabase) so progress syncs across devices.
-2. **Payments.** Set `STRIPE_SECRET_KEY` and `STRIPE_PRICE_<SOLO|FAMILY|SIBLING>_<MONTHLY|YEARLY>` and `server/server.js` creates real Stripe Checkout sessions (Apple Pay, Google Pay, PayPal, Bacs Direct Debit and Klarna are enabled in the Stripe dashboard). Add a Stripe webhook to mark subscriptions active.
-3. **Cohort comparison.** `cohort()` currently models each year group and exam cohort deterministically. Replace it with aggregates of real anonymised results once there are users.
-4. **Pip's voice.** This uses the device's built-in text-to-speech with a raised pitch. For a consistent real child voice, record a voice actor or use a licensed child-voice TTS and pre-render the audio per lesson.
-5. **App stores.** The PWA installs from the browser today. To list in the App Store or Google Play, wrap it with Capacitor (`npx cap init`, `npx cap add ios android`).
-6. **Safeguarding and GDPR.** Add a privacy policy, a data-processing agreement, and age-appropriate design code compliance before handling real children's data.
+| Area | Status |
+|---|---|
+| Accounts & database | **Done.** SQLite on the server; scrypt passwords; HttpOnly session cookies; CSRF header check; login throttling; families can only see their own children. |
+| Payments | **Done.** Stripe Checkout (subscriptions, trials, siblings, add-ons, one-off extras), plan changes with proration, cancel/resume, customer portal, signed webhooks, invoices. Tested against Stripe test mode. |
+| Cohort comparison | **Live** from real answers once a topic has 20+ pupils in the same year and exam; estimated until then (the parent dashboard says which). Demo accounts are excluded. |
+| Pip's voice | Uses the device's text-to-speech. For a consistent child voice, record or license one and pre-render lesson audio. |
+| App stores | Installs as a PWA today. For App Store / Google Play, wrap with Capacitor. |
+| Legal | Privacy policy, terms and a UK GDPR / Age Appropriate Design Code review are still needed before launch. |

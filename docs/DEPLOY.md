@@ -1,0 +1,58 @@
+# Deploying Studywise with payments and a database
+
+Studywise runs as one Node server (Node 22.13 or newer, no npm packages) that serves the website and app, stores everything in a SQLite database, and takes payments through Stripe.
+
+## 1. Finish the Stripe account (one-time, in the Stripe dashboard)
+
+1. **Business name:** Settings → Business → Account details → set the business name. Stripe Checkout refuses to open until this is set.
+2. **Payment methods:** Settings → Payments → Payment methods. Turn on Cards, Apple Pay, Google Pay, Link, PayPal, Bacs Direct Debit and Klarna (whichever you want). Checkout shows each parent the ones that suit their device. No code change is needed.
+3. **Products and prices:** already created in the test account by `npm run stripe:setup` (15 prices, matched by lookup key, e.g. `studywise_family_yearly`). Run it again whenever `assets/js/pricing.js` changes; it's safe to repeat. Do the same with your live key before launch.
+4. **Customer portal:** configured by the same script (update card, invoices, cancel at period end).
+5. **Webhook:** Developers → Webhooks → Add endpoint `https://YOUR-DOMAIN/api/stripe/webhook`, with events:
+   `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `invoice.finalized`.
+   Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+   (Plans also sync when a parent returns from Checkout, so the app still works if a webhook is delayed.)
+
+## 2. Host the server
+
+Any host that runs a Node process **with a persistent disk** works (Render, Railway, Fly.io, a VPS). For example, on Render:
+
+- New → Web Service → connect this repository
+- Build command: *(none)* · Start command: `npm start`
+- Add a disk mounted at `/data`
+- Environment: see `.env.example` (`PUBLIC_URL`, `DATABASE_FILE=/data/studywise.db`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`)
+
+HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it automatically.
+
+## 3. Back up the database
+
+The whole database is one file. Back it up daily, for example:
+
+```bash
+node --no-warnings -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync(process.env.DATABASE_FILE).exec(\"VACUUM INTO '/data/backup-$(date +%F).db'\")"
+```
+
+When you outgrow a single server (thousands of concurrent families), move to Postgres. All SQL lives in `server/app.js` and `server/db.js`.
+
+## 4. Go live checklist
+
+- [ ] Business name set, payment methods chosen, Stripe account activated for live payments
+- [ ] `npm run stripe:setup` run with the **live** key
+- [ ] Live webhook endpoint created; live `STRIPE_WEBHOOK_SECRET` set
+- [ ] `PUBLIC_URL` is your https domain
+- [ ] Privacy policy, terms and a children's data (UK GDPR / Age Appropriate Design Code) review done
+- [ ] Daily database backups scheduled
+
+## What's stored where
+
+| Data | Where |
+|---|---|
+| Parent accounts (scrypt-hashed passwords), sessions | `users`, `sessions` |
+| Family, plan, Stripe customer/subscription, reward goals | `families` |
+| Each child's learning record (progress, homework, rewards, certificates, writing) | `children.doc` (JSON) |
+| Every answer (for real cohort comparison) | `answers` |
+| Mock results (for mock percentiles) | `mocks` |
+| Invoices (mirrored from Stripe) | `invoices` |
+| Processed webhook IDs (no double-processing) | `stripe_events` |
+
+Card details never touch Studywise: they're entered on Stripe's own Checkout page.

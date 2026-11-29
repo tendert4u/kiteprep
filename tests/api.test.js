@@ -1,0 +1,129 @@
+// End-to-end API test: real server + real SQLite (in memory) + a fake Stripe API that records every call.
+import http from 'node:http';
+import assert from 'node:assert/strict';
+import { openDb } from '../server/db.js';
+import { signWebhook } from '../server/stripe.js';
+
+/* ---------- fake Stripe ---------- */
+const calls = []; const subs = {}; let n = 0;
+const priceFor = key => ({ id: 'price_' + key, lookup_key: key, unit_amount: 100, currency: 'gbp', recurring: /_(monthly|yearly)$/.test(key) ? { interval: key.endsWith('yearly') ? 'year' : 'month' } : null });
+const stripeSrv = http.createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c; const url = new URL(req.url, 'http://x'); const p = new URLSearchParams(req.method === 'GET' ? url.search : body);
+  calls.push({ method: req.method, path: url.pathname, params: p, auth: req.headers.authorization });
+  const send = o => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+  const path = url.pathname.replace('/v1/', '');
+  if (path === 'prices') return send({ data: p.getAll('lookup_keys[]').concat(p.getAll('lookup_keys[0]'), p.getAll('lookup_keys[1]'), p.getAll('lookup_keys[2]'), p.getAll('lookup_keys[3]'), p.getAll('lookup_keys[4]')).filter(Boolean).map(priceFor) });
+  if (path === 'customers') return send({ id: 'cus_' + (++n) });
+  if (path === 'checkout/sessions' && req.method === 'POST') {
+    const sid = 'cs_test_' + (++n); const subId = 'sub_' + n; const items = [];
+    for (let i = 0; p.has(`line_items[${i}][price]`); i++) { const pr = p.get(`line_items[${i}][price]`).replace('price_', ''); if (/_(monthly|yearly)$/.test(pr)) items.push({ id: 'si_' + (++n), quantity: +p.get(`line_items[${i}][quantity]`), price: priceFor(pr) }); }
+    subs[subId] = { id: subId, status: 'trialing', cancel_at_period_end: false, current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, trial_end: null, items: { data: items }, default_payment_method: { type: 'card', card: { brand: 'visa', last4: '4242' } }, _ref: p.get('client_reference_id'), _customer: p.get('customer') };
+    subs[sid] = subId; return send({ id: sid, url: 'https://checkout.stripe.com/c/pay/' + sid });
+  }
+  if (path.startsWith('checkout/sessions/')) { const sid = path.split('/')[2]; const sub = subs[subs[sid]]; return send({ id: sid, client_reference_id: sub._ref, customer: sub._customer, subscription: sub.id }); }
+  if (path.startsWith('subscriptions/')) {
+    const sub = subs[path.split('/')[1]];
+    if (req.method === 'POST') {
+      if (p.has('cancel_at_period_end')) sub.cancel_at_period_end = p.get('cancel_at_period_end') === 'true';
+      if (p.has('items[0][id]') || p.has('items[0][price]')) { const keep = []; for (let i = 0; p.has(`items[${i}][id]`) || p.has(`items[${i}][price]`); i++) { const id = p.get(`items[${i}][id]`); if (p.get(`items[${i}][deleted]`) === 'true') continue; if (id) { const it = sub.items.data.find(x => x.id === id); it.quantity = +p.get(`items[${i}][quantity]`); keep.push(it); } else keep.push({ id: 'si_' + (++n), quantity: +p.get(`items[${i}][quantity]`), price: priceFor(p.get(`items[${i}][price]`).replace('price_', '')) }); } sub.items.data = keep; }
+    }
+    return send(sub);
+  }
+  if (path === 'invoices') return send({ data: [{ id: 'in_1', number: 'SW-0001', created: Math.floor(Date.now() / 1000), status: 'paid', amount_paid: 2499, amount_due: 2499, hosted_invoice_url: 'https://invoice.stripe.com/i/1', invoice_pdf: null, lines: { data: [{ description: '1 × Studywise Solo plan' }] } }] });
+  if (path === 'billing_portal/sessions') return send({ url: 'https://billing.stripe.com/p/session/test' });
+  res.writeHead(404); res.end('{}');
+});
+await new Promise(r => stripeSrv.listen(0, r));
+process.env.STRIPE_API_BASE = `http://127.0.0.1:${stripeSrv.address().port}`;
+process.env.STRIPE_SECRET_KEY = 'sk_test_fake';
+const WH = 'whsec_test';
+const { createApp } = await import('../server/app.js');
+
+/* ---------- app ---------- */
+const D = openDb(':memory:');
+const app = http.createServer(createApp(D, { webhookSecret: WH, publicUrl: 'http://localhost:9999' }));
+await new Promise(r => app.listen(0, r)); const BASE = `http://127.0.0.1:${app.address().port}`;
+function client() {
+  let cookie = '';
+  return async (method, path, body, headers = {}) => {
+    const r = await fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json', 'X-Studywise': '1', ...(cookie ? { Cookie: cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    let j = null; try { j = await r.json(); } catch { /* */ } return { status: r.status, body: j };
+  };
+}
+let passed = 0; const ok = (cond, msg) => { assert.ok(cond, msg); passed++; console.log('  ✓ ' + msg); };
+const childDoc = (id, name, exams = ['kent'], year = 5) => ({ id, name, year, exams, avatar: '🦊', progress: {}, log: [], homework: [], certificates: [], mocks: [], coins: 0 });
+
+const A = client(), B = client();
+ok((await A('GET', '/api/health')).body.stripe === true, 'health reports Stripe enabled');
+ok((await A('GET', '/api/me')).status === 401, 'not signed in → 401');
+let r = await A('POST', '/api/signup', { name: 'Ann Parent', email: 'Ann@Example.com', password: 'short' }); ok(r.status === 400, 'short password rejected');
+r = await A('POST', '/api/signup', { name: 'Ann Parent', email: 'Ann@Example.com', password: 'correct-horse' }); ok(r.status === 201 && r.body.family.plan.status === 'trial', 'signup creates a family on a 7-day trial');
+ok(r.body.user.email === 'ann@example.com', 'email is normalised');
+ok((await B('POST', '/api/signup', { name: 'X', email: 'ann@example.com', password: 'correct-horse' })).status === 409, 'duplicate email → 409');
+ok((await B('POST', '/api/login', { email: 'ann@example.com', password: 'wrong-pass' })).status === 401, 'wrong password → 401');
+ok((await A('PUT', '/api/family', { rewardGoals: [] }, { 'X-Studywise': '' })).status === 403, 'missing CSRF header → 403');
+ok(D.q('SELECT password_hash h FROM users').get().h.startsWith('scrypt$'), 'passwords stored as scrypt hashes');
+
+ok((await A('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Maya') })).status === 200, 'child saved');
+ok((await A('PUT', '/api/children/c_leo1234', { doc: childDoc('c_leo1234', 'Leo', ['universal'], 4) })).status === 402, 'second child blocked on Solo plan (402)');
+r = await A('POST', '/api/billing/seats'); ok(r.body.family.plan.tier === 'family', 'adding a place during trial moves to Family');
+ok((await A('PUT', '/api/children/c_leo1234', { doc: childDoc('c_leo1234', 'Leo', ['universal'], 4) })).status === 200, 'second child now allowed');
+ok((await A('GET', '/api/me')).body.children.length === 2, 'children returned by /api/me');
+
+// answers + cohort
+const ans = Array.from({ length: 6 }, (_, i) => ({ id: 'a' + i, childId: 'c_maya123', topic: 'm-fractions', correct: i % 2 === 0, seconds: 30, at: Date.now() }));
+ok((await A('POST', '/api/answers', { answers: ans })).body.saved === 6, 'answers stored');
+ok((await A('POST', '/api/answers', { answers: ans })).body.saved === 0, 'answers are idempotent (client ids)');
+r = await A('GET', '/api/cohort?childId=c_maya123'); ok(r.body.topics['m-fractions'].n === 1 && r.body.topics['m-fractions'].mean === 50, 'cohort stats computed from real answers');
+await B('POST', '/api/signup', { name: 'Bo', email: 'bo@example.com', password: 'correct-horse' });
+ok((await B('GET', '/api/cohort?childId=c_maya123')).status === 404, 'another family cannot read this child');
+ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hijack') })).status === 404, 'another family cannot overwrite this child');
+ok((await A('POST', '/api/mocks', { id: 'mock1', childId: 'c_maya123', exam: 'kent', correct: 20, total: 32, seconds: 1500 })).status === 200, 'mock stored');
+
+// billing
+r = await A('POST', '/api/billing/checkout', { tier: 'family', cycle: 'yearly', extraSeats: 1, addOns: ['writing', 'mocks'] });
+ok(r.status === 200 && r.body.url.startsWith('https://checkout.stripe.com/'), 'checkout returns a Stripe Checkout URL');
+const co = calls.find(c => c.path === '/v1/checkout/sessions' && c.method === 'POST').params;
+ok(co.get('mode') === 'subscription' && co.get('line_items[0][price]') === 'price_studywise_family_yearly', 'plan price line item');
+ok(co.get('line_items[1][price]') === 'price_studywise_sibling_yearly' && co.get('line_items[1][quantity]') === '1', 'sibling line item with quantity');
+ok(co.get('line_items[2][price]') === 'price_studywise_addon_writing_yearly' && co.get('line_items[3][price]') === 'price_studywise_addon_mocks', 'recurring and one-off add-ons');
+ok(+co.get('subscription_data[trial_period_days]') >= 6, 'remaining trial days carried into Stripe');
+ok(calls.every(c => c.auth === 'Bearer sk_test_fake'), 'secret key sent only as Bearer auth');
+const sid = r.body.id;
+r = await A('POST', '/api/billing/sync', { sessionId: sid });
+ok(r.body.family.plan.status === 'active' && r.body.family.plan.tier === 'family' && r.body.family.plan.cycle === 'yearly' && r.body.family.plan.extraSeats === 1, 'returning from checkout activates the plan');
+ok(r.body.family.plan.method.label === 'Visa •••• 4242', 'payment method label saved');
+ok(r.body.family.invoices[0].id === 'SW-0001' && r.body.family.invoices[0].amount === 24.99, 'invoices synced from Stripe');
+ok((await B('POST', '/api/billing/sync', { sessionId: sid })).status === 403, 'another family cannot claim this checkout');
+ok((await A('POST', '/api/billing/checkout', { tier: 'solo', cycle: 'monthly' })).status === 409, 'cannot open a second subscription');
+ok((await A('POST', '/api/billing/change', { tier: 'solo', cycle: 'monthly' })).status === 400, 'cannot downgrade below the number of children');
+r = await A('POST', '/api/billing/change', { tier: 'family', cycle: 'yearly', extraSeats: 2, addOns: [] });
+ok(r.body.family.plan.extraSeats === 2 && r.body.family.plan.addOns.length === 0, 'plan change updates sibling quantity and removes add-ons');
+const chg = calls.filter(c => c.method === 'POST' && c.path.startsWith('/v1/subscriptions/')).pop().params; ok(chg.get('proration_behavior') === 'always_invoice', 'changes are prorated and invoiced');
+r = await A('POST', '/api/billing/seats'); ok(r.body.family.plan.extraSeats === 3, 'adding a sibling on a paid plan updates Stripe');
+r = await A('POST', '/api/billing/cancel'); ok(r.body.family.plan.status === 'cancelling', 'cancel → cancels at period end');
+r = await A('POST', '/api/billing/resume'); ok(r.body.family.plan.status === 'active', 'resume works');
+ok((await A('POST', '/api/billing/portal')).body.url.includes('billing.stripe.com'), 'customer portal link');
+
+// webhooks
+const fam = D.q('SELECT * FROM families WHERE stripe_subscription_id IS NOT NULL').get();
+const ev = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', data: { object: { id: fam.stripe_subscription_id, customer: fam.stripe_customer_id, metadata: { family_id: fam.id } } } });
+ok((await A('POST', '/api/stripe/webhook', ev, { 'Stripe-Signature': 't=1,v1=bad', 'X-Studywise': '' })).status === 400, 'webhook with bad signature rejected');
+Object.values(subs).find(s => s.id === fam.stripe_subscription_id).status = 'past_due';
+ok((await A('POST', '/api/stripe/webhook', ev, { 'Stripe-Signature': signWebhook(ev, WH), 'X-Studywise': '' })).status === 200, 'signed webhook accepted');
+ok(D.q('SELECT plan_status s FROM families WHERE id = ?').get(fam.id).s === 'past_due', 'webhook updates plan status');
+ok((await A('POST', '/api/stripe/webhook', ev, { 'Stripe-Signature': signWebhook(ev, WH), 'X-Studywise': '' })).body.duplicate === true, 'duplicate webhook ignored');
+const old = signWebhook(ev, WH, Math.floor(Date.now() / 1000) - 3600);
+ok((await A('POST', '/api/stripe/webhook', ev.replace('evt_1', 'evt_2'), { 'Stripe-Signature': old, 'X-Studywise': '' })).status === 400, 'stale webhook timestamp rejected');
+
+// trial expiry blocks access
+D.q("UPDATE families SET trial_ends = ? WHERE id = (SELECT family_id FROM users WHERE email = 'bo@example.com')").run(Date.now() - 1000);
+ok((await B('GET', '/api/me')).body.family.access === false, 'expired trial → access false');
+ok((await A('GET', '/server/app.js')).status === 404 && (await A('GET', '/package.json')).status === 404, 'server source is not served');
+ok((await A('GET', '/app.html')).status === 200, 'app is served');
+ok((await A('DELETE', '/api/children/c_leo1234')).status === 200, 'child deleted');
+ok((await A('POST', '/api/logout')).status === 200 && (await A('GET', '/api/me')).status === 401, 'logout ends the session');
+
+console.log(`\n${passed} API checks passed`);
+app.close(); stripeSrv.close(); D.close();

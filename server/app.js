@@ -1,0 +1,266 @@
+// Studywise HTTP API + static file server (no framework, no dependencies).
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { familyDoc, examKey } from './db.js';
+import { stripe, stripeEnabled, prices, wantedItems, planFromSubscription, verifyWebhook } from './stripe.js';
+import { PLANS, SIBLING } from '../assets/js/pricing.js';
+
+const scrypt = promisify(_scrypt);
+const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+const DAY = 864e5, SESSION_DAYS = 30, TRIAL_DAYS = 7;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const STATIC_DENY = /^\/(server|scripts|tests|data|node_modules|\.git|docs)(\/|$)|\/\.|package(-lock)?\.json$/;
+const DEMO_EMAIL = 'demo@studywise.app';
+const id = (p = '') => p + randomBytes(9).toString('base64url');
+const sha = s => createHash('sha256').update(s).digest('hex');
+
+class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const bad = (m, s = 400) => { throw new HttpError(s, m); };
+
+async function hashPassword(pw) { const salt = randomBytes(16); const h = await scrypt(pw, salt, 64); return `scrypt$${salt.toString('base64')}$${h.toString('base64')}`; }
+async function checkPassword(pw, stored) { const [, s, h] = stored.split('$'); const got = await scrypt(pw, Buffer.from(s, 'base64'), 64); const want = Buffer.from(h, 'base64'); return got.length === want.length && timingSafeEqual(got, want); }
+
+export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret = process.env.STRIPE_WEBHOOK_SECRET } = {}) {
+  const attempts = new Map(); // ip -> [timestamps] for login throttling
+
+  /* ---------- helpers ---------- */
+  const send = (res, status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); res.end(body === undefined ? '' : JSON.stringify(body)); };
+  async function rawBody(req, limit = 4e6) { let n = 0; const chunks = []; for await (const c of req) { n += c.length; if (n > limit) bad('Request too large', 413); chunks.push(c); } return Buffer.concat(chunks).toString('utf8'); }
+  async function json(req) { const raw = await rawBody(req); try { return raw ? JSON.parse(raw) : {}; } catch { bad('Invalid JSON'); } }
+  const origin = req => publicUrl || `${req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http')}://${req.headers.host}`;
+  const secureCookie = req => (publicUrl || '').startsWith('https') || req.headers['x-forwarded-proto'] === 'https';
+  const cookie = (req, token, maxAge) => `sw_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secureCookie(req) ? '; Secure' : ''}`;
+  function auth(req) {
+    const m = (req.headers.cookie || '').match(/(?:^|;\s*)sw_session=([A-Za-z0-9_-]+)/); if (!m) return null;
+    const s = D.q('SELECT u.*, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha(m[1]));
+    if (!s || s.expires_at < Date.now()) return null; return s;
+  }
+  const need = req => auth(req) || bad('Please log in.', 401);
+  const fam = user => D.q('SELECT * FROM families WHERE id = ?').get(user.family_id);
+  const childOf = (user, cid) => D.q('SELECT * FROM children WHERE id = ? AND family_id = ?').get(cid, user.family_id) || bad('Child not found', 404);
+  const seats = f => PLANS[f.plan_tier].seats + (f.plan_tier === 'family' ? f.extra_seats : 0);
+  async function startSession(req, user) {
+    const token = randomBytes(32).toString('base64url');
+    D.q('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(sha(token), user.id, Date.now(), Date.now() + SESSION_DAYS * DAY);
+    D.q('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+    return cookie(req, token, SESSION_DAYS * 86400);
+  }
+  function me(user) {
+    const f = fam(user);
+    return { user: { email: user.email, name: user.name }, family: familyDoc(D, f, user), children: D.q('SELECT doc FROM children WHERE family_id = ? ORDER BY created_at').all(f.id).map(r => JSON.parse(r.doc)), stripe: stripeEnabled() };
+  }
+  function throttle(ip) { const now = Date.now(); const a = (attempts.get(ip) || []).filter(t => now - t < 15 * 60e3); if (a.length >= 10) bad('Too many attempts. Please wait 15 minutes and try again.', 429); a.push(now); attempts.set(ip, a); }
+
+  /* ---------- billing ---------- */
+  async function ensureCustomer(f, user) {
+    if (f.stripe_customer_id) return f.stripe_customer_id;
+    const c = await stripe('POST', 'customers', { email: user.email, name: f.parent_name, metadata: { family_id: f.id } });
+    D.q('UPDATE families SET stripe_customer_id = ? WHERE id = ?').run(c.id, f.id); return c.id;
+  }
+  async function syncFamily(fid) {
+    const f = D.q('SELECT * FROM families WHERE id = ?').get(fid); if (!f || !f.stripe_customer_id) return;
+    if (f.stripe_subscription_id) {
+      const sub = await stripe('GET', `subscriptions/${f.stripe_subscription_id}`, { expand: ['items.data.price', 'default_payment_method'] });
+      const p = planFromSubscription(sub); const pm = sub.default_payment_method;
+      const label = !pm ? f.payment_label : pm.card ? `${cap(pm.card.wallet?.type?.replace('_', ' ') || pm.card.brand)} •••• ${pm.card.last4}` : pm.bacs_debit ? `Direct Debit ••${pm.bacs_debit.last4}` : cap(pm.type.replace('_', ' '));
+      D.q(`UPDATE families SET plan_tier = ?, plan_cycle = ?, plan_status = ?, extra_seats = ?, add_ons = ?, renews_at = ?, cancel_at = ?, trial_ends = COALESCE(?, trial_ends), payment_label = ?, updated_at = ? WHERE id = ?`)
+        .run(p.tier, p.cycle, p.status, p.extraSeats, JSON.stringify(p.addOns), p.renews, p.cancelAt, p.trialEnds, label || null, Date.now(), f.id);
+      if (p.status === 'cancelled') D.q('UPDATE families SET stripe_subscription_id = NULL WHERE id = ?').run(f.id);
+    }
+    const inv = await stripe('GET', 'invoices', { customer: f.stripe_customer_id, limit: 24 });
+    for (const i of inv.data) {
+      if (i.status === 'draft') continue;
+      const desc = i.lines?.data?.map(l => l.description).filter(Boolean).join(' + ') || i.description || 'Studywise subscription';
+      D.q(`INSERT INTO invoices (id, family_id, number, created_at, amount_pence, description, status, hosted_url, pdf_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET status = excluded.status, amount_pence = excluded.amount_pence, hosted_url = excluded.hosted_url, pdf_url = excluded.pdf_url`)
+        .run(i.id, f.id, i.number, i.created * 1000, i.status === 'paid' ? i.amount_paid : i.amount_due, desc, i.status, i.hosted_invoice_url || null, i.invoice_pdf || null);
+    }
+  }
+  async function changeSubscription(f, choice) {
+    const sub = await stripe('GET', `subscriptions/${f.stripe_subscription_id}`, { expand: ['items.data.price'] });
+    const { recurring, oneOff } = wantedItems(choice); const P = await prices([...recurring, ...oneOff].map(x => x.key));
+    const items = []; const keep = new Set();
+    for (const it of sub.items.data) { const w = recurring.find(x => x.key === it.price.lookup_key); if (w) { keep.add(w.key); items.push({ id: it.id, quantity: w.quantity }); } else items.push({ id: it.id, deleted: true }); }
+    for (const w of recurring) if (!keep.has(w.key)) items.push({ price: P[w.key].id, quantity: w.quantity });
+    await stripe('POST', `subscriptions/${sub.id}`, { items, proration_behavior: 'always_invoice', cancel_at_period_end: false, add_invoice_items: oneOff.map(o => ({ price: P[o.key].id, quantity: 1 })), metadata: { family_id: f.id } });
+    await syncFamily(f.id);
+  }
+  const validChoice = b => ({ tier: PLANS[b.tier] ? b.tier : bad('Unknown plan'), cycle: ['monthly', 'yearly'].includes(b.cycle) ? b.cycle : bad('Unknown billing cycle'), extraSeats: b.tier === 'family' ? Math.max(0, Math.min(SIBLING.max - 2, b.extraSeats | 0)) : 0, addOns: Array.isArray(b.addOns) ? b.addOns.map(String) : [] });
+  const needStripe = () => stripeEnabled() || bad('Payments are not configured on this server (STRIPE_SECRET_KEY is missing).', 503);
+
+  /* ---------- routes ---------- */
+  const routes = {
+    'GET /api/health': () => ({ ok: true, stripe: stripeEnabled(), time: Date.now() }),
+    'POST /api/signup': async (req, res) => {
+      const b = await json(req); throttle(req.socket.remoteAddress);
+      const email = String(b.email || '').trim().toLowerCase(); const name = String(b.name || '').trim().slice(0, 80);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) bad('Please enter a valid email address.');
+      if (!name) bad('Please enter your name.');
+      if (String(b.password || '').length < 8) bad('Please use a password of at least 8 characters.');
+      if (D.q('SELECT 1 FROM users WHERE email = ?').get(email)) bad('An account with that email already exists. Try logging in.', 409);
+      const fid = id('f_'), uid = id('u_'), now = Date.now(), demo = email === DEMO_EMAIL ? 1 : 0;
+      const pwHash = await hashPassword(String(b.password));
+      D.tx(() => {
+        D.q('INSERT INTO families (id, parent_name, created_at, is_demo, plan_tier, plan_cycle, plan_status, trial_ends, renews_at, extra_seats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(fid, name, now, demo, demo ? 'family' : 'solo', demo ? 'yearly' : 'monthly', demo ? 'active' : 'trial', now + TRIAL_DAYS * DAY, demo ? now + 200 * DAY : now + TRIAL_DAYS * DAY, demo ? 1 : 0);
+        D.q('INSERT INTO users (id, email, name, password_hash, family_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(uid, email, name, pwHash, fid, now);
+      });
+      const user = D.q('SELECT * FROM users WHERE id = ?').get(uid);
+      send(res, 201, me(user), { 'Set-Cookie': await startSession(req, user) });
+    },
+    'POST /api/login': async (req, res) => {
+      const b = await json(req); throttle(req.socket.remoteAddress);
+      const user = D.q('SELECT * FROM users WHERE email = ?').get(String(b.email || '').trim().toLowerCase());
+      if (!user || !(await checkPassword(String(b.password || ''), user.password_hash))) bad('That email and password don\'t match an account.', 401);
+      attempts.delete(req.socket.remoteAddress);
+      send(res, 200, me(user), { 'Set-Cookie': await startSession(req, user) });
+    },
+    'POST /api/logout': (req, res) => { const m = (req.headers.cookie || '').match(/sw_session=([A-Za-z0-9_-]+)/); if (m) D.q('DELETE FROM sessions WHERE token_hash = ?').run(sha(m[1])); send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) }); },
+    'POST /api/verify-password': async req => { const u = need(req); const b = await json(req); if (!(await checkPassword(String(b.password || ''), u.password_hash))) bad('That password isn\'t right.', 401); return { ok: true }; },
+    'GET /api/me': req => me(need(req)),
+    'PUT /api/family': async req => {
+      const u = need(req); const b = await json(req);
+      if (Array.isArray(b.rewardGoals)) D.q('UPDATE families SET reward_goals = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(b.rewardGoals.slice(0, 50)), Date.now(), u.family_id);
+      if (b.parentName) D.q('UPDATE families SET parent_name = ? WHERE id = ?').run(String(b.parentName).slice(0, 80), u.family_id);
+      return { family: familyDoc(D, fam(u), u) };
+    },
+    'PUT /api/children/:id': async (req, res, [cid]) => {
+      const u = need(req); const b = await json(req); const doc = b.doc; const f = fam(u);
+      if (!doc || doc.id !== cid || !/^c_[A-Za-z0-9_-]{4,40}$/.test(cid)) bad('Invalid child record');
+      const name = String(doc.name || '').trim().slice(0, 30) || bad('Child needs a name'); const year = Math.max(1, Math.min(8, doc.year | 0));
+      doc.familyId = f.id; const now = Date.now(); const existing = D.q('SELECT family_id FROM children WHERE id = ?').get(cid);
+      if (existing && existing.family_id !== f.id) bad('Child not found', 404);
+      if (!existing) {
+        const n = D.q('SELECT COUNT(*) n FROM children WHERE family_id = ?').get(f.id).n;
+        if (n >= seats(f)) bad(`Your plan has ${seats(f)} child place${seats(f) > 1 ? 's' : ''}. Add a sibling place first.`, 402);
+        D.q('INSERT INTO children (id, family_id, name, year, exam_key, doc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(cid, f.id, name, year, examKey(doc.exams), JSON.stringify(doc), now, now);
+      } else D.q('UPDATE children SET name = ?, year = ?, exam_key = ?, doc = ?, updated_at = ? WHERE id = ?').run(name, year, examKey(doc.exams), JSON.stringify(doc), now, cid);
+      return { ok: true, updatedAt: now };
+    },
+    'DELETE /api/children/:id': (req, res, [cid]) => { const u = need(req); childOf(u, cid); D.q('DELETE FROM children WHERE id = ?').run(cid); return { ok: true }; },
+    'POST /api/answers': async req => {
+      const u = need(req); const b = await json(req); const list = Array.isArray(b.answers) ? b.answers.slice(0, 500) : []; let saved = 0;
+      const kids = new Map(D.q('SELECT id, year, exam_key FROM children WHERE family_id = ?').all(u.family_id).map(k => [k.id, k]));
+      D.tx(() => { for (const a of list) { const k = kids.get(a.childId); if (!k || typeof a.topic !== 'string') continue;
+        const r = D.q('INSERT OR IGNORE INTO answers (child_id, topic, correct, seconds, answered_at, year, exam_key, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(k.id, a.topic.slice(0, 40), a.correct ? 1 : 0, Math.max(0, Math.min(3600, +a.seconds || 0)), +a.at || Date.now(), k.year, k.exam_key, String(a.id || id('a_'))); saved += r.changes; } });
+      return { saved };
+    },
+    'POST /api/mocks': async req => {
+      const u = need(req); const b = await json(req); const k = childOf(u, b.childId);
+      D.q('INSERT OR IGNORE INTO mocks (id, child_id, exam, exam_key, year, correct, total, pct, seconds, taken_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(String(b.id), k.id, String(b.exam), k.exam_key, k.year, b.correct | 0, Math.max(1, b.total | 0), Math.round((b.correct | 0) / Math.max(1, b.total | 0) * 1000) / 10, +b.seconds || 0, Date.now());
+      return { ok: true };
+    },
+    // Real cohort statistics: other children (not demo accounts) in the same school year preparing for the same exam.
+    'GET /api/cohort': (req, res, _, url) => {
+      const u = need(req); const k = childOf(u, url.searchParams.get('childId'));
+      const rows = D.q(`SELECT a.topic, a.child_id, AVG(a.correct) * 100 acc, AVG(a.seconds) secs, COUNT(*) n FROM answers a JOIN children c ON c.id = a.child_id JOIN families f ON f.id = c.family_id
+        WHERE a.exam_key = ? AND a.year = ? AND f.is_demo = 0 AND a.answered_at > ? GROUP BY a.topic, a.child_id HAVING COUNT(*) >= 5`).all(k.exam_key, k.year, Date.now() - 365 * DAY);
+      const topics = {};
+      for (const r of rows) (topics[r.topic] ||= []).push(r);
+      const out = {}; for (const [t, list] of Object.entries(topics)) { const accs = list.map(r => r.acc); const mean = accs.reduce((a, b) => a + b, 0) / accs.length; const sd = Math.sqrt(accs.reduce((a, b) => a + (b - mean) ** 2, 0) / accs.length) || 12;
+        out[t] = { n: list.length, mean: Math.round(mean), sd: Math.max(6, Math.round(sd)), time: Math.round(list.reduce((a, r) => a + r.secs, 0) / list.length) }; }
+      const m = D.q(`SELECT COUNT(*) n, AVG(pct) mean, AVG(pct * pct) sq FROM mocks m JOIN children c ON c.id = m.child_id JOIN families f ON f.id = c.family_id WHERE m.exam_key = ? AND m.year = ? AND f.is_demo = 0`).get(k.exam_key, k.year);
+      const size = D.q(`SELECT COUNT(DISTINCT c.id) n FROM children c JOIN families f ON f.id = c.family_id WHERE c.exam_key = ? AND c.year = ? AND f.is_demo = 0`).get(k.exam_key, k.year).n;
+      return { examKey: k.exam_key, year: k.year, size, topics: out, mock: m.n ? { n: m.n, mean: m.mean, sd: Math.max(8, Math.sqrt(Math.max(0, m.sq - m.mean * m.mean))) } : null, minChildren: 20 };
+    },
+    'POST /api/billing/checkout': async req => {
+      needStripe(); const u = need(req); const f = fam(u); const choice = validChoice(await json(req));
+      if (f.is_demo) bad('The demo family can\'t buy a plan. Create your own account to subscribe.', 403);
+      if (f.stripe_subscription_id && f.plan_status !== 'cancelled') bad('You already have a subscription. Change it from Plan & billing.', 409);
+      const n = D.q('SELECT COUNT(*) n FROM children WHERE family_id = ?').get(f.id).n;
+      if (PLANS[choice.tier].seats + choice.extraSeats < n) bad(`You have ${n} children: choose a plan with enough places.`);
+      const { recurring, oneOff } = wantedItems(choice); const P = await prices([...recurring, ...oneOff].map(x => x.key));
+      const trialDays = f.plan_status === 'trial' ? Math.floor((f.trial_ends - Date.now()) / DAY) : 0;
+      const s = await stripe('POST', 'checkout/sessions', {
+        mode: 'subscription', customer: await ensureCustomer(f, u), client_reference_id: f.id,
+        line_items: [...recurring, ...oneOff].map(x => ({ price: P[x.key].id, quantity: x.quantity })),
+        subscription_data: { metadata: { family_id: f.id }, ...(trialDays >= 1 ? { trial_period_days: trialDays } : {}) },
+        metadata: { family_id: f.id }, allow_promotion_codes: true, billing_address_collection: 'auto', customer_update: { address: 'auto', name: 'auto' },
+        success_url: `${origin(req)}/app.html#/parent/billing?checkout={CHECKOUT_SESSION_ID}`, cancel_url: `${origin(req)}/app.html#/parent/billing?checkout=cancelled`
+      });
+      return { url: s.url, id: s.id };
+    },
+    'POST /api/billing/sync': async req => {
+      const u = need(req); const b = await json(req); const f = fam(u);
+      if (stripeEnabled() && b.sessionId) {
+        const s = await stripe('GET', `checkout/sessions/${encodeURIComponent(b.sessionId)}`);
+        if (s.client_reference_id !== f.id) bad('That checkout belongs to another account.', 403);
+        if (s.subscription) D.q('UPDATE families SET stripe_subscription_id = ?, stripe_customer_id = ? WHERE id = ?').run(s.subscription, s.customer, f.id);
+      }
+      if (stripeEnabled()) await syncFamily(f.id);
+      return me(u);
+    },
+    'POST /api/billing/change': async req => {
+      needStripe(); const u = need(req); const f = fam(u); const choice = validChoice(await json(req));
+      if (!f.stripe_subscription_id) bad('No subscription yet. Choose a plan to start one.', 409);
+      const n = D.q('SELECT COUNT(*) n FROM children WHERE family_id = ?').get(f.id).n;
+      if (PLANS[choice.tier].seats + choice.extraSeats < n) bad(`You have ${n} children: choose a plan with enough places.`);
+      await changeSubscription(f, choice); return me(u);
+    },
+    // Add a child place: free while in trial (charged when the plan starts), pro rata on an active subscription.
+    'POST /api/billing/seats': async req => {
+      const u = need(req); const f = fam(u);
+      const next = f.plan_tier === 'solo' ? { tier: 'family', extraSeats: 0 } : { tier: 'family', extraSeats: f.extra_seats + 1 };
+      if (PLANS.family.seats + next.extraSeats > SIBLING.max) bad(`The Family plan allows up to ${SIBLING.max} children.`);
+      if (f.stripe_subscription_id && f.plan_status !== 'cancelled') { needStripe(); await changeSubscription(f, { ...next, cycle: f.plan_cycle, addOns: JSON.parse(f.add_ons).filter(a => ['tutor', 'writing', 'interview'].includes(a)) }); }
+      else D.q('UPDATE families SET plan_tier = ?, extra_seats = ? WHERE id = ?').run(next.tier, next.extraSeats, f.id);
+      return me(u);
+    },
+    'POST /api/billing/cancel': async req => { needStripe(); const u = need(req); const f = fam(u); if (!f.stripe_subscription_id) bad('No subscription to cancel.', 409); await stripe('POST', `subscriptions/${f.stripe_subscription_id}`, { cancel_at_period_end: true }); await syncFamily(f.id); return me(u); },
+    'POST /api/billing/resume': async req => { needStripe(); const u = need(req); const f = fam(u); if (!f.stripe_subscription_id) bad('No subscription to resume.', 409); await stripe('POST', `subscriptions/${f.stripe_subscription_id}`, { cancel_at_period_end: false }); await syncFamily(f.id); return me(u); },
+    'POST /api/billing/portal': async req => {
+      needStripe(); const u = need(req); const f = fam(u); if (!f.stripe_customer_id) bad('Choose a plan first.', 409);
+      const s = await stripe('POST', 'billing_portal/sessions', { customer: f.stripe_customer_id, return_url: `${origin(req)}/app.html#/parent/billing?checkout=portal` });
+      return { url: s.url };
+    },
+    'POST /api/stripe/webhook': async (req, res) => {
+      const raw = await rawBody(req, 1e6);
+      if (!verifyWebhook(raw, req.headers['stripe-signature'], webhookSecret)) return send(res, 400, { error: 'Bad signature' });
+      const ev = JSON.parse(raw);
+      if (D.q('SELECT 1 FROM stripe_events WHERE id = ?').get(ev.id)) return send(res, 200, { duplicate: true });
+      const o = ev.data.object; let fid = o.metadata?.family_id || o.client_reference_id;
+      if (ev.type === 'checkout.session.completed' && o.subscription && fid) D.q('UPDATE families SET stripe_subscription_id = ?, stripe_customer_id = ? WHERE id = ?').run(o.subscription, o.customer, fid);
+      if (!fid && o.customer) fid = D.q('SELECT id FROM families WHERE stripe_customer_id = ?').get(o.customer)?.id;
+      if (ev.type === 'customer.subscription.created' && fid && o.id) D.q('UPDATE families SET stripe_subscription_id = COALESCE(stripe_subscription_id, ?) WHERE id = ?').run(o.id, fid);
+      if (fid && /^(checkout\.session\.completed|customer\.subscription\.|invoice\.)/.test(ev.type) && stripeEnabled()) await syncFamily(fid);
+      D.q('INSERT INTO stripe_events (id, type, received_at) VALUES (?, ?, ?)').run(ev.id, ev.type, Date.now());
+      return send(res, 200, { received: true });
+    }
+  };
+  const compiled = Object.entries(routes).map(([k, fn]) => { const [method, path] = k.split(' '); return { method, re: new RegExp('^' + path.replace(/:[a-z]+/g, '([^/]+)') + '$'), fn }; });
+
+  async function serveStatic(req, res, url) {
+    let p = decodeURIComponent(url.pathname); if (p.endsWith('/')) p += 'index.html';
+    if (STATIC_DENY.test(p)) { res.writeHead(404); return res.end('Not found'); }
+    const file = normalize(join(ROOT, p)); if (!file.startsWith(ROOT + sep)) { res.writeHead(403); return res.end(); }
+    try {
+      const data = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': extname(file) === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=300',
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com" });
+      res.end(data);
+    } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); }
+  }
+
+  return async function handler(req, res) {
+    const url = new URL(req.url, 'http://local');
+    try {
+      if (!url.pathname.startsWith('/api/')) return await serveStatic(req, res, url);
+      const r = compiled.find(c => c.method === req.method && c.re.test(url.pathname)); if (!r) bad('Not found', 404);
+      // CSRF guard: browsers can't send this header cross-site without a CORS preflight, which we never allow.
+      if (req.method !== 'GET' && url.pathname !== '/api/stripe/webhook' && req.headers['x-studywise'] !== '1') bad('Missing request header', 403);
+      const out = await r.fn(req, res, url.pathname.match(r.re).slice(1).map(decodeURIComponent), url);
+      if (!res.headersSent && out !== undefined) send(res, 200, out);
+    } catch (e) {
+      const status = e.status && e.status < 600 ? (e instanceof HttpError ? e.status : 502) : 500;
+      if (status >= 500) console.error(new Date().toISOString(), req.method, url.pathname, e.stripe ? `Stripe: ${e.stripe.message}` : e);
+      if (!res.headersSent) send(res, status, { error: e instanceof HttpError ? e.message : status === 502 ? 'We couldn\'t complete that with our payment provider. You have not been charged. Please try again in a few minutes, or contact us if it keeps happening.' : 'Something went wrong on our side. Please try again.' });
+    }
+  };
+}
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;

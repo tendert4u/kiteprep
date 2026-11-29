@@ -1,7 +1,7 @@
 // Marketing site: renders exams, syllabus, pricing and outcomes from the same data the app uses.
 import { SYLLABUS } from './data/syllabus.js';
 import { EXAMS, SUBJECTS, LEARNING_OUTCOMES } from './data/exams.js';
-import { PLANS, SIBLING, ADDONS, PAY_METHODS, money, seedDemo } from './store.js';
+import { PLANS, SIBLING, ADDONS, PAY_METHODS, money, seedDemo, init } from './store.js';
 import { lessonVideo, playVideo } from './tutor.js';
 import { question, TOPICS } from './data/syllabus.js';
 import { esc } from './util.js';
@@ -21,7 +21,7 @@ $('#addons').innerHTML = ADDONS.map(a => `<div class="addon static"><span><b>${a
 $('#paymethods').innerHTML = PAY_METHODS.map(p => `<span class="paychip">${p.name}</span>`).join('');
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-demo-video]'); if (b) { const t = TOPICS[b.dataset.demoVideo]; const q = question(t.id, 1); q.visualHtml = q.visual || ''; if (q.pics) q.answerLabel = 'the figure shown'; playVideo(lessonVideo(t, q), { title: `${t.title} — sample lesson` }); }
-  const d = e.target.closest('[data-try-demo]'); if (d) { e.preventDefault(); seedDemo().then(() => { location.href = 'app.html#/parent'; }); }
+  const d = e.target.closest('[data-try-demo]'); if (d) { e.preventDefault(); init().then(seedDemo).then(() => { location.href = 'app.html#/parent'; }).catch(x => alert(x.message)); }
 });
 const y = $('#year'); if (y) y.textContent = new Date().getFullYear();
 try { const t = localStorage.getItem('studywise:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }

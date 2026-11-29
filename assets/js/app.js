@@ -25,7 +25,7 @@ function authPage(mode = 'login') {
     ${mode === 'signup' ? '<label class="chk"><input type="checkbox" required> I agree to the terms and privacy policy. My child\'s data is never sold or shown to other families.</label>' : ''}<p class="err" hidden></p><button class="btn primary big-btn">${mode === 'signup' ? 'Create parent account' : 'Log in'}</button></form>
     <p class="muted sm">Children sign in through the parent account, with an optional PIN, so there are no child emails or passwords to remember.</p></section></main>`;
   bindTop();
-  $('[data-demo]').onclick = async () => { await st.seedDemo(); toast('👋 Welcome to the demo family: Maya (Kent Test) and Leo (All-Rounder)'); go('#/parent'); };
+  $('[data-demo]').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Loading the demo…'; try { await st.seedDemo(); } catch (x) { e.target.disabled = false; e.target.textContent = '✨ Explore the demo family'; return toast(x.message, 'bad'); } toast('👋 Welcome to the demo family: Maya (Kent Test) and Leo (All-Rounder)'); go('#/parent'); };
   $('[data-auth]').onsubmit = async e => { e.preventDefault(); const d = new FormData(e.target); const err = $('.err', e.target);
     try { if (mode === 'signup') { await st.signup({ name: d.get('name'), email: d.get('email'), password: d.get('password') }); toast('🎉 Account created: now add your child'); go('#/parent/add'); } else { await st.login(d.get('email'), d.get('password')); go('#/parent'); } }
     catch (x) { err.hidden = false; err.textContent = x.message; } };
@@ -33,7 +33,7 @@ function authPage(mode = 'login') {
 
 function bindTop() {
   const t = document.querySelector('[data-theme]'); if (t) t.onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('studywise:theme', r.dataset.theme); } catch (e) { /* ignore */ } };
-  const l = document.querySelector('[data-logout]'); if (l) l.onclick = () => { st.logout(); go('#/login'); };
+  const l = document.querySelector('[data-logout]'); if (l) l.onclick = async () => { await st.logout(); go('#/login'); };
   const p = document.querySelector('[data-parent]'); if (p) p.onclick = parentGate;
   document.querySelectorAll('[data-kid]').forEach(b => b.onclick = () => enterAs(b.dataset.kid));
 }
@@ -42,12 +42,13 @@ function bindTop() {
 function parentGate() {
   const m = modal(`<h2>👤 Grown-ups only</h2><p class="muted">Enter the parent account password to leave the pupil area.</p><form class="form" data-g><label>Password<input type="password" autocomplete="current-password" required></label><p class="err" hidden></p><button class="btn primary">Continue</button></form>`);
   m.el.querySelector('[data-g]').onsubmit = async e => { e.preventDefault();
-    try { await st.login(st.me().email, m.el.querySelector('input').value); m.close(); go('#/parent'); }
+    try { await st.verifyParent(m.el.querySelector('input').value); st.exitChild(); m.close(); go('#/parent'); }
     catch (x) { const er = m.el.querySelector('.err'); er.hidden = false; er.textContent = 'That password isn\'t right.'; } };
 }
 
-function route() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean); const [a, b, c, d] = parts;
+async function route() {
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?'); const params = new URLSearchParams(query);
+  const parts = path.split('/').filter(Boolean); const [a, b, c, d] = parts;
   // Leaving a page closes any open dialog or video and stops Pip talking.
   document.querySelectorAll('.modal, .vmodal').forEach(m => m.remove()); document.body.classList.remove('noscroll');
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -59,9 +60,9 @@ function route() {
     app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
     switch (b) {
       case 'subjects': return kidSubjects(m, kid, c);
-      case 'topic': return kidTopic(m, kid, c);
+      case 'topic': await st.loadCohort(kid); return kidTopic(m, kid, c);
       case 'homework': return kidHomework(m, kid, c);
-      case 'mocks': return kidMocks(m, kid, c);
+      case 'mocks': await st.loadCohort(kid); return kidMocks(m, kid, c);
       case 'rewards': return kidRewards(m, kid);
       case 'certificates': return kidCerts(m, kid);
       case 'writing': return kidWriting(m, kid);
@@ -70,13 +71,23 @@ function route() {
   }
   if (kid) return go('#/kid');
   app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
-  if (a === 'parent' && b === 'child') return childReport(m, c, d || 'overview');
+  if (a === 'parent' && b === 'child') { await st.loadCohort(st.child(c)); return childReport(m, c, d || 'overview'); }
   if (a === 'parent' && b === 'add') return addChildPage(m);
-  if (a === 'parent' && b === 'billing') return billing(m);
+  if (a === 'parent' && b === 'billing') return billing(m, params);
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');
+  await Promise.all(st.kids().map(k => st.loadCohort(k)));
+  if (location.hash.replace(/\?.*/, '') !== '#/parent') return;
   return parentHome(m);
 }
 try { const t = localStorage.getItem('studywise:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }
+// Background sync notices (server mode)
+let lastSyncErr = 0;
+window.addEventListener('studywise:sync', e => {
+  const d = e.detail;
+  if (d.type === 'rejected') toast(d.message, 'bad');
+  if (d.type === 'signedout') { toast('Your session has ended. Please log in again.'); go('#/login'); }
+  if (d.type === 'error' && Date.now() - lastSyncErr > 60e3) { lastSyncErr = Date.now(); toast(d.offline ? '📴 Offline: your work is saved and will sync later.' : 'Couldn\'t save to the server. Retrying…', 'bad'); }
+});
 window.addEventListener('hashchange', route);
-route();
+st.init().then(route).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>Studywise couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

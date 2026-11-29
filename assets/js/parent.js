@@ -10,7 +10,9 @@ const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">
 export function parentHome(root) {
   const f = st.family(); const kids = st.kids(); const p = f.plan; const trialLeft = Math.ceil((p.trialEnds - Date.now()) / st.DAYMS);
   root.innerHTML = `${nav('home')}
-  ${p.status === 'trial' ? `<div class="banner"><div><b>🎁 Free trial: ${Math.max(0, trialLeft)} day${trialLeft === 1 ? '' : 's'} left.</b> No card needed until you choose a plan. We'll email you 3 days before any charge.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
+  ${p.status === 'trial' && f.access !== false ? `<div class="banner"><div><b>🎁 Free trial: ${Math.max(0, trialLeft)} day${trialLeft === 1 ? '' : 's'} left.</b> No card needed until you choose a plan. We'll email you 3 days before any charge.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
+  ${f.access === false ? `<div class="banner bad-banner"><div><b>Your free trial has ended.</b> Choose a plan to unlock your children's school again. All their progress is saved.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
+  ${p.status === 'past_due' ? `<div class="banner bad-banner"><div><b>Your last payment didn't go through.</b> Please update your payment details to keep access.</div><a class="btn primary sm" href="#/parent/billing">Update payment</a></div>` : ''}
   ${p.status === 'cancelling' ? `<div class="banner"><div>Your plan is cancelled and stays active until <b>${date(p.cancelAt)}</b>. You won't be charged again.</div><a class="btn sm" href="#/parent/billing">Undo</a></div>` : ''}
   <div class="page-h"><p class="eyebrow">Parent dashboard</p><h1>Hello, ${esc(f.parentName.split(' ')[0])} 👋</h1><p class="muted">Every child's progress, homework and how they compare with children of the same age sitting the same exam.</p></div>
   ${kids.length ? `<div class="kidcards">${kids.map(c => kidCard(c)).join('')}</div>` : `<div class="card empty"><h3>Add your first child</h3><p class="muted">Tell us their year group and target schools, and we'll build their personalised 11+ plan.</p><a class="btn primary" href="#/parent/add">Add a child</a></div>`}
@@ -26,6 +28,7 @@ function kidCard(c) {
 }
 export function enterAs(id) {
   const c = st.child(id);
+  if (st.family().access === false) return toast('The free trial has ended. Choose a plan in Plan & billing to open the school again.', 'bad');
   if (!c.pin) { st.enterChild(id); return go('#/kid'); }
   const m = modal(`<h2>${c.avatar} ${esc(c.name)}'s PIN</h2><form class="form" data-f><label>4-digit PIN<input inputmode="numeric" maxlength="4" pattern="\\d{4}" required autocomplete="off"></label><p class="err" hidden></p><button class="btn primary">Enter</button></form>`);
   m.el.querySelector('[data-f]').onsubmit = e => { e.preventDefault(); try { st.enterChild(id, m.el.querySelector('input').value); m.close(); go('#/kid'); } catch (err) { const p = m.el.querySelector('.err'); p.hidden = false; p.textContent = err.message; } };
@@ -64,11 +67,17 @@ function syllabus(T, c, pr) {
 }
 function compare(T, c, pr) {
   const co = st.cohortOverall(c); const rows = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id), k: st.cohort(c, t.id) }));
-  T.innerHTML = `<section class="card"><h3>How ${esc(c.name)} compares</h3><p class="muted">Compared with Studywise pupils in <b>Year ${c.year}</b> preparing for <b>${esc(pr.name)}</b>. All comparison data is anonymous. No child's name or school is ever shown to other families.</p>
+  T.innerHTML = `<section class="card"><h3>How ${esc(c.name)} compares</h3><p class="muted">Compared with Studywise pupils in <b>Year ${c.year}</b> preparing for <b>${esc(pr.name)}</b>. All comparison data is anonymous. No child's name or school is ever shown to other families.</p>${cohortNote(c)}
   ${co ? `<div class="vd">${ring(co.pct, { size: 96, label: co.pct + 'th' })}<div><b class="big">${co.pct >= 90 ? 'Top 10%' : co.pct >= 75 ? 'Above average' : co.pct >= 40 ? 'In line with peers' : 'Below average so far'}</b><p class="muted">Average percentile across practised topics, from about ${co.size.toLocaleString()} pupils in this cohort. Estimated standardised score: <b>${st.stdScore(co.pct)}</b>.</p>${percentileBar(co.pct)}</div></div>` : '<p>Comparisons appear once a few questions have been answered.</p>'}</section>
   <section class="card"><h3>Topic-by-topic comparison</h3><div class="scrollx"><table class="ptable"><thead><tr><th>Topic</th><th class="num">${esc(c.name)} accuracy</th><th class="num">Cohort average</th><th class="num">${esc(c.name)} speed</th><th class="num">Cohort speed</th><th class="num">Percentile</th><th>Band</th></tr></thead><tbody>
   ${rows.map(({ t, x, k }) => `<tr class="s-${t.subject}"><td><span class="sdot"></span> ${t.title}</td><td class="num">${x.answered ? x.acc + '%' : '—'}</td><td class="num">${k.mean}%</td><td class="num">${x.answered ? x.avgTime + 's' : '—'}</td><td class="num">${k.time}s</td><td class="num"><b>${k.pct ?? '—'}</b></td><td>${x.answered ? `<span class="chip ${k.pct >= 75 ? 'c-good' : k.pct >= 40 ? 'c-prog' : 'c-warn'}">${k.band}</span>` : '—'}</td></tr>`).join('')}
   </tbody></table></div><p class="muted sm">Cohort figures update as more pupils in the same year group and exam complete each topic. Percentiles are only shown once your child has answered questions in that topic.</p></section>`;
+}
+function cohortNote(c) {
+  if (!st.serverMode()) return '<p class="chip c-new">Demo data: comparisons are modelled in this preview.</p>';
+  const src = st.cohortSource(c);
+  return src.live ? `<p class="chip c-good">Live data: ${src.liveTopics} topic${src.liveTopics > 1 ? 's' : ''} compared with real pupils (${src.size.toLocaleString()} in this cohort).</p>`
+    : `<p class="chip c-warn">This cohort has ${src.size} pupil${src.size === 1 ? '' : 's'} so far. Live comparisons start at ${src.min} per topic; until then figures are estimated.</p>`;
 }
 const percentileBar = p => `<div class="pctbar" aria-label="Percentile ${p}"><div class="pz"><span>Below</span><span>Average</span><span>Above</span><span>Top 10%</span></div><div class="ptrack"><i style="left:${p}%"></i></div></div>`;
 
@@ -110,7 +119,7 @@ function certificates(T, c) {
 function settings(T, c) {
   T.innerHTML = `<section class="card">${childForm(c)}</section><section class="card danger-zone"><h3>Remove child</h3><p class="muted sm">This deletes ${esc(c.name)}'s progress permanently.</p><button class="btn danger sm" data-del>Remove ${esc(c.name)}</button></section>`;
   bindChildForm(T, c);
-  $('[data-del]', T).onclick = () => ask(`This permanently deletes ${c.name}'s progress, homework, rewards and certificates.`, { title: `Remove ${c.name}?`, ok: 'Remove permanently', danger: true }).then(y => { if (y) { st.removeChild(c.id); toast('Removed'); go('#/parent'); } });
+  $('[data-del]', T).onclick = () => ask(`This permanently deletes ${c.name}'s progress, homework, rewards and certificates.`, { title: `Remove ${c.name}?`, ok: 'Remove permanently', danger: true }).then(async y => { if (!y) return; try { await st.removeChild(c.id); toast('Removed'); go('#/parent'); } catch (e) { toast(e.message, 'bad'); } });
 }
 
 /* ---------- add / edit child ---------- */
@@ -146,7 +155,12 @@ function siblingUpsell(data) {
   const add = fromSolo ? `Move to the <b>Family plan</b> (${st.money(st.PLANS.family[cyc])}/${cyc === 'yearly' ? 'year' : 'month'}, includes 2 children)` : `Add a sibling for <b>${st.money(st.SIBLING[cyc])}/${cyc === 'yearly' ? 'year' : 'month'}</b>`;
   const m = modal(`<h2>Add ${esc(data.name)} to your family</h2><p>Your plan has ${st.seatInfo().seats} child place${st.seatInfo().seats > 1 ? 's' : ''}, and ${st.seatInfo().seats > 1 ? 'they are' : 'it is'} all in use.</p><p>${add}. ${p.status === 'trial' ? 'You won\'t be charged until your free trial ends.' : 'We\'ll charge the difference pro rata today.'}</p><div class="cta"><button class="btn primary" data-yes>Confirm & add ${esc(data.name)}</button><button class="btn" data-no>Cancel</button></div>`);
   m.el.querySelector('[data-no]').onclick = m.close;
-  m.el.querySelector('[data-yes]').onclick = () => {
+  m.el.querySelector('[data-yes]').onclick = async e => {
+    if (st.serverMode()) {
+      e.target.disabled = true; e.target.textContent = 'Adding a place…';
+      try { await st.addSeat(); } catch (x) { e.target.disabled = false; e.target.textContent = `Confirm & add ${data.name}`; return toast(x.message, 'bad'); }
+      const k = st.addChild(data); m.close(); toast(`🎉 ${esc(k.name)} added to your family`); return go('#/parent/child/' + k.id);
+    }
     if (fromSolo) p.tier = 'family'; else { if (p.extraSeats >= st.SIBLING.max) { toast('Maximum family size reached', 'bad'); return; } p.extraSeats++; }
     if (p.status !== 'trial') f.invoices.unshift({ id: 'INV-' + (1001 + f.invoices.length), date: Date.now(), amount: fromSolo ? st.PLANS.family[cyc] - st.PLANS.solo[cyc] : st.SIBLING[cyc], desc: fromSolo ? 'Upgrade to Family plan (pro rata)' : `Sibling seat for ${data.name} (pro rata)`, method: p.method ? p.method.label : '—', status: 'Paid' });
     st.persist(); const k = st.addChild(data); m.close(); toast(`🎉 ${esc(k.name)} added to your family`); go('#/parent/child/' + k.id);
@@ -154,20 +168,29 @@ function siblingUpsell(data) {
 }
 
 /* ---------- billing ---------- */
-export function billing(root) {
-  const f = st.family(); const p = f.plan; const s = st.seatInfo();
+export async function billing(root, params = new URLSearchParams()) {
+  const ck = params.get('checkout');
+  if (ck && st.serverMode()) {
+    history.replaceState(null, '', '#/parent/billing');
+    root.innerHTML = `${nav('billing')}<div class="card"><p>Updating your plan…</p></div>`;
+    try { await st.billingSync(ck.startsWith('cs_') ? ck : null); if (ck.startsWith('cs_')) toast('✅ Payment details confirmed. Thank you!', 'gold'); else if (ck === 'cancelled') toast('Checkout cancelled. You have not been charged.'); }
+    catch (e) { toast(e.message, 'bad'); }
+  }
+  const f = st.family(); const p = f.plan; const s = st.seatInfo(); const server = st.serverMode();
+  const STATUS = { trial: ['Free trial', 'c-due'], active: ['Active', 'c-good'], cancelling: ['Cancelled — ends ' + (p.cancelAt ? date(p.cancelAt) : ''), 'c-warn'], past_due: ['Payment overdue', 'c-bad'], incomplete: ['Awaiting payment', 'c-warn'], cancelled: ['Ended', 'c-bad'] };
   const cur = st.quote(p.tier, p.cycle, p.extraSeats, p.addOns);
   root.innerHTML = `${nav('billing')}<div class="page-h"><p class="eyebrow">Plan & billing</p><h1>Your subscription</h1></div>
-  <section class="card plan-now"><div><p class="eyebrow">Current plan</p><h2>${st.PLANS[p.tier].name} · ${p.cycle === 'yearly' ? 'Yearly' : 'Monthly'} <span class="chip ${p.status === 'active' ? 'c-good' : p.status === 'trial' ? 'c-due' : 'c-warn'}">${{ trial: 'Free trial', active: 'Active', cancelling: 'Cancelled — ends ' + date(p.cancelAt) }[p.status]}</span></h2>
-    <p class="muted">${s.used} of ${s.seats} child place${s.seats > 1 ? 's' : ''} used${p.extraSeats ? ` (includes ${p.extraSeats} extra sibling${p.extraSeats > 1 ? 's' : ''})` : ''} · ${p.status === 'trial' ? `Trial ends ${date(p.trialEnds)}` : `Renews ${date(p.renews, { day: 'numeric', month: 'long', year: 'numeric' })}`} · ${p.method ? esc(p.method.label) : 'No payment method yet'}</p>
+  <section class="card plan-now"><div><p class="eyebrow">Current plan</p><h2>${st.PLANS[p.tier].name} · ${p.cycle === 'yearly' ? 'Yearly' : 'Monthly'} <span class="chip ${(STATUS[p.status] || STATUS.active)[1]}">${(STATUS[p.status] || STATUS.active)[0]}</span>${f.demo ? ' <span class="chip c-new">Demo account</span>' : ''}</h2>
+    <p class="muted">${s.used} of ${s.seats} child place${s.seats > 1 ? 's' : ''} used${p.extraSeats ? ` (includes ${p.extraSeats} extra sibling${p.extraSeats > 1 ? 's' : ''})` : ''} · ${p.status === 'trial' ? `Trial ${p.trialEnds > Date.now() ? 'ends' : 'ended'} ${date(p.trialEnds)}` : p.status === 'cancelled' ? 'No active plan' : `${p.trialEnds > Date.now() ? `Free until ${date(p.trialEnds)}, then renews` : 'Renews'} ${date(p.renews, { day: 'numeric', month: 'long', year: 'numeric' })}`} · ${p.method ? esc(p.method.label) : 'No payment method yet'}</p>
     <p><b>${st.money(cur.base + cur.sib + cur.recurring)}</b> per ${p.cycle === 'yearly' ? 'year' : 'month'}${p.addOns.length ? ` · add-ons: ${p.addOns.map(a => st.ADDONS.find(x => x.id === a).name).join(', ')}` : ''}</p></div>
-    <div class="cta">${p.status === 'cancelling' ? '<button class="btn primary" data-resume>Resume plan</button>' : p.status === 'active' ? '<button class="btn ghost" data-cancel>Cancel plan</button>' : ''}</div></section>
+    <div class="cta">${p.status === 'cancelling' ? '<button class="btn primary" data-resume>Resume plan</button>' : ['active', 'past_due'].includes(p.status) && (!server || p.stripe) ? '<button class="btn ghost" data-cancel>Cancel plan</button>' : ''}${server && p.stripe ? '<button class="btn" data-portal>Payment details & invoices</button>' : ''}</div></section>
   ${planPicker(p)}
-  <section class="card"><h3>Invoices</h3>${f.invoices.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Invoice</th><th>Date</th><th>Description</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${f.invoices.map(i => `<tr><td>${i.id}</td><td>${date(i.date, { day: 'numeric', month: 'short', year: 'numeric' })}</td><td>${esc(i.desc)}</td><td>${esc(i.method)}</td><td class="num">${st.money(i.amount)}</td><td><span class="chip c-good">${i.status}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No invoices yet.</p>'}
+  <section class="card"><h3>Invoices</h3>${f.invoices.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Invoice</th><th>Date</th><th>Description</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${f.invoices.map(i => `<tr><td>${i.url ? `<a class="link" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.id)}</a>` : esc(i.id)}</td><td>${date(i.date, { day: 'numeric', month: 'short', year: 'numeric' })}</td><td>${esc(i.desc)}</td><td>${esc(i.method)}</td><td class="num">${st.money(i.amount)}</td><td><span class="chip ${i.status === 'Paid' ? 'c-good' : i.status === 'Open' ? 'c-warn' : 'c-new'}">${esc(i.status)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No invoices yet.</p>'}
   <p class="muted sm">✓ Cancel any time in two clicks. ✓ Reminder email 3 days before every renewal. ✓ Full refund within 14 days of any charge. ✓ We never switch you to a yearly plan without your say-so.</p></section>`;
   bindPicker(root, f);
-  const c = $('[data-cancel]', root); c && (c.onclick = () => ask('Your children keep full access until the end of the period you have paid for. You will not be charged again.', { title: 'Cancel your plan?', ok: 'Cancel plan', cancel: 'Keep my plan', danger: true }).then(y => { if (y) { st.cancelPlan(f); toast('Plan cancelled. No further charges.'); billing(root); } }));
-  const r = $('[data-resume]', root); r && (r.onclick = () => { st.resumePlan(f); toast('Welcome back! Plan resumed.'); billing(root); });
+  const c = $('[data-cancel]', root); c && (c.onclick = () => ask('Your children keep full access until the end of the period you have paid for. You will not be charged again.', { title: 'Cancel your plan?', ok: 'Cancel plan', cancel: 'Keep my plan', danger: true }).then(async y => { if (!y) return; try { if (server) await st.billingCancel(); else st.cancelPlan(f); toast('Plan cancelled. No further charges.'); billing(root); } catch (e) { toast(e.message, 'bad'); } }));
+  const r = $('[data-resume]', root); r && (r.onclick = async () => { try { if (server) await st.billingResume(); else st.resumePlan(f); toast('Welcome back! Plan resumed.'); billing(root); } catch (e) { toast(e.message, 'bad'); } });
+  const pt = $('[data-portal]', root); pt && (pt.onclick = async () => { pt.disabled = true; try { location.href = (await st.billingPortal()).url; } catch (e) { pt.disabled = false; toast(e.message, 'bad'); } });
 }
 export function planPicker(p) {
   return `<section class="card picker" data-picker><h3>Choose or change your plan</h3>
@@ -175,7 +198,7 @@ export function planPicker(p) {
   <div class="tiers">${Object.entries(st.PLANS).map(([id, pl]) => `<label class="tier"><input type="radio" name="tier" value="${id}" ${p.tier === id ? 'checked' : ''}><span><b>${pl.name}</b><span class="price" data-price="${id}"></span><small>${pl.blurb}</small><ul class="ticks sm"><li>All 4 subjects, full syllabus</li><li>Animated lessons & explanations</li><li>Homework, mocks & certificates</li><li>Parent dashboard & cohort comparison</li>${id === 'family' ? '<li><b>Add siblings for ' + st.money(st.SIBLING.monthly) + '/mo</b></li>' : ''}</ul></span></label>`).join('')}</div>
   <div class="sibrow" data-sibrow><label>Extra siblings (beyond 2)<select name="extra">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${p.extraSeats === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label><span class="muted sm" data-sibprice></span></div>
   <h4>Add-ons (optional)</h4><div class="addons">${st.ADDONS.map(a => `<label class="addon"><input type="checkbox" name="addon" value="${a.id}" ${p.addOns.includes(a.id) ? 'checked' : ''}><span><b>${a.name}</b> <em>${st.money(a.price)}${a.per === 'month' ? '/mo' : ' one-off'}</em><small>${a.detail}</small></span></label>`).join('')}</div>
-  <div class="summary" data-summary></div><button class="btn primary big-btn" data-checkout>Continue to payment</button></section>`;
+  <div class="summary" data-summary></div><button class="btn primary big-btn" data-checkout>${st.serverMode() && p.stripe && p.status !== 'cancelled' ? 'Change plan' : 'Continue to payment'}</button>${st.serverMode() ? '<p class="muted sm">🔒 Payment is taken on Stripe\'s secure checkout page: card, Apple Pay, Google Pay, PayPal, Direct Debit or Klarna, depending on what your device supports.</p>' : ''}</section>`;
 }
 export function bindPicker(root, f) {
   const box = $('[data-picker]', root); const get = () => ({ tier: $('input[name=tier]:checked', box).value, cycle: $('input[name=cycle]:checked', box).value, extraSeats: +$('select[name=extra]', box).value, addOns: $$('input[name=addon]:checked', box).map(i => i.value) });
@@ -184,7 +207,17 @@ export function bindPicker(root, f) {
     $('[data-sibrow]', box).hidden = o.tier !== 'family'; $('[data-sibprice]', box).textContent = `${st.money(st.SIBLING[o.cycle])} per extra sibling per ${per}`;
     $('[data-summary]', box).innerHTML = `<div><span>${st.PLANS[o.tier].name} plan (${o.cycle})</span><b>${st.money(q.base)}</b></div>${q.sib ? `<div><span>${o.extraSeats} extra sibling${o.extraSeats > 1 ? 's' : ''}</span><b>${st.money(q.sib)}</b></div>` : ''}${q.recurring ? `<div><span>Monthly add-ons${o.cycle === 'yearly' ? ' × 12' : ''}</span><b>${st.money(q.recurring)}</b></div>` : ''}${q.oneOff ? `<div><span>One-off add-ons</span><b>${st.money(q.oneOff)}</b></div>` : ''}<div class="tot"><span>Total today${f && f.plan.status === 'trial' ? ' (after free trial)' : ''}</span><b>${st.money(q.total)}</b></div>${q.saving > 0 ? `<p class="good sm">You save ${st.money(q.saving)} a year compared with monthly.</p>` : ''}<p class="muted sm">Places for ${q.seats} child${q.seats > 1 ? 'ren' : ''}.</p>`; };
   box.addEventListener('change', upd); upd();
-  $('[data-checkout]', box).onclick = () => { const o = get(); if (f && st.quote(o.tier, o.cycle, o.extraSeats).seats < f.children.length) return toast(`You have ${f.children.length} children: choose a plan with enough places.`, 'bad'); checkout(o, f); };
+  $('[data-checkout]', box).onclick = async () => { const o = get(); if (f && st.quote(o.tier, o.cycle, o.extraSeats).seats < f.children.length) return toast(`You have ${f.children.length} children: choose a plan with enough places.`, 'bad');
+    if (!st.serverMode()) return checkout(o, f);
+    const btn = $('[data-checkout]', box); const q = st.quote(o.tier, o.cycle, o.extraSeats, o.addOns);
+    try {
+      if (f.plan.stripe && f.plan.status !== 'cancelled') {
+        const yes = await ask(`Your plan will change to ${st.PLANS[o.tier].name} (${o.cycle}) at ${st.money(q.base + q.sib + q.recurring)} per ${o.cycle === 'yearly' ? 'year' : 'month'}${q.oneOff ? `, plus ${st.money(q.oneOff)} for one-off extras` : ''}. We'll charge or credit the difference today, pro rata, to your saved payment method.`, { title: 'Change your plan?', ok: 'Confirm change', cancel: 'Go back' });
+        if (!yes) return; btn.disabled = true; btn.textContent = 'Updating your plan…'; await st.billingChange(o); toast('✅ Plan updated', 'gold'); return go('#/parent/billing');
+      }
+      btn.disabled = true; btn.textContent = 'Opening secure checkout…'; location.href = (await st.billingCheckout(o)).url;
+    } catch (e) { btn.disabled = false; btn.textContent = 'Continue to payment'; toast(e.message, 'bad'); }
+  };
 }
 const luhn = n => { const d = n.replace(/\D/g, ''); if (d.length < 13) return false; let s = 0; for (let i = 0; i < d.length; i++) { let x = +d[d.length - 1 - i]; if (i % 2) { x *= 2; if (x > 9) x -= 9; } s += x; } return s % 10 === 0; };
 export function checkout(o, f) {
@@ -194,7 +227,7 @@ export function checkout(o, f) {
   <form class="form" data-pay><div data-card><label>Name on card<input name="cn" autocomplete="cc-name" required></label><label>Card number<input name="num" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" required></label><div class="row3"><label>Expiry<input name="exp" placeholder="MM/YY" autocomplete="cc-exp" required></label><label>CVC<input name="cvc" inputmode="numeric" maxlength="4" autocomplete="cc-csc" required></label><label>Postcode<input name="pc" autocomplete="postal-code" required></label></div></div>
   <div data-dd hidden><label>Account holder<input name="ah"></label><div class="row3"><label>Sort code<input name="sc" placeholder="00-00-00"></label><label>Account number<input name="an" inputmode="numeric" maxlength="8"></label></div><p class="muted sm">Protected by the Direct Debit Guarantee.</p></div>
   <div data-wallet hidden><p class="muted">You'll confirm in the ${'<span data-wname></span>'} window.</p></div>
-  <p class="err" hidden></p><button class="btn primary big-btn">Pay ${st.money(q.total)}${f.plan.status === 'trial' ? ' after trial' : ''}</button><p class="muted sm">🔒 Payments are processed by Stripe. Studywise never stores full card numbers. Demo mode: use 4242 4242 4242 4242.</p></form>`);
+  <p class="err" hidden></p><button class="btn primary big-btn">Pay ${st.money(q.total)}${f.plan.status === 'trial' ? ' after trial' : ''}</button><p class="muted sm">🔒 Payments are processed by Stripe. Studywise never stores full card numbers. Preview mode: no real payment is taken. Use 4242 4242 4242 4242.</p></form>`);
   const el = m.el; const form = el.querySelector('[data-pay]');
   const sync = () => { const v = el.querySelector('input[name=pm]:checked').value; el.querySelector('[data-card]').hidden = v !== 'card'; el.querySelector('[data-dd]').hidden = v !== 'dd'; el.querySelector('[data-wallet]').hidden = ['card', 'dd'].includes(v); el.querySelector('[data-wname]').textContent = st.PAY_METHODS.find(x => x.id === v).name; $$('[data-card] input', el).forEach(i => i.required = v === 'card'); $$('[data-dd] input', el).forEach(i => i.required = v === 'dd'); };
   el.addEventListener('change', e => e.target.name === 'pm' && sync()); sync();
@@ -204,7 +237,6 @@ export function checkout(o, f) {
     else if (v === 'dd') { if (!/^\d{2}-?\d{2}-?\d{2}$/.test(d.get('sc')) || !/^\d{8}$/.test(d.get('an'))) { err.hidden = false; err.textContent = 'Please check the sort code and 8-digit account number.'; return; } label = `Direct Debit ••${d.get('an').slice(-4)}`; }
     else label = st.PAY_METHODS.find(x => x.id === v).name;
     // Real deployments: POST to /api/checkout which creates a Stripe Checkout Session (see server/server.js).
-    try { const r = await fetch('api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...o, method: v }) }); if (r.ok) { const j = await r.json(); if (j.url) { location.href = j.url; return; } } } catch (x) { /* static hosting: demo mode */ }
     st.subscribe(f, { ...o, method: { type: v, label } }); m.close(); toast('✅ Payment confirmed — thank you!', 'gold'); go('#/parent/billing');
   };
 }
