@@ -7,6 +7,8 @@ import { renderDetail } from './detail.js';
 import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav } from './kid.js';
 import { kidBoards, kidChallenge } from './boards.js';
 import { adminPage } from './adminpage.js';
+import { kidReading } from './reading.js';
+import { kidTables } from './mtc.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 
 const app = $('#app');
@@ -78,6 +80,8 @@ async function route() {
       case 'writing': return kidWriting(m, kid);
       case 'boards': return kidBoards(m, kid, kidNav('boards'), c ? decodeURIComponent(c) : null);
       case 'challenge': return kidChallenge(m, kid, kidNav('boards'), c);
+      case 'reading': return kidReading(m, kid, kidNav('reading'), c || 'month', d ? decodeURIComponent(d) : null);
+      case 'tables': return kidTables(m, kid, kidNav('tables'), c || null);
       default: return kidHome(m, kid);
     }
   }

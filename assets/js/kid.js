@@ -19,7 +19,7 @@ const house = c => st.HOUSES.find(h => h.id === c.house);
 const mins = s => Math.max(1, Math.round(s / 60));
 
 export function kidNav(active) {
-  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['boards', '✏️', 'Whiteboard'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
+  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['boards', '✏️', 'Whiteboard'], ['reading', '📖', 'Reading'], ['tables', '✖️', 'Times tables'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
   return `<nav class="kidnav" aria-label="Pupil menu">${items.map(([id, ic, l]) => `<a href="#/kid/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 }
 const L_LVL = (c, id) => { const mn = st.L.minLevel(c, id), E = st.L.expectedLevel(c); return `<span class="chip ${mn < E ? 'c-warn' : 'c-new'}"${tip(mn < E ? `<b>Catching up</b><br>The check-up placed this topic below the Year ${c.year} standard, so questions start at ${st.L.levelName(mn)}. It steps up to the ${st.L.levelName(E)} once answers there are reliable (70%+ of the last 6).` : `<b>${st.L.levelName(E)} and above</b><br>Questions start at your year's standard and get harder as you answer well.`)}>${mn < E ? '⬆ Catching up: ' + st.L.LEVELS[mn].short : '🎒 ' + st.L.LEVELS[E].short + ' level+'}</span>`; };
@@ -64,6 +64,7 @@ export function kidHome(root, c) {
     <div class="kstats"><div${tip(X.coins(c), 'rewards', c.id)}><b>🪙 ${c.coins}</b><small>Coins</small></div><div${tip(X.streak(c), 'streak', c.id)}><b>🔥 ${c.streak}</b><small>Day streak</small></div><div${tip(X.housePoints(c), 'house', c.id)}><b>🏠 ${c.housePoints}</b><small>House points</small></div><div class="kready"${tip(X.readiness(c), 'readiness', c.id)}>${ring(ready, { size: 58 })}<small>Exam ready</small></div></div></section>
   ${!diag || !diag.done ? `<section class="card path-card"><div class="row-between"><div><h2>🧭 ${diag ? 'Finish your check-up' : 'Start with your check-up'}</h2><p class="muted">A short check-up in each subject shows what you already know, so Studywise can plan the right lessons for you. No marks, no pressure: just do your best!</p></div><a class="btn primary" href="#/kid/diagnostic">${diag ? 'Continue check-up' : 'Start check-up'}</a></div></section>` : ''}
   ${!H.askedThisWeek(c) && H.myWeek(c).pts > 0 && (c.prefs?.voiceSkip !== H.weekStart().toDateString()) ? `<section class="card voiceprompt" style="--hc:${h.color}"><div class="row-between"><b>💬 How do you feel about ${h.name} House this week?</b><span class="moods mini">${H.FEELINGS.map(([k, e, l]) => `<button class="btn sm ghost" data-mood="${k}" title="${l}" aria-label="${l}">${e}</button>`).join('')}<button class="btn sm ghost" data-voiceskip>Not now</button></span></div></section>` : ''}
+  ${quickCards(c)}
   <section class="card path-card"><div class="row-between"><h2>✨ My learning path</h2><a class="link" href="#/kid/path">See everything →</a></div>${recList(recs.filter(r => r.kind !== 'diagnostic').slice(0, 3))}</section>
   <section class="card timetable"><h2>📅 Today's timetable <small class="muted">${lessonMins} min of lessons · optional break · 15 min revision · ${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${tt.rest ? ' · rest day in your plan (bonus lessons below)' : ''}</small></h2>
     <ol class="tt">${rows.map(r => { const done = tt.done.includes(r.id) || (r.hw && !hw.length); return `<li class="tt-row clickrow ${done ? 'done' : ''} ${r.subject ? 's-' + r.subject : ''}" data-rowtt="${r.id}" tabindex="0" role="button"><span class="tt-time">${r.t}</span><span class="tt-ico" aria-hidden="true">${r.icon}</span><div class="tt-b"><b>${r.label}</b><small>${esc(r.sub)}</small></div>
@@ -200,6 +201,14 @@ export function kidTopic(root, c, id) {
   $('[data-p10]', root).onclick = () => startActivity(root, c, { kind: 'practice', topic: id });
   const ck = $('[data-check]', root); if (ck) ck.onclick = () => startActivity(root, c, { kind: 'check', topic: id });
   $$('[data-sub]', root).forEach(b => b.onclick = () => startActivity(root, c, { kind: (st.L.skills(c, id).find(s => s.sub === b.dataset.sub)?.p ?? 0) < 0.4 ? 'learn' : 'practice', topic: id, sub: b.dataset.sub }));
+}
+
+/* ---------- reading + times tables shortcuts on the school day ---------- */
+function quickCards(c) {
+  const R = c.reading || { books: [], words: [] }; const now = R.books.find(b => b.status === 'reading'); const M = c.mtc || { attempts: [] };
+  const tables = (c.year || 4) <= 5 ? `<a class="card quick s-maths" href="#/kid/tables"><span class="qi">✖️</span><span><b>Times tables check</b><small>${M.attempts.length ? `Last score ${M.attempts[0].score}/25 · try to beat it!` : (c.year || 4) === 4 ? 'Practise for June: 25 questions, 6 seconds each' : '25 questions, 6 seconds each'}</small></span></a>` : '';
+  const reading = `<a class="card quick s-english" href="#/kid/reading/${now ? 'book/' + now.id : 'month'}"><span class="qi">📖</span><span><b>${now ? `Reading: ${esc(now.title)}` : 'Reading corner'}</b><small>${now ? 'Add new words and what you learned' : 'This month\'s books, my word bank and reading notes'}</small></span></a>`;
+  return `<div class="quicks">${reading}${tables}</div>`;
 }
 
 /* ---------- 3-day trial ---------- */

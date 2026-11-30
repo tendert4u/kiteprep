@@ -10,6 +10,9 @@ import * as R from './report.js';
 import { homeworkDetailHTML } from './kid.js';
 import { parentBoards } from './boards.js';
 import * as T from './trial.js';
+import { parentReading } from './reading.js';
+import { mtcParentHTML } from './mtc.js';
+import * as KD from './dates.js';
 
 const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 
@@ -19,6 +22,7 @@ export function parentHome(root) {
   ${p.status === 'trial' && f.access !== false ? `<div class="banner"><div><b>🎁 Free trial: day ${st.trialInfo().day || 1} of 3</b> (ends ${date(p.trialEnds, { weekday: 'long', day: 'numeric', month: 'short' })}). No card needed until you choose a plan.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
   ${trialCard(f, kids)}
   ${satsSwitch(kids)}
+  ${comingUp(kids)}
   ${f.access === false ? `<div class="banner bad-banner"><div><b>Your free trial has ended.</b> Your children's school is locked until you choose a plan, but everything is saved, and you can still read every report below.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
   ${p.status === 'past_due' ? `<div class="banner bad-banner"><div><b>Your last payment didn't go through.</b> Please update your payment details to keep access.</div><a class="btn primary sm" href="#/parent/billing">Update payment</a></div>` : ''}
   ${p.status === 'cancelling' ? `<div class="banner"><div>Your plan is cancelled and stays active until <b>${date(p.cancelAt)}</b>. You won't be charged again.</div><a class="btn sm" href="#/parent/billing">Undo</a></div>` : ''}
@@ -30,6 +34,25 @@ export function parentHome(root) {
   $$('[data-tosats]', root).forEach(b => b.onclick = () => { const c = st.child(b.dataset.tosats); st.updateChild(c.id, { exams: ['sats'], planSettings: { ...(c.planSettings || {}), examDate: null, target: 100 } }); c.today = null; c.plan = null; toast(`📘 ${esc(c.name)} is now on the KS2 SATs plan`, 'gold'); parentHome(root); });
   $$('[data-tprev]', root).forEach(b => b.onclick = async () => { const v = b.dataset.tprev; st.setTrialPreview(v === 'ended' ? 'ended' : +v); if (v === 'ended') for (const k of st.kids()) await st.ensureTrialReport(k); parentHome(root); });
 }
+/* ---------- key dates: deadlines, test days, results ---------- */
+function comingUp(kids) {
+  const rows = kids.flatMap(c => KD.keyDates(c).filter(e => !e.done && !e.past && e.days <= 365).map(e => ({ c, e }))).sort((a, b) => a.e.date - b.e.date).slice(0, 6);
+  if (!rows.length) return '';
+  return `<section class="card"><div class="row-between"><h3>📅 Coming up</h3><span class="muted sm">Deadlines and test days for your children</span></div><ul class="kdlist">${rows.map(({ c, e }) => `<li class="${e.kind === 'deadline' && e.days <= 21 ? 'urgent' : ''}"><span class="kd-ico">${KD.KIND[e.kind].icon}</span><span><b>${esc(e.title)}</b> <span class="muted sm">· ${esc(c.name)}</span><br><small>${e.days === 0 ? 'Today' : `In ${e.days} day${e.days === 1 ? '' : 's'}`} · ${date(e.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${e.confirmed ? '' : ' (estimated)'}</small></span><a class="btn sm" href="#/parent/child/${c.id}/dates">Details</a></li>`).join('')}</ul></section>`;
+}
+function datesTab(T2, c) {
+  const list = KD.keyDates(c); c.dates ||= {};
+  T2.innerHTML = `<section class="card"><h3>📅 Key dates for ${esc(c.name)}</h3><p class="muted">Registration deadlines, test days, results and the secondary school application, based on ${esc(c.name)}'s year group and target exams. Dates are <b>estimated from the usual pattern</b>: check the official date each year, then enter it here. We'll email you a reminder 3 weeks and 3 days before each deadline${st.serverMode() ? '' : ' (in the live app)'}.</p>
+    ${list.length ? `<ul class="kdlist big">${list.map(e => `<li class="${e.done ? 'done' : e.past ? 'past' : e.kind === 'deadline' && e.days <= 21 ? 'urgent' : ''}"><span class="kd-ico">${KD.KIND[e.kind].icon}</span><div class="kd-b"><b>${esc(e.title)}</b> <span class="chip ${e.done ? 'c-done' : e.kind === 'deadline' ? 'c-due' : 'c-new'}">${e.done ? 'Done ✓' : KD.KIND[e.kind].label}</span>
+      <div>${date(e.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${e.past ? 'passed' : e.days === 0 ? '<b>today</b>' : `in <b>${e.days}</b> day${e.days === 1 ? '' : 's'}`} ${e.confirmed ? '<span class="chip c-done">confirmed</span>' : `<span class="muted sm">(estimated: ${esc(e.usual)})</span>`}</div>
+      ${e.detail ? `<p class="sm">${esc(e.detail)}</p>` : ''}${e.action ? `<p class="sm">👉 ${esc(e.action)}${e.link ? `: <a class="link" href="${esc(e.link.url)}" target="_blank" rel="noopener">${esc(e.link.text)}</a>` : ''}</p>` : e.link ? `<p class="sm"><a class="link" href="${esc(e.link.url)}" target="_blank" rel="noopener">${esc(e.link.text)}</a></p>` : ''}
+      <div class="kd-ctl"><label class="sm">Confirmed date <input type="date" data-kdate="${e.id}" value="${esc(c.dates[e.id]?.date || '')}"></label>${e.kind === 'deadline' || e.kind === 'info' ? `<label class="chk sm"><input type="checkbox" data-kdone="${e.id}"${e.done ? ' checked' : ''}> ${e.kind === 'deadline' ? 'Done (e.g. registered)' : 'Noted'}</label>` : ''}<button class="btn sm ghost" data-ics="${e.id}">📆 Add to calendar</button></div></div></li>`).join('')}</ul>` : '<p class="muted">No upcoming key dates.</p>'}
+    <p class="muted sm">Dates and formats change. Always confirm with your local authority, the schools' admissions pages or gov.uk.</p></section>`;
+  $$('[data-kdate]', T2).forEach(i => i.onchange = () => { const v = i.value; const o = c.dates[i.dataset.kdate] ||= {}; if (v) o.date = v; else delete o.date; st.persist(); toast('Date saved ✓'); datesTab(T2, c); });
+  $$('[data-kdone]', T2).forEach(i => i.onchange = () => { const o = c.dates[i.dataset.kdone] ||= {}; o.done = i.checked; st.persist(); toast(i.checked ? 'Marked done ✓' : 'Marked not done'); datesTab(T2, c); });
+  $$('[data-ics]', T2).forEach(b => b.onclick = () => { const e = list.find(x => x.id === b.dataset.ics); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([KD.icsFor(e, c.name)], { type: 'text/calendar' })); a.download = `${e.id}.ics`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); });
+}
+
 /* ---------- Year 6: from the 11+ to the SATs ---------- */
 function satsSwitch(kids) {
   const m = new Date().getMonth(); const after11 = m >= 9 || m <= 4; // October to May
@@ -212,11 +235,11 @@ const PHASES_LABEL = k => (st.L.PHASES[k] || {}).label || k;
 
 export function childReport(root, id, tab = 'insights') {
   const c = st.child(id); if (!c) return go('#/parent');
-  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['trial', 'Readiness report'], ['boards', 'Whiteboards'], ['settings', 'Settings']];
+  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['trial', 'Readiness report'], ['reading', 'Reading'], ['dates', 'Key dates'], ['boards', 'Whiteboards'], ['settings', 'Settings']];
   root.innerHTML = `${nav('')}<p class="crumb"><a class="link" href="#/parent">← Family</a></p>
   <section class="topic-h"><div class="hello-l"><span class="kav">${c.avatar}</span><div><p class="yearline"><span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span><span class="eyebrow">${esc(pr.name)}</span></p><h1>${esc(c.name)}'s report</h1><p class="muted sm">${c.schools.length ? 'Target schools: ' + c.schools.map(esc).join(', ') : 'No schools chosen yet: following the All-Rounder plan'}</p></div></div><span${tip(X.readiness(c), 'readiness', c.id)}>${ring(st.readiness(c), { size: 84 })}</span></section>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}</div><div data-tab></div>`;
-  const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings, boards: parentBoards, trial: trialTab })[tab] || insights)(T, c, pr);
+  const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings, boards: parentBoards, trial: trialTab, reading: parentReading, dates: datesTab })[tab] || insights)(T, c, pr);
 }
 function overview(T, c, pr) {
   const days = st.activity(c, 14); const weak = st.weakest(c, 4); const strong = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id) })).filter(o => o.x.answered).sort((a, b) => b.x.perf - a.x.perf).slice(0, 3);
@@ -279,6 +302,7 @@ export function homeworkModal(c, preset) {
 function mocks(T, c) {
   T.innerHTML = `<section class="card"><h3>Mock exam results</h3>${c.mocks.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Date</th><th>Exam</th><th class="num">Score</th><th class="num">%</th><th class="num">Est. standardised</th><th class="num">Percentile</th><th class="num">Time</th></tr></thead><tbody>${c.mocks.map(m => `<tr><td>${date(m.date)}</td><td>${esc(m.examName)}</td><td class="num">${m.correct}/${m.total}</td><td class="num">${m.pct}%</td><td class="num"><b>${m.std}</b></td><td class="num">${m.cohortPct}</td><td class="num">${Math.round(m.seconds / 60)}m</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${esc(c.name)} hasn't taken a mock yet. Mocks unlock in the pupil's "Mock exams" tab.</p>`}
   <p class="muted sm">LO2 target: three consecutive mocks at or above the target score.</p></section>
+  ${mtcParentHTML(c)}
   ${c.writing && c.writing.length ? `<section class="card"><h3>✍️ Writing</h3>${c.writing.map(w => `<details class="rv"><summary><b>${esc(w.title)}</b> · ${w.words} words · ${date(w.date)} · ${w.status}</summary><div class="rv-b"><p class="pre">${esc(w.text)}</p></div></details>`).join('')}</section>` : ''}`;
 }
 function rewards(T, c) {

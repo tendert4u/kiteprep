@@ -513,3 +513,29 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .journey-line li.sats { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
 @media (max-width: 760px) { .journey-line { grid-template-columns: 1fr; } }
 .satsbar { border: 2px solid var(--brand); }
+
+/* ---------- reading corner, times tables, key dates ---------- */
+.quicks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 14px 0; }
+.quick { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; border-left: 5px solid var(--sc, var(--brand)); } .quick:hover { border-color: var(--sc, var(--brand)); transform: translateY(-1px); }
+.quick .qi { font-size: 1.8rem; } .quick small { display: block; color: var(--muted); }
+.picks { display: grid; gap: 10px; } .pick { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; } .pick small { color: var(--muted); } .pick p { margin: 0; }
+.wordchips, .factchips { display: flex; flex-wrap: wrap; gap: 6px; } .wordchips span, .factchips span { background: var(--soft); border-radius: 999px; padding: 4px 12px; font-weight: 700; }
+.factchips span.miss { background: color-mix(in srgb, #DC2626 14%, var(--card)); } .factchips span.slow { background: color-mix(in srgb, #F59E0B 18%, var(--card)); }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.bookcard { display: grid; gap: 3px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 6px solid var(--sc, #8B5CF6); text-decoration: none; color: inherit; background: var(--card); } .bookcard:hover { border-color: var(--brand); } .bookcard small { color: var(--muted); }
+.inline-form, .wordform { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+.bookhead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; } .bookctl { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; } .bookctl input { width: 90px; }
+.stars { display: flex; gap: 2px; } .star { border: 0; background: none; font-size: 1.5rem; color: var(--line); cursor: pointer; padding: 0 2px; } .star.on { color: #F59E0B; }
+.wordlist, .notelist { padding-left: 18px; display: grid; gap: 6px; } .booknotes { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.practisecard { text-align: center; max-width: 620px; margin: 0 auto; } .bigword { font-size: 2.6rem; margin: 10px 0; } .bigmeaning { font-size: 1.3rem; font-weight: 800; }
+.mtc { max-width: 460px; margin: 0 auto; text-align: center; } .mtc-top { display: flex; justify-content: space-between; font-weight: 800; color: var(--muted); font-size: .9rem; }
+.mtc-bar { height: 10px; background: var(--soft); border-radius: 99px; overflow: hidden; margin: 10px 0 16px; } .mtc-bar i { display: block; height: 100%; width: 100%; background: var(--brand); }
+.mtc-q { font-family: var(--display); font-size: 3rem; min-height: 1.3em; } .mtc-ans { font-family: var(--display); font-size: 2.4rem; min-height: 1.4em; border-bottom: 3px solid var(--line); margin: 6px auto 14px; width: 140px; }
+.mtc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto; } .mtc-pad button { height: 58px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: 800 1.4rem var(--body); cursor: pointer; touch-action: manipulation; }
+.mtc-pad button:active { transform: scale(.96); } .mtc-pad .ok { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-size: 1rem; } .mtc-fb { min-height: 1.5em; font-weight: 800; margin-top: 12px; }
+.mtc-res { text-align: center; } .mtc-res .factchips { justify-content: center; }
+.ttgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; } .ttcell { border-radius: 12px; padding: 10px 6px; text-align: center; border: 1px solid var(--line); background: color-mix(in srgb, var(--brand) calc(var(--a) * 70%), var(--card)); display: grid; gap: 2px; }
+.ttcell span { font-size: .85rem; font-weight: 800; } .ttcell b { font-family: var(--display); }
+.kdlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; } .kdlist li { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.kdlist li > .btn { margin-left: auto; } .kdlist li.urgent { border-color: #F59E0B; background: color-mix(in srgb, #F59E0B 8%, var(--card)); } .kdlist li.done, .kdlist li.past { opacity: .65; }
+.kd-ico { font-size: 1.4rem; } .kd-b { flex: 1; min-width: 0; } .kd-b p { margin: 4px 0; } .kd-ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }

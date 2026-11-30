@@ -46,6 +46,7 @@ Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip
 | Welcome + how the 3-day trial works | Parent | Straight after sign-up |
 | End of day 1: results, gaps, a home tip, tomorrow's plan | Parent | 7pm on day 1 of the trial (one per child) |
 | Readiness report | Parent | When the day-3 test is finished; or, if the test wasn't taken, when the trial ends (built from the trial) |
+| Key-date reminders (registration deadlines, test days, times tables check) | Parent | 3 weeks and 3 days before deadlines; 2 weeks and 3 days before tests; a week before the times tables check (from 9am; follows the monthly-email setting; stops when ticked off) |
 | Monthly report | Parent | 1st of each month, from 7am (parents can switch it off) |
 | New sign-up alert | Admins | Each sign-up |
 | Daily summary: sign-ups, trials, paying, revenue, funnel, families to contact | Admins | 8am daily |

@@ -22,7 +22,7 @@ server.listen(PORT, () => console.log(`Studywise running at http://localhost:${P
 // Monthly reports: check every hour; each child's report is built and emailed once per month.
 const tick = () => handlerMonthly && handlerMonthly().then(r => { if (r && r.built) console.log(`Monthly reports for ${r.key}: ${r.built} built, ${r.sent} emailed`); }).catch(e => console.error('Monthly reports failed', e));
 // Trial emails (day-1 summary at 7pm, readiness reports when trials end) and the admins' 8am summary: every 15 minutes.
-const life = () => handlerLifecycle && handlerLifecycle().then(r => { if (r && (r.day1 || r.reports || r.admin)) console.log(`Emails: ${r.day1} day-1 summaries, ${r.reports} readiness reports, ${r.admin} admin summaries`); }).catch(e => console.error('Lifecycle emails failed', e));
+const life = () => handlerLifecycle && handlerLifecycle().then(r => { if (r && (r.day1 || r.reports || r.admin || r.dates)) console.log(`Emails: ${r.day1} day-1 summaries, ${r.reports} readiness reports, ${r.dates || 0} date reminders, ${r.admin} admin summaries`); }).catch(e => console.error('Lifecycle emails failed', e));
 setTimeout(tick, 15e3); const timer = setInterval(tick, 3600e3); setTimeout(life, 20e3); const timer2 = setInterval(life, 15 * 60e3);
 const stop = () => { clearInterval(timer); clearInterval(timer2); server.close(); D.close(); process.exit(0); };
 process.on('SIGTERM', stop); process.on('SIGINT', stop);

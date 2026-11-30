@@ -36,6 +36,17 @@ export function welcomeEmail({ parentName, trialEnds, appUrl = '' }) {
   return { subject: 'Welcome to Studywise: your 3-day free trial has started', html: withFooter(html), text: `Welcome to Studywise, ${parentName}! Your ${TRIAL_DAYS}-day free trial runs until ${fmt(trialEnds - 1)}. Add your child, set a PIN, and let them start the check-up with Pip.${appUrl ? `\n\n${appUrl}` : ''}` };
 }
 
+/* ---------- key-date reminders ---------- */
+export function dateReminderEmail({ parentName, childName, event: e, appUrl = '' }) {
+  const first = esc(String(parentName || '').split(' ')[0] || 'there'); const when = new Date(e.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const lead = e.kind === 'deadline' ? `<b>${esc(e.title)}</b> is coming up on <b>${when}</b> (${e.days === 0 ? 'today' : `in ${e.days} day${e.days === 1 ? '' : 's'}`}).` : `<b>${esc(e.title)}</b> for ${esc(childName)} is on <b>${when}</b> (${e.days === 0 ? 'today' : `in ${e.days} day${e.days === 1 ? '' : 's'}`}).`;
+  const html = shell(`Reminder · ${esc(childName)}`, `${e.kind === 'deadline' ? '⏰' : '📝'} ${esc(e.title)}`, `${p(`Hello ${first},`)}${p(lead)}
+    ${e.detail ? p(esc(e.detail)) : ''}${e.action ? p(`👉 <b>${esc(e.action)}</b>${e.link ? `: <a href="${esc(e.link.url)}">${esc(e.link.text)}</a>` : ''}`) : ''}
+    ${e.confirmed ? '' : p(`<span style="color:${C.muted}">This date is estimated from the usual pattern (${esc(e.usual)}). Please check the official date, and enter it in Key dates so our reminders are exact.</span>`)}
+    ${e.kind === 'deadline' ? p('Already done? Tick it off in Key dates and we\'ll stop reminding you.') : ''}${btn(appUrl, 'Open key dates')}`);
+  return { subject: `${e.kind === 'deadline' ? 'Deadline' : 'Coming up'}: ${e.title} (${new Date(e.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})`, html: withFooter(html), text: `${e.title}: ${when}. ${e.action || ''}` };
+}
+
 /* ---------- admin ---------- */
 export function adminSignupEmail({ parentName, email, at, totalFamilies }) {
   const html = shell('Studywise admin', 'New sign-up 🎉', `${p(`<b>${esc(parentName)}</b> (${esc(email)}) started a free trial at ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`)}${p(`That's family number <b>${totalFamilies}</b>.`)}`);

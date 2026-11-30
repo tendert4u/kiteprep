@@ -1,0 +1,45 @@
+// Key dates and reminders, the times tables check, and the reading lists.
+import assert from 'node:assert/strict';
+import * as KD from '../assets/js/dates.js';
+import * as B from '../assets/js/data/books.js';
+import { checkQuestions, trainerQuestions, tableStats, factKey } from '../assets/js/mtc.js';
+
+let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
+const DAY = 864e5; const kid = (year, exams, extra = {}) => ({ name: 'Ava', year, exams, ...extra });
+const on = (y, m, d, h = 10) => new Date(y, m, d, h).getTime();
+
+// --- key dates
+const nov = on(2026, 10, 30); // 30 Nov 2026 (Year 5 in 2026/27)
+let k = KD.keyDates(kid(5, ['kent']), nov); const id = x => k.find(e => e.id === x);
+ok(id('kent-reg-close') && new Date(id('kent-reg-close').date).getFullYear() === 2027 && new Date(id('kent-reg-close').date).getMonth() === 6, 'Kent registration closes in July of Year 5 (2027 for this child)');
+ok(new Date(id('kent-test').date).getMonth() === 8 && new Date(id('kent-test').date).getDay() === 4, 'Kent Test: a Thursday in September of Year 6');
+ok(id('apply') && new Date(id('apply').date).getDate() === 31 && new Date(id('apply').date).getMonth() === 9, 'secondary application deadline: 31 October of Year 6');
+ok(!k.some(e => e.id.startsWith('bucks')) && !k.some(e => e.id === 'mtc'), 'only this child\'s exams (no Bucks dates, no times tables check for Year 5)');
+ok(k.every((e, i) => !i || e.date >= k[i - 1].date), 'dates are in order');
+ok(KD.keyDates(kid(4, ['bucks']), nov).some(e => e.id === 'mtc' && new Date(e.date).getMonth() === 5 && new Date(e.date).getDay() === 1), 'Year 4: times tables check in June (a Monday)');
+const y6 = KD.keyDates(kid(6, ['sats']), nov); ok(y6.find(e => e.id === 'apply').past && y6.find(e => e.id === 'sats') && !y6.some(e => e.id.startsWith('kent')), 'Year 6 SATs child: application deadline just passed, SATs week ahead');
+ok(KD.keyDates(kid(5, ['iseb', 'independent']), nov).some(e => e.id === 'indep-reg'), 'independent school registration deadlines');
+k = KD.keyDates(kid(5, ['kent'], { dates: { 'kent-reg-close': { date: '2027-06-28', done: false } } }), nov);
+ok(id('kent-reg-close').confirmed && new Date(id('kent-reg-close').date).getDate() === 28, 'a confirmed date replaces the estimate');
+// reminders: 21 and 3 days before deadlines
+const close = new Date(KD.keyDates(kid(5, ['kent']), nov).find(e => e.id === 'kent-reg-close').date);
+const before = d => KD.dueReminders(kid(5, ['kent']), close.getTime() - d * DAY + 3600e3).filter(r => r.event.id === 'kent-reg-close');
+ok(before(25).length === 0 && before(20)[0]?.stage === 21 && before(2)[0]?.stage === 3, 'deadline reminders 3 weeks and 3 days before');
+ok(KD.dueReminders(kid(5, ['kent'], { dates: { 'kent-reg-close': { done: true } } }), close.getTime() - 2 * DAY).every(r => r.event.id !== 'kent-reg-close'), 'no reminders once it\'s ticked off');
+const ics = KD.icsFor(KD.keyDates(kid(5, ['kent']), nov)[0], 'Ava'); ok(ics.startsWith('BEGIN:VCALENDAR') && ics.includes('DTSTART;VALUE=DATE:') && ics.includes('SUMMARY:Ava: ') && ics.includes('BEGIN:VALARM'), 'add-to-calendar (.ics) file with a 3-day alarm');
+
+// --- times tables check
+const q = checkQuestions(); ok(q.length === 25 && new Set(q.map(x => x.join('x'))).size === 25 && q.every(([a, b]) => a >= 2 && a <= 12 && b >= 2 && b <= 12), '25 different questions from the 2–12 tables');
+let hard = 0; for (let i = 0; i < 40; i++) hard += checkQuestions().filter(([a, b]) => [6, 7, 8, 9, 12].includes(a) || [6, 7, 8, 9, 12].includes(b)).length; ok(hard / 40 > 15, `harder tables come up more (${(hard / 40).toFixed(1)} of 25 involve 6, 7, 8, 9 or 12)`);
+const c = { mtc: { attempts: [], facts: { [factKey(7, 8)]: { n: 5, k: 1, ms: 25000 }, [factKey(2, 3)]: { n: 5, k: 5, ms: 6000 } } } };
+const tq = trainerQuestions(c, 10); ok(tq.some(([a, b]) => factKey(a, b) === '7x8'), 'trainer picks the weakest facts');
+const ts = tableStats(c); ok(ts[7].acc === 20 && ts[8].acc === 20 && ts[2].acc === 100 && ts[5] === null, 'accuracy for each table');
+
+// --- reading lists
+for (const band of Object.keys(B.BANDS)) ok(B.BOOKS[band].length >= 12 && B.BOOKS[band].every(b => b.title && b.author && b.why), `${B.BANDS[band]}: ${B.BOOKS[band].length} recommended books with authors and reasons`);
+const months = Array.from({ length: 12 }, (_, m) => B.booksOfMonth('y45', new Date(2027, m, 5)));
+ok(months.every(m => m.picks.length === 2 && m.news && m.words.examples.length === 5), 'two books of the month, a news pick and a word challenge every month');
+ok(new Set(months.flatMap(m => m.picks.map(p => p.title))).size >= 12, 'books of the month rotate through the list');
+ok(B.booksOfMonth('y6', new Date(2026, 11, 1)).picks.some(p => p.title === 'A Christmas Carol'), 'December special for Year 6');
+ok(B.bandOf(2) === 'y23' && B.bandOf(5) === 'y45' && B.bandOf(6) === 'y6', 'year groups map to reading bands');
+console.log(`\n${passed} feature checks passed`);

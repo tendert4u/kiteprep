@@ -196,6 +196,15 @@ r = await A('GET', '/api/admin/overview');
 ok(r.status === 200 && r.body.kpis.families >= 2 && r.body.funnel[0].label === 'Signed up' && r.body.recent.some(f => f.email === 'cara@example.com') && Array.isArray(r.body.levels), 'admin dashboard: KPIs, funnel, readiness levels, recent families');
 ok((await A('GET', '/api/me')).body.user.admin === true, 'admin flag on /api/me');
 r = await A('GET', '/api/admin/emails'); ok(r.body.emails.some(e => e.kind === 'welcome'), 'admin email log');
+// key-date reminder emails (deadline 3 weeks before), once only, stop when ticked off
+{ const KD = await import('../assets/js/dates.js'); D.q("UPDATE families SET plan_status = 'active' WHERE id = (SELECT family_id FROM users WHERE email = 'ann@example.com')").run();
+  const doc = JSON.parse(D.q("SELECT doc FROM children WHERE id = 'c_maya123'").get().doc); const ev = KD.keyDates(doc).find(e => e.kind === 'deadline' && e.days > 25);
+  const t = new Date(ev.date - 10 * 864e5); t.setHours(10, 0, 0, 0); mails.length = 0; lr = await handlerLifecycle(t.getTime());
+  const rem = mails.find(m => m.body.to[0] === 'ann@example.com' && m.body.subject.startsWith('Deadline: '));
+  ok(rem && rem.body.subject.includes(ev.title) && rem.body.html.includes('estimated from the usual pattern') && lr.dates >= 1, `deadline reminder emailed: "${rem && rem.body.subject}"`);
+  mails.length = 0; await handlerLifecycle(t.getTime() + 3600e3); ok(!mails.some(m => m.body.subject.includes(ev.title)), 'each reminder is sent once');
+  doc.dates = { [ev.id]: { done: true } }; D.q("UPDATE children SET doc = ? WHERE id = 'c_maya123'").run(JSON.stringify(doc));
+  const t3 = new Date(ev.date - 2 * 864e5); t3.setHours(10, 0, 0, 0); mails.length = 0; await handlerLifecycle(t3.getTime()); ok(!mails.some(m => m.body.subject.includes(ev.title)), 'no reminder once the parent ticks it off'); }
 delete process.env.ADMIN_EMAILS;
 mailSrv.close();
 

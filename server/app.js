@@ -11,7 +11,8 @@ import { aiEnabled, aiHint, aiInsights, checkWorking, mockCheck, Anthropic } fro
 import { validateDoc, docBytes, LIMITS, createDoc } from '../assets/js/whiteboard/model.js';
 import { sendEmail, emailEnabled } from './email.js';
 import { trialEndFrom, renderTrialReportHTML, trialReportSubject, buildTrialReport, buildDaySummary, renderDaySummaryHTML, daySummarySubject, TRIAL_DAYS } from '../assets/js/trial.js';
-import { welcomeEmail, adminSignupEmail, adminDailyEmail, withFooter } from '../assets/js/emails.js';
+import { welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter } from '../assets/js/emails.js';
+import { dueReminders } from '../assets/js/dates.js';
 import { adminMetrics } from '../assets/js/admin.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
@@ -92,6 +93,19 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
         const doc = JSON.parse(k.doc); let rep = doc.trial?.report; let source = 'test';
         if (!row && !rep) { rep = buildTrialReport(doc, null, { start: t.start }, { now }); source = 'server'; }
         const r = await storeAndSendReport(k, f, f.email, rep || JSON.parse(D.q('SELECT data FROM trial_reports WHERE child_id = ?').get(k.id).data), source); if (r.sent) out.reports++;
+      }
+    }
+    // Key-date reminders (deadlines, test days, the times tables check), from 9am, once per event and stage
+    if (new Date(now).getHours() >= 9) {
+      const rows = D.q("SELECT c.id, c.doc, f.id fid, f.parent_name, f.email_reports, f.plan_status, f.trial_ends, u.email FROM children c JOIN families f ON f.id = c.family_id JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0").all();
+      for (const k of rows) {
+        if (!k.email_reports || !(['active', 'cancelling', 'past_due'].includes(k.plan_status) || (k.plan_status === 'trial' && k.trial_ends > now))) continue;
+        const doc = JSON.parse(k.doc);
+        for (const { event, stage } of dueReminders(doc, now)) {
+          const kind = `date:${event.id}:${stage}`; if (mailedAlready(kind, k.fid, k.id)) continue;
+          const e = dateReminderEmail({ parentName: k.parent_name, childName: doc.name, event, appUrl: appLink(`/parent/child/${k.id}/dates`) });
+          const r = await mail(kind, { to: k.email, ...e, familyId: k.fid, childId: k.id, at: now }); if (r.sent) out.dates = (out.dates || 0) + 1;
+        }
       }
     }
     // Admins' daily summary at 8am
