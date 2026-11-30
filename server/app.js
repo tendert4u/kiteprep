@@ -10,11 +10,12 @@ import { PLANS, SIBLING } from '../assets/js/pricing.js';
 import { aiEnabled, aiHint, aiInsights, checkWorking, mockCheck, Anthropic } from './ai.js';
 import { validateDoc, docBytes, LIMITS, createDoc } from '../assets/js/whiteboard/model.js';
 import { sendEmail, emailEnabled } from './email.js';
+import { trialEndFrom, renderTrialReportHTML, trialReportSubject } from '../assets/js/trial.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
 const scrypt = promisify(_scrypt);
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
-const DAY = 864e5, SESSION_DAYS = 30, TRIAL_DAYS = 7;
+const DAY = 864e5, SESSION_DAYS = 30;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const STATIC_DENY = /^\/(server|scripts|tests|data|node_modules|\.git|docs)(\/|$)|\/\.|package(-lock)?\.json$/;
 const DEMO_EMAIL = 'demo@studywise.app';
@@ -202,6 +203,12 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       else out = { ...mockCheck({ q: Qn, given, correction }), source: 'mock' };
       D.q('INSERT INTO board_checks (id, board_id, child_id, topic, status, misconceptions, source, corrected, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id('k_'), board ? board.id : null, k.id, Qn.topic, out.status, JSON.stringify(out.misconceptions || []), out.source, correction ? 1 : 0, Date.now());
       return out; },
+    // The readiness report from the 3-day trial, emailed to the parent's own address.
+    'POST /api/trial/email': async req => {
+      const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const doc = JSON.parse(k.doc); const r = doc.trial?.report;
+      if (!r || !r.level || !r.child) bad('No readiness report yet: it is made after the day-3 readiness test.', 404);
+      const f = fam(u); const out = await sendEmail({ to: u.email, subject: trialReportSubject(r), html: renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: publicUrl ? `${publicUrl}/app.html#/parent/child/${k.id}/trial` : '' }), text: `${r.verdict}\n\nOpen Studywise to see ${r.child.name}'s full readiness report.` });
+      return { ...out, to: u.email }; },
     'POST /api/ai/hint': async req => {
       const u = need(req); aiGuard(u); const b = await json(req);
       if (typeof b.prompt !== 'string' || !b.prompt.trim()) bad('Missing question');
@@ -225,7 +232,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const pwHash = await hashPassword(String(b.password));
       D.tx(() => {
         D.q('INSERT INTO families (id, parent_name, created_at, is_demo, plan_tier, plan_cycle, plan_status, trial_ends, renews_at, extra_seats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .run(fid, name, now, demo, demo ? 'family' : 'solo', demo ? 'yearly' : 'monthly', demo ? 'active' : 'trial', now + TRIAL_DAYS * DAY, demo ? now + 200 * DAY : now + TRIAL_DAYS * DAY, demo ? 1 : 0);
+          .run(fid, name, now, demo, demo ? 'family' : 'solo', demo ? 'yearly' : 'monthly', demo ? 'active' : 'trial', trialEndFrom(now), demo ? now + 200 * DAY : trialEndFrom(now), demo ? 1 : 0);
         D.q('INSERT INTO users (id, email, name, password_hash, family_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(uid, email, name, pwHash, fid, now);
       });
       const user = D.q('SELECT * FROM users WHERE id = ?').get(uid);

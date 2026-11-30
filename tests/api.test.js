@@ -64,6 +64,7 @@ ok((await A('GET', '/api/health')).body.stripe === true, 'health reports Stripe 
 ok((await A('GET', '/api/me')).status === 401, 'not signed in → 401');
 let r = await A('POST', '/api/signup', { name: 'Ann Parent', email: 'Ann@Example.com', password: 'short' }); ok(r.status === 400, 'short password rejected');
 r = await A('POST', '/api/signup', { name: 'Ann Parent', email: 'Ann@Example.com', password: 'correct-horse' }); ok(r.status === 201 && r.body.family.plan.status === 'trial', 'signup creates a family on a 7-day trial');
+ok(r.body.family.plan.trialEnds > Date.now() + 2 * 864e5 && r.body.family.plan.trialEnds <= Date.now() + 3 * 864e5 && new Date(r.body.family.plan.trialEnds).getHours() === 0, 'free trial is 3 days, ending at midnight after day 3');
 ok(r.body.user.email === 'ann@example.com', 'email is normalised');
 ok((await B('POST', '/api/signup', { name: 'X', email: 'ann@example.com', password: 'correct-horse' })).status === 409, 'duplicate email → 409');
 ok((await B('POST', '/api/login', { email: 'ann@example.com', password: 'wrong-pass' })).status === 401, 'wrong password → 401');
@@ -96,7 +97,7 @@ const co = calls.find(c => c.path === '/v1/checkout/sessions' && c.method === 'P
 ok(co.get('mode') === 'subscription' && co.get('line_items[0][price]') === 'price_studywise_family_yearly', 'plan price line item');
 ok(co.get('line_items[1][price]') === 'price_studywise_sibling_yearly' && co.get('line_items[1][quantity]') === '1', 'sibling line item with quantity');
 ok(co.get('line_items[2][price]') === 'price_studywise_addon_writing_yearly' && co.get('line_items[3][price]') === 'price_studywise_addon_mocks', 'recurring and one-off add-ons');
-ok(+co.get('subscription_data[trial_period_days]') >= 6, 'remaining trial days carried into Stripe');
+ok(+co.get('subscription_data[trial_period_days]') >= 1 && +co.get('subscription_data[trial_period_days]') <= 3, 'remaining days of the 3-day trial carried into Stripe');
 ok(calls.every(c => c.auth === 'Bearer sk_test_fake'), 'secret key sent only as Bearer auth');
 const sid = r.body.id;
 r = await A('POST', '/api/billing/sync', { sessionId: sid });
@@ -152,6 +153,13 @@ D.q('DELETE FROM reports').run(); D.q('UPDATE children SET created_at = 0').run(
 const { handlerMonthly } = await import('../server/app.js'); const run = await handlerMonthly(new Date(new Date().getFullYear(), new Date().getMonth(), 1, 8));
 ok(run.built >= 1 && run.sent >= 1 && mails.length >= 1, `monthly run on the 1st: ${run.built} built, ${run.sent} emailed`);
 ok((await handlerMonthly(new Date(new Date().getFullYear(), new Date().getMonth(), 1, 9))).built === 0, 'monthly run is idempotent (no duplicate emails)');
+ok((await A('POST', '/api/trial/email', { childId: 'c_maya123' })).status === 404, 'no readiness report email before the day-3 test');
+{ const row = D.q('SELECT doc FROM children WHERE id = ?').get('c_maya123'); const doc = JSON.parse(row.doc);
+  doc.trial = { report: { v: 1, at: Date.now(), child: { name: 'Maya', year: 5 }, exam: 'Kent Test', goal: 'Kent Test', examDate: Date.now() + 200 * 864e5, weeks: 28, target: 111, test: { score: 70, correct: 14, total: 20, minutes: 21, subjects: [{ s: 'maths', name: 'Maths', n: 6, score: 67 }] }, ability: { band: 'at', text: 'At the Year 5 standard' }, confidence: { index: 70, calibration: { key: 'good', text: 'Well-judged.' }, accSure: 80, accUnsure: 40, rated: 20 }, consistency: { score: 85, label: 'Excellent', activeDays: 3, daysSoFar: 3, days: [{ day: 1, mins: 40, n: 50 }], goalMins: 40 }, commitment: { score: 70, label: 'Good', totalMins: 120, challenges: 2, checkupDone: 100, homework: '1/2', revision: true }, attitude: { score: 72, label: 'Positive', persist: 90, bounce: 60, hints: 10, rushed: 0 }, learning: { traits: [{ k: 'Pace', v: 'Steady', d: 'At exam pace.' }], strongest: 'Maths', watch: 'English' }, readiness: { now: 45, currentStd: 101, rate: 1 }, effort: { observed: { hours: 4.7, perDay: 40, activeDays: 3, std: 113, meets: true }, required: 'steady', plan: 'steady', scenarios: [{ key: 'steady', name: 'Steady', text: '5 days', hours: 3.3, std: 112, meets: true, margin: 1 }] }, level: { lvl: 4, name: 'On track' }, verdict: 'On course to be 11+ ready by Sep 2027.', journey: { milestones: [{ date: Date.now(), std: 105, label: 'Exam', meets: false }], phases: [], focus: ['Fractions'] } } };
+  D.q('UPDATE children SET doc = ? WHERE id = ?').run(JSON.stringify(doc), 'c_maya123'); }
+mails.length = 0; r = await A('POST', '/api/trial/email', { childId: 'c_maya123' });
+ok(r.body.sent === true && mails[0].body.subject.includes('readiness report: Level 4') && mails[0].body.html.includes('Prediction and the effort needed') && mails[0].body.html.includes('Dear Ann'), 'readiness report emailed to the parent after the trial test');
+ok((await B('POST', '/api/trial/email', { childId: 'c_maya123' })).status === 404, 'another family cannot email themselves this report');
 mailSrv.close();
 
 // whiteboards: boards, isolation, pictures, "Check my working"

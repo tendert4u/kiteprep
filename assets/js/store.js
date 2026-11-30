@@ -10,6 +10,7 @@ export { L };
 import { TOPICS, SYLLABUS } from './data/syllabus.js';
 import { EXAMS, profileFor } from './data/exams.js';
 import { SUBTOPICS } from './data/skills.js';
+import * as T from './trial.js';
 
 const KEY = 'studywise:v1';
 const DAY = 864e5;
@@ -84,7 +85,7 @@ export async function signup({ name, email, password }) {
   if (password.length < 8) throw new Error('Please use a password of at least 8 characters.');
   const fid = uid('f_');
   S.families[fid] = { id: fid, parentName: name.trim(), email, created: Date.now(), children: [], rewardGoals: [], notices: [],
-    plan: { tier: 'solo', cycle: 'monthly', status: 'trial', trialEnds: Date.now() + 7 * DAY, renews: Date.now() + 7 * DAY, extraSeats: 0, addOns: [], method: null, reminders: true }, invoices: [] };
+    plan: { tier: 'solo', cycle: 'monthly', status: 'trial', trialEnds: T.trialEndFrom(Date.now()), renews: T.trialEndFrom(Date.now()), extraSeats: 0, addOns: [], method: null, reminders: true }, invoices: [] };
   S.users[email] = { email, name: name.trim(), hash: await hash(password), familyId: fid };
   S.session = { email, role: 'parent' }; persist(); return S.families[fid];
 }
@@ -412,3 +413,15 @@ export async function seedDemo() {
   S.session = { email, role: 'parent' }; persist(); if (MODE === 'server') await flush();
 }
 export const DAYMS = DAY;
+
+/* ---------- 3-day trial ---------- */
+export { T as trial };
+export const trialInfo = () => T.trialInfo(family());
+/** Demo only: see the trial as a new family would on day 1, 2 or 3 (0 = off). */
+export function setTrialPreview(day) { const f = family(); if (day) f.trialPreview = day; else delete f.trialPreview; for (const id of f.children) if (S.children[id]) S.children[id].today = null; persist(); }
+export function saveTrialReport(c, report) { c.trial = { ...(c.trial || {}), report, testAt: Date.now() }; persist(); }
+/** Email the readiness report to the parent (server mode). */
+export async function emailTrialReport(c) {
+  if (MODE !== 'server') return { sent: false, reason: 'local' };
+  await flush(); return api.call('POST', 'api/trial/email', { childId: c.id });
+}

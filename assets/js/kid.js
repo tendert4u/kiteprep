@@ -8,6 +8,7 @@ import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, show
 import { runSession, renderResults } from './session.js';
 import { lessonVideo, fixVideo, playVideo, estSeconds, PIP_SVG, say, soundSupported } from './tutor.js';
 import { challengeQuestion, setPendingChallenge } from './boards.js';
+import * as T from './trial.js';
 import { subName } from './data/skills.js';
 import * as X from './explain.js';
 import * as H from './houses.js';
@@ -23,16 +24,19 @@ export function kidNav(active) {
 }
 const L_LVL = (c, id) => { const mn = st.L.minLevel(c, id), E = st.L.expectedLevel(c); return `<span class="chip ${mn < E ? 'c-warn' : 'c-new'}"${tip(mn < E ? `<b>Catching up</b><br>The check-up placed this topic below the Year ${c.year} standard, so questions start at ${st.L.levelName(mn)}. It steps up to the ${st.L.levelName(E)} once answers there are reliable (70%+ of the last 6).` : `<b>${st.L.levelName(E)} and above</b><br>Questions start at your year's standard and get harder as you answer well.`)}>${mn < E ? '⬆ Catching up: ' + st.L.LEVELS[mn].short : '🎒 ' + st.L.LEVELS[E].short + ' level+'}</span>`; };
 const stageChip = s => `<span class="chip stagechip ${s.chip}">${s.kid}</span>`;
-const KIDKIND = { learn: 'Learn', practice: 'Practise', check: 'Mastery check', review: 'Review', timed: 'Timed practice', mock: 'Mock exam', writing: 'Writing', fix: 'Fix a mix-up', stretch: 'Stretch' };
+const KIDKIND = { trialrev: 'Revision', trialtest: 'Readiness test', learn: 'Learn', practice: 'Practise', check: 'Mastery check', review: 'Review', timed: 'Timed practice', mock: 'Mock exam', writing: 'Writing', fix: 'Fix a mix-up', stretch: 'Stretch' };
 
 /* Daily timetable: today's sessions from the study plan (or the learning path when there is no plan). Stable for the day. */
 export function timetable(c) {
   const today = new Date().toDateString();
-  if (!c.today || c.today.date !== today || !c.today.v2) {
+  const tr = st.trialInfo(); const tday = tr.inTrial ? tr.day : 0;
+  // Trial day 3: revision, then the readiness test (until the test is done).
+  if (tr.inTrial && tr.testDay && !c.trial?.report) { if (!c.today || c.today.date !== today || c.today.tday !== 3) { c.today = { v2: true, tday: 3, date: today, periods: [{ id: 'p1', kind: 'trialrev', mins: 15 }, { id: 'p2', kind: 'trialtest', mins: T.TEST_MINUTES }], done: ['reg'] }; st.persist(); } return c.today; }
+  if (!c.today || c.today.date !== today || !c.today.v2 || (c.today.tday || 0) !== tday) {
     st.refreshPlan(c); const plan = st.L.planToday(c); let periods = [];
     if (plan && plan.items.length) periods = plan.items.filter(it => it.kind !== 'revision').slice(0, 3).map((it, i) => ({ id: 'p' + (i + 1), ...it, source: 'plan' }));
     else periods = st.L.recommend(c, 6).filter(r => r.kind !== 'diagnostic').slice(0, 3).map((r, i) => ({ id: 'p' + (i + 1), kind: r.kind, topic: r.topic, sub: r.sub, mins: r.mins, source: 'path' }));
-    c.today = { v2: true, date: today, periods, rest: !!(plan && plan.rest), done: ['reg'] }; st.persist();
+    c.today = { v2: true, tday, date: today, periods, rest: !!(plan && plan.rest), done: ['reg'] }; st.persist();
   }
   return c.today;
 }
@@ -45,15 +49,17 @@ export function kidHome(root, c) {
   const rows = [{ id: 'reg', label: 'Registration', sub: `Streak: ${c.streak} day${c.streak === 1 ? '' : 's'} 🔥`, icon: '✅' }];
   tt.periods.forEach((p, i) => {
     const t = p.topic ? TOPICS[p.topic] : null;
-    rows.push({ id: p.id, label: t ? `${KIDKIND[p.kind] || 'Lesson'}: ${SUBJECTS[t.subject].name}` : KIDKIND[p.kind], sub: t ? t.title + (p.sub && subName(p.topic, p.sub) ? ' · ' + subName(p.topic, p.sub) : '') : p.kind === 'mock' ? 'A timed mock in your exam\'s format' : 'Timed writing task', icon: t ? SUBJECTS[t.subject].icon : p.kind === 'mock' ? '📝' : '✍️', period: p, subject: t?.subject, act: true });
+    rows.push({ id: p.id, label: t ? `${KIDKIND[p.kind] || 'Lesson'}: ${SUBJECTS[t.subject].name}` : KIDKIND[p.kind], sub: t ? t.title + (p.sub && subName(p.topic, p.sub) ? ' · ' + subName(p.topic, p.sub) : '') : p.kind === 'trialrev' ? 'Go over what you learned on day 1 and 2 (15 min)' : p.kind === 'trialtest' ? `${T.TEST_MINUTES} minutes, all your subjects: show what you can do!` : p.kind === 'mock' ? 'A timed mock in your exam\'s format' : 'Timed writing task', icon: t ? SUBJECTS[t.subject].icon : p.kind === 'trialrev' ? '🔁' : p.kind === 'trialtest' ? '🎯' : p.kind === 'mock' ? '📝' : '✍️', period: p, subject: t?.subject, act: true });
   });
   const lessonMins = tt.periods.reduce((a, p) => a + (p.mins || 15), 0);
-  rows.push({ id: 'break', label: 'Break (optional)', sub: 'Only if you feel up to it: stretch, have a drink and a snack, then come back for revision.', icon: '🍎', brk: true });
-  rows.push({ id: 'rev', label: 'Revision: 15 min', sub: 'Mixed questions on what you learned today, to help it stick.', icon: '🔁', rev: true });
+  const trialDay3 = tt.tday === 3 && tt.periods.some(p => p.kind === 'trialtest');
+  if (!trialDay3) rows.push({ id: 'break', label: 'Break (optional)', sub: 'Only if you feel up to it: stretch, have a drink and a snack, then come back for revision.', icon: '🍎', brk: true });
+  if (!trialDay3) rows.push({ id: 'rev', label: 'Revision: 15 min', sub: 'Mixed questions on what you learned today, to help it stick.', icon: '🔁', rev: true });
   rows.forEach((r, i) => r.t = times[i] || '');
   rows.push({ id: 'hw', t: 'Home', label: 'Homework', sub: hw.length ? `${hw.length} to do: next due ${rel(hw[0].due)}` : 'All done! 🎉', icon: '📒', hw: true });
   root.innerHTML = `${kidNav('home')}
   ${greetingCard(c, tt)}
+  ${trialBanner(c)}
   <section class="hello kid-hello"><div class="hello-l">${avatar(c)}<div><p class="yearline"><span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span> <span class="goalchip"${tip(X.goal(c), 'readiness', c.id)}>🎯 11+ ready by ${new Date(st.L.goalInfo(c).date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</span> <a class="housechip" href="#/kid/house" style="--hc:${h.color}"${tip(X.house(c))}>${H.houseOf(c).emoji} ${h.name} House</a> <span class="eyebrow">${esc(pr.name)}</span></p><h1>${c.prefs?.greet === false ? `${greet()}, ${esc(c.name)}!` : `${esc(c.name)}'s school day`}</h1><p class="muted">Your lessons today are chosen just for you, from what you know and what you're learning next.</p><p class="houseline">${H.houseOf(c).emoji} You're in <b>${h.name} House</b>: every correct answer earns a point for your house. <a class="link" href="#/kid/house">${H.showRace(c) ? 'See the house race →' : 'My house →'}</a></p></div></div>
     <div class="kstats"><div${tip(X.coins(c), 'rewards', c.id)}><b>🪙 ${c.coins}</b><small>Coins</small></div><div${tip(X.streak(c), 'streak', c.id)}><b>🔥 ${c.streak}</b><small>Day streak</small></div><div${tip(X.housePoints(c), 'house', c.id)}><b>🏠 ${c.housePoints}</b><small>House points</small></div><div class="kready"${tip(X.readiness(c), 'readiness', c.id)}>${ring(ready, { size: 58 })}<small>Exam ready</small></div></div></section>
   ${!diag || !diag.done ? `<section class="card path-card"><div class="row-between"><div><h2>🧭 ${diag ? 'Finish your check-up' : 'Start with your check-up'}</h2><p class="muted">A short check-up in each subject shows what you already know, so Studywise can plan the right lessons for you. No marks, no pressure: just do your best!</p></div><a class="btn primary" href="#/kid/diagnostic">${diag ? 'Continue check-up' : 'Start check-up'}</a></div></section>` : ''}
@@ -70,6 +76,7 @@ export function kidHome(root, c) {
     <section class="card"><h3>📚 My syllabus</h3>${pr.subjects.map(s => { const sm = st.subjectSummary(c, s); return `<a class="subrow s-${s}" href="#/kid/subjects/${s}"><span>${SUBJECTS[s].icon} ${SUBJECTS[s].name}</span>${bar(sm.complete / sm.total * 100)}<small${tip(X.subjectTicks(c, s), `subject/${s}`, c.id)}>${sm.complete}/${sm.total} ✓</small></a>`; }).join('')}</section>
   </div>`;
   bindRecs(root, c, recs, tt); bindGreeting(root, c, tt);
+  const tg = $('[data-trialgo]', root); if (tg) tg.onclick = () => trialActivity(root, c, c.trial?.revDone ? 'trialtest' : 'trialrev', null);
   $$('[data-mood]', root).forEach(b => b.onclick = () => { H.saveFeeling(c, { mood: b.dataset.mood }); st.earn(c, 5, 'Shared how you feel about your house'); toast('💬 Thanks! You can say more on your house page.'); kidHome(root, c); });
   const vs = $('[data-voiceskip]', root); if (vs) vs.onclick = () => { (c.prefs ||= {}).voiceSkip = H.weekStart().toDateString(); st.persist(); kidHome(root, c); };
   $$('[data-watch]', root).forEach(b => b.onclick = () => watchLesson(b.dataset.watch));
@@ -80,6 +87,7 @@ export function kidHome(root, c) {
 /* Spoken greeting by name when a pupil opens their dashboard (once a day automatically, replay any time). */
 function greetingText(c, tt) {
   const first = tt.periods.find(p => p.topic); const n = tt.periods.length;
+  if (tt.tday === 3 && tt.periods.some(p => p.kind === 'trialtest')) return `${greet()}, ${c.name}! It's day 3: a quick revision session, then your readiness test. Take your time, tap how sure you are, and just do your best. You've got this!`;
   return `${greet()}, ${c.name}! ${c.streak > 1 ? `You're on a ${c.streak} day streak, amazing! ` : 'Welcome back! '}${first ? `Today you've got ${n} lesson${n > 1 ? 's' : ''}, starting with ${TOPICS[first.topic].title}.` : 'Let\'s pick something fun to learn today.'} Let's go!`;
 }
 function greetingCard(c, tt) {
@@ -133,6 +141,7 @@ export function startActivity(root, c, a, after) {
   if (a.kind === 'diagnostic') return go('#/kid/diagnostic');
   if (a.kind === 'mock') return go('#/kid/mocks');
   if (a.kind === 'writing') return go('#/kid/writing');
+  if (a.kind === 'trialrev' || a.kind === 'trialtest') return trialActivity(root, c, a.kind, after);
   if (a.kind === 'revision') {
     const today = new Date(); today.setHours(0, 0, 0, 0); const topics = [...new Set(c.log.filter(l => l.d >= today.getTime()).map(l => l.topic))].filter(id => TOPICS[id]);
     if (!topics.length) return toast('Do a lesson first: revision goes over what you learned today.', 'bad');
@@ -191,6 +200,31 @@ export function kidTopic(root, c, id) {
   $('[data-p10]', root).onclick = () => startActivity(root, c, { kind: 'practice', topic: id });
   const ck = $('[data-check]', root); if (ck) ck.onclick = () => startActivity(root, c, { kind: 'check', topic: id });
   $$('[data-sub]', root).forEach(b => b.onclick = () => startActivity(root, c, { kind: (st.L.skills(c, id).find(s => s.sub === b.dataset.sub)?.p ?? 0) < 0.4 ? 'learn' : 'practice', topic: id, sub: b.dataset.sub }));
+}
+
+/* ---------- 3-day trial ---------- */
+function trialBanner(c) {
+  const t = st.trialInfo(); if (!t.inTrial) return '';
+  const done = !!c.trial?.report; const step = d => d < t.day || (d === 3 && done) ? 'done' : d === t.day ? 'cur' : '';
+  return `<section class="card trialbar"><div class="row-between"><div><p class="eyebrow">🎁 Free trial · day ${t.day} of 3${t.preview ? ' (demo preview)' : ''}</p><h2>${done ? 'You finished your readiness test! 🎉' : esc(t.title)}</h2><p class="muted">${done ? 'Brilliant effort. Your grown-up has your readiness report.' : esc(t.kid)}</p></div>
+    ${t.testDay && !done ? `<button class="btn primary" data-trialgo>${c.trial?.revDone ? '🎯 Start my readiness test' : '🔁 Start revision'}</button>` : ''}</div>
+    <ol class="trialsteps">${[1, 2, 3].map(d => `<li class="${step(d)}"><b>Day ${d}</b><small>${d === 3 ? 'Revision + test' : d === 1 ? 'Check-up + lessons' : 'Lessons + practice'}</small></li>`).join('')}</ol></section>`;
+}
+function trialActivity(root, c, kind, after) {
+  const t = st.trialInfo(); if (!t.inTrial || !t.testDay) return toast('The readiness test opens on day 3 of your trial.', 'bad');
+  const back = () => go('#/kid');
+  if (kind === 'trialrev') return runSession(root, { child: c, mode: 'review', title: 'Day 3 revision', items: T.revisionItems(c, t.start), shuffle: true, onExit: back,
+    onFinish: res => { after && after(res); c.trial = { ...(c.trial || {}), revDone: true }; st.earn(c, 20, 'Trial revision finished'); c.today = null; st.persist();
+      renderResults(root, res, { child: c, onBack: back, title: 'Revision done! +20 coins', extra: '<p>Now for your readiness test. It\'s 25 minutes, with no hints and no marks until the end. Tap how sure you are for each answer. Just do your best!</p>', next: { label: '🎯 Start my readiness test', go: () => trialActivity(root, c, 'trialtest', null) } }); } });
+  return runSession(root, { child: c, mode: 'trialtest', title: 'Readiness test', items: T.testItems(c, t.start), shuffle: true, limitSec: T.TEST_MINUTES * 60, onExit: back,
+    onFinish: res => {
+      after && after(res); const rep = T.buildTrialReport(c, res, t); st.saveTrialReport(c, rep); st.earn(c, 100, 'Readiness test finished', 10); c.today = null; st.persist();
+      st.emailTrialReport(c).catch(() => {});
+      const lv = rep.level; const stars = '⭐'.repeat(Math.max(1, lv.lvl));
+      renderResults(root, res, { child: c, onBack: back, title: 'Readiness test done! +100 coins', extra: `<div class="card" style="text-align:left;width:100%"><h3>${stars} Your readiness level: ${esc(lv.name)}</h3>
+        <p>${lv.lvl >= 4 ? 'Amazing! You\'re on course for the 11+.' : lv.lvl === 3 ? 'You\'re on your way! Keep learning a little most days and you\'ll get there.' : 'Every great learner starts somewhere. With regular practice you\'ll grow fast, and Pip will help every step.'}</p>
+        <p class="muted sm">Your best subject was <b>${esc(rep.learning.strongest || '—')}</b>. Your grown-up has your full report with your plan.</p></div>` });
+    } });
 }
 
 /* ---------- diagnostic check-up ---------- */

@@ -58,6 +58,7 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 - [ ] Daily database backups scheduled
 - [ ] Privacy notice mentions that pupils' whiteboard working can be checked by an AI service (Anthropic), with no names attached
 - [ ] PDF uploads load PDF.js from `cdnjs.cloudflare.com` (allowed in the CSP). To avoid the CDN, copy `pdfjs-dist@3.11.174/build/pdf.min.js` and `pdf.worker.min.js` into `assets/vendor/` and change `BASE` in `assets/js/whiteboard/pdf.js`
+- [ ] Server time zone set to UK time (`TZ=Europe/London`) so the 3-day trial ends at midnight UK time
 - [ ] Resend domain verified and `RESEND_API_KEY` / `EMAIL_FROM` set for monthly report emails
 
 ## What's stored where

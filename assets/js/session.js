@@ -36,7 +36,8 @@ const MODES = {
   homework: { marking: true, hints: 'offer', conf: false, adapt: 'full' },
   review: { marking: true, hints: 'offer', conf: false, adapt: 'full' },
   check: { marking: false, hints: false, conf: true, adapt: 'none', startLevel: 2 },
-  mock: { marking: false, hints: false, conf: false, adapt: 'none', exam: true }
+  mock: { marking: false, hints: false, conf: false, adapt: 'none', exam: true },
+  trialtest: { marking: false, hints: false, conf: true, adapt: 'none', exam: true, recordAs: 'trialtest' }
 };
 
 /** Progressive hints that never give the answer away. */
@@ -154,7 +155,7 @@ export function runSession(root, opts) {
   }
   function finish() {
     stop(); const total = plan.length; const done = answers.filter(Boolean);
-    if (exam) done.forEach(a => recordAnswer(child, a.q, a.correct, a.secs, { level: a.q.level, mode: 'mock', given: a.given }));
+    if (exam) done.forEach(a => recordAnswer(child, a.q, a.correct, a.secs, { level: a.q.level, mode: M.recordAs || 'mock', given: a.given, conf: a.conf }));
     const res = { mode, answers: done, total, correct: done.filter(a => a.correct).length, seconds: (Date.now() - sessStart) / 1000, title: opts.title, hints: done.reduce((t, a) => t + (a.hints || 0), 0) };
     persist(); opts.onFinish && opts.onFinish(res);
   }

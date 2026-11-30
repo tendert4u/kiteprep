@@ -21,7 +21,7 @@ function topbar() {
 
 function authPage(mode = 'login') {
   app.innerHTML = `${topbar()}<main class="wrap auth"><section class="auth-hero"><h1>Your child's online 11+ school</h1><p class="lede">English, maths, verbal and non-verbal reasoning, taught by Pip in short animated lessons. Daily timetable, homework diary, mock exams and certificates, plus a parent dashboard that shows exactly where your child stands.</p>
-    <ul class="ticks"><li>Matched to Kent, Bucks, CSSE, Sutton SET, GL, ISEB & independent schools</li><li>Not chosen schools yet? The All-Rounder plan prepares for any 11+</li><li>7-day free trial · cancel in two clicks</li></ul>
+    <ul class="ticks"><li>Matched to Kent, Bucks, CSSE, Sutton SET, GL, ISEB & independent schools</li><li>Not chosen schools yet? The All-Rounder plan prepares for any 11+</li><li>3-day free trial: 2 days of lessons, then a readiness test and report · cancel in two clicks</li></ul>
     <button class="btn video" data-demo>✨ Explore the demo family</button></section>
     <section class="card auth-card"><div class="tabs small"><a href="#/login" class="${mode === 'login' ? 'on' : ''}">Log in</a><a href="#/signup" class="${mode === 'signup' ? 'on' : ''}">Start free trial</a></div>
     <form class="form" data-auth>${mode === 'signup' ? '<label>Your name<input name="name" autocomplete="name" required></label>' : ''}<label>Email<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" minlength="${mode === 'signup' ? 8 : 1}" required></label>

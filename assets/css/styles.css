@@ -476,3 +476,16 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .wb-keys[hidden] { display: none; }
 .chal-ans input { width: 100%; font-size: 1.2rem; } .crumb + .hello { margin-top: 10px; } [data-tab] .crumb { margin-bottom: 12px; }
+
+/* ---------- 3-day trial ---------- */
+.trialbar { border: 2px solid color-mix(in srgb, var(--sun) 70%, var(--line)); background: linear-gradient(135deg, color-mix(in srgb, var(--sun) 14%, var(--card)), var(--card)); }
+.trialbar h2 { margin: 2px 0; }
+.trialsteps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; margin: 12px 0 0; }
+.trialsteps li { border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; background: var(--card); }
+.trialsteps li small { color: var(--muted); font-size: .78rem; }
+.trialsteps li.done { border-color: #16A34A; } .trialsteps li.done b::after { content: " ✓"; color: #16A34A; }
+.trialsteps li.cur { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.trialkids { display: grid; gap: 8px; margin-top: 10px; } .trialkid { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.trialprev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.levels { display: grid; gap: 8px; padding-left: 0; list-style: none; }
+@media (max-width: 560px) { .trialsteps { grid-template-columns: 1fr; } }

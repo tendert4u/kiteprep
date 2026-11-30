@@ -9,13 +9,15 @@ import * as H from './houses.js';
 import * as R from './report.js';
 import { homeworkDetailHTML } from './kid.js';
 import { parentBoards } from './boards.js';
+import * as T from './trial.js';
 
 const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child']].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 
 export function parentHome(root) {
   const f = st.family(); const kids = st.kids(); const p = f.plan; const trialLeft = Math.ceil((p.trialEnds - Date.now()) / st.DAYMS);
   root.innerHTML = `${nav('home')}
-  ${p.status === 'trial' && f.access !== false ? `<div class="banner"><div><b>🎁 Free trial: ${Math.max(0, trialLeft)} day${trialLeft === 1 ? '' : 's'} left.</b> No card needed until you choose a plan. We'll email you 3 days before any charge.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
+  ${p.status === 'trial' && f.access !== false ? `<div class="banner"><div><b>🎁 Free trial: day ${st.trialInfo().day || 1} of 3</b> (ends ${date(p.trialEnds, { weekday: 'long', day: 'numeric', month: 'short' })}). No card needed until you choose a plan.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
+  ${trialCard(f, kids)}
   ${f.access === false ? `<div class="banner bad-banner"><div><b>Your free trial has ended.</b> Choose a plan to unlock your children's school again. All their progress is saved.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
   ${p.status === 'past_due' ? `<div class="banner bad-banner"><div><b>Your last payment didn't go through.</b> Please update your payment details to keep access.</div><a class="btn primary sm" href="#/parent/billing">Update payment</a></div>` : ''}
   ${p.status === 'cancelling' ? `<div class="banner"><div>Your plan is cancelled and stays active until <b>${date(p.cancelAt)}</b>. You won't be charged again.</div><a class="btn sm" href="#/parent/billing">Undo</a></div>` : ''}
@@ -24,6 +26,28 @@ export function parentHome(root) {
   ${kids.length ? `<section class="card"><h3>📬 Monthly reports</h3><p class="muted sm">${R.monthName(R.prevMonthKey())} reports: what went well, areas to work on and next month's focus. ${st.emailReportsOn() ? 'Also emailed to you on the 1st of each month.' : 'Email delivery is switched off.'}</p><div class="replinks">${kids.map(c => { const rep = R.buildMonthlyReport(c, R.prevMonthKey()); return `<a class="replink" href="#/parent/child/${c.id}/reports"><span class="kav xs">${c.avatar}</span><div><b>${esc(c.name)}: ${R.monthName(R.prevMonthKey())}</b><small>${rep.stats.questions ? `${rep.positives.length} highlight${rep.positives.length === 1 ? '' : 's'} · ${rep.concerns.length} area${rep.concerns.length === 1 ? '' : 's'} to work on` : 'No activity that month'}</small></div><span class="link">View →</span></a>`; }).join('')}</div></section>` : ''}
   <section class="card"><h3>🎯 Our two 11+ learning outcomes</h3><div class="los">${LEARNING_OUTCOMES.map(lo => `<div class="lo"><span class="lo-code">${lo.code}</span><div><b>${lo.title}</b><p class="muted sm">${lo.text}</p><ul class="ticks sm">${lo.measures.map(m => `<li>${m}</li>`).join('')}</ul></div></div>`).join('')}</div></section>`;
   $$('[data-enter]', root).forEach(b => b.onclick = () => enterAs(b.dataset.enter));
+  $$('[data-tprev]', root).forEach(b => b.onclick = () => { st.setTrialPreview(+b.dataset.tprev); parentHome(root); });
+}
+/* ---------- 3-day trial: progress and the readiness report ---------- */
+function trialCard(f, kids) {
+  const t = st.trialInfo(); const demo = f.demo || f.email === 'demo@studywise.app';
+  const preview = demo ? `<div class="trialprev"><span class="muted sm">Demo: see the 3-day trial as a new family would</span>${[0, 1, 2, 3].map(d => `<button class="btn sm ${(f.trialPreview || 0) === d ? 'primary' : 'ghost'}" data-tprev="${d}">${d ? 'Day ' + d : 'Off'}</button>`).join('')}</div>` : '';
+  if (!t.inTrial && !t.ended && !kids.some(c => c.trial?.report)) return preview ? `<section class="card">${preview}</section>` : '';
+  return `<section class="card trialcard"><h3>🎁 Your 3-day trial</h3>
+    <ol class="trialsteps">${[1, 2, 3].map(d => `<li class="${t.inTrial && d < t.day ? 'done' : t.inTrial && d === t.day ? 'cur' : t.ended ? 'done' : ''}"><b>Day ${d}</b><small>${esc(T.DAY_PLAN[d].title.split(': ')[1])}</small></li>`).join('')}</ol>
+    ${t.inTrial ? `<p class="muted sm">${esc(T.DAY_PLAN[t.day].parent)}</p>` : ''}
+    <div class="trialkids">${kids.map(c => { const r = c.trial?.report; return `<div class="trialkid"><span class="kav xs">${c.avatar}</span><b>${esc(c.name)}</b>${r ? `${(lv => `<span class="chip" style="background:${lv.colour};color:#fff">Level ${lv.lvl}: ${esc(lv.name)}</span>`)(T.READINESS_LEVELS.find(x => x.lvl === +r.level.lvl) || T.READINESS_LEVELS[4])}<a class="btn primary sm" href="#/parent/child/${c.id}/trial">See readiness report</a>` : `<span class="muted sm">${t.inTrial && t.testDay ? 'Readiness test is ready today' : 'Readiness test on day 3'}</span><a class="btn sm" href="#/parent/child/${c.id}/trial">What the report covers</a>`}</div>`; }).join('')}</div>${preview}</section>`;
+}
+function trialTab(T2, c) {
+  const r = c.trial?.report; const f = st.family();
+  if (!r) { T2.innerHTML = `<section class="card"><h3>🎯 Readiness report</h3><p>On day 3 of the trial, ${esc(c.name)} does a short revision session and a 25-minute readiness test across their exam subjects. The report then covers:</p>
+    <ul class="ticks"><li>Academic level and ability against the Year ${c.year} standard, by subject</li><li>Exam readiness and a predicted standardised score</li><li>Confidence, and whether it matches how they actually do</li><li>How ${esc(c.name)} learns best (pace, independence, response to mistakes, explanation or practice)</li><li>Consistency, commitment and attitude to learning during the trial</li><li>The effort needed to reach the pass standard, and a journey plan to the exam</li></ul>
+    <h4>The five readiness levels</h4><ol class="levels">${T.READINESS_LEVELS.map(x => `<li><span class="chip" style="background:${x.colour};color:#fff">Level ${x.lvl}</span> <b>${esc(x.name)}</b>: ${esc(x.text)}</li>`).join('')}</ol>
+    <h4>Effort levels</h4><ul class="ticks">${T.EFFORT_LEVELS.map(e => `<li><b>${e.name}</b>: ${e.text} (about ${e.hours} hours a week)</li>`).join('')}</ul></section>`; return; }
+  T2.innerHTML = `<section class="card"><div class="row-between"><h3>🎯 Readiness report · ${date(r.at)}</h3><span class="cta">${st.serverMode() ? '<button class="btn sm" data-temail>✉️ Email it to me</button>' : ''}<button class="btn sm ghost" data-tprint>🖨️ Print</button></span></div>
+    <div class="reportframe">${T.renderTrialReportHTML(r, { parentName: f.parentName })}</div></section>`;
+  const e = $('[data-temail]', T2); if (e) e.onclick = async () => { e.disabled = true; try { const out = await st.emailTrialReport(c); toast(out.sent ? `✉️ Sent to ${esc(out.to || 'your email')}` : 'Email isn\'t set up on this server yet.', out.sent ? 'gold' : 'bad'); } catch (x) { toast(x.message, 'bad'); } e.disabled = false; };
+  $('[data-tprint]', T2).onclick = () => window.print();
 }
 function kidCard(c) {
   const pr = st.profile(c); const hw = c.homework.filter(h => h.status !== 'done'); const over = hw.filter(h => st.hwStatus(h) === 'Overdue').length; const wk = st.activity(c, 7); const co = st.cohortOverall(c);
@@ -172,11 +196,11 @@ const PHASES_LABEL = k => (st.L.PHASES[k] || {}).label || k;
 
 export function childReport(root, id, tab = 'insights') {
   const c = st.child(id); if (!c) return go('#/parent');
-  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['boards', 'Whiteboards'], ['settings', 'Settings']];
+  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['trial', 'Readiness report'], ['boards', 'Whiteboards'], ['settings', 'Settings']];
   root.innerHTML = `${nav('')}<p class="crumb"><a class="link" href="#/parent">← Family</a></p>
   <section class="topic-h"><div class="hello-l"><span class="kav">${c.avatar}</span><div><p class="yearline"><span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span><span class="eyebrow">${esc(pr.name)}</span></p><h1>${esc(c.name)}'s report</h1><p class="muted sm">${c.schools.length ? 'Target schools: ' + c.schools.map(esc).join(', ') : 'No schools chosen yet: following the All-Rounder plan'}</p></div></div><span${tip(X.readiness(c), 'readiness', c.id)}>${ring(st.readiness(c), { size: 84 })}</span></section>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}</div><div data-tab></div>`;
-  const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings, boards: parentBoards })[tab] || insights)(T, c, pr);
+  const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings, boards: parentBoards, trial: trialTab })[tab] || insights)(T, c, pr);
 }
 function overview(T, c, pr) {
   const days = st.activity(c, 14); const weak = st.weakest(c, 4); const strong = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id) })).filter(o => o.x.answered).sort((a, b) => b.x.perf - a.x.perf).slice(0, 3);
