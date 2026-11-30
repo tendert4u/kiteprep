@@ -34,7 +34,7 @@ export async function init() {
 }
 const synced = { children: {}, family: '' };
 function hydrate(d) {
-  S.users = { [d.user.email]: { email: d.user.email, name: d.user.name, familyId: d.family.id } };
+  S.users = { [d.user.email]: { email: d.user.email, name: d.user.name, familyId: d.family.id, admin: !!d.user.admin } };
   S.families = { [d.family.id]: d.family }; S.children = {};
   for (const c of d.children) { S.children[c.id] = c; synced.children[c.id] = JSON.stringify(c); }
   synced.family = JSON.stringify(d.family.rewardGoals || []);
@@ -102,7 +102,13 @@ export async function verifyParent(password) {
   const u = me(); if (!u || u.hash !== await hash(password)) throw new Error('That password isn\'t right.'); return true;
 }
 export const me = () => S.session && S.users[S.session.email];
-export const family = () => { const u = me(); return u && S.families[u.familyId]; };
+export const family = () => { const u = me(); const f = u && S.families[u.familyId]; if (!f) return f;
+  // When the free trial ends, the pupil area locks until a plan is chosen (the server decides in server mode; the demo can preview it).
+  if (f.trialPreview === 'ended') f.access = false; else if (MODE !== 'server') f.access = !(f.plan.status === 'trial' && f.plan.trialEnds <= Date.now() && !f.trialPreview); else if (f.trialPreview && f.access === false && f.demo) f.access = true;
+  return f; };
+export const isDemo = () => { const f = family(); return !!f && (!!f.demo || f.email === 'demo@studywise.app'); };
+/** Admins see #/admin: ADMIN_EMAILS on the server; in the local demo, the demo family can preview it. */
+export const isAdmin = () => MODE === 'server' ? !!me()?.admin : isDemo();
 export const child = id => S.children[id];
 export const kids = () => { const f = family(); return f ? f.children.map(id => S.children[id]).filter(Boolean) : []; };
 export function enterChild(id, pin) {
@@ -418,10 +424,19 @@ export const DAYMS = DAY;
 export { T as trial };
 export const trialInfo = () => T.trialInfo(family());
 /** Demo only: see the trial as a new family would on day 1, 2 or 3 (0 = off). */
-export function setTrialPreview(day) { const f = family(); if (day) f.trialPreview = day; else delete f.trialPreview; for (const id of f.children) if (S.children[id]) S.children[id].today = null; persist(); }
+export function setTrialPreview(day) { const f = family(); if (day) f.trialPreview = day; else delete f.trialPreview; if (day !== 'ended') delete f.access; for (const id of f.children) if (S.children[id]) S.children[id].today = null; persist(); }
 export function saveTrialReport(c, report) { c.trial = { ...(c.trial || {}), report, testAt: Date.now() }; persist(); }
 /** Email the readiness report to the parent (server mode). */
 export async function emailTrialReport(c) {
-  if (MODE !== 'server') return { sent: false, reason: 'local' };
-  await flush(); return api.call('POST', 'api/trial/email', { childId: c.id });
+  if (MODE !== 'server' || !c.trial?.report) return { sent: false, reason: 'local' };
+  await flush(); return api.call('POST', 'api/trial/report', { childId: c.id, report: c.trial.report });
+}
+/** Send the report again (parent's "Email it to me" button). */
+export async function resendTrialReport(c) { if (MODE !== 'server') return { sent: false, reason: 'local' }; await flush(); return api.call('POST', 'api/trial/email', { childId: c.id }); }
+/** The readiness report for a child: from their record, from the server (built there if the trial ended without the test), or, in the local demo, built here. */
+export async function ensureTrialReport(c) {
+  if (c.trial?.report) return c.trial.report; const t = trialInfo();
+  if (MODE === 'server') { try { const j = await api.call('GET', `api/trial/report?childId=${encodeURIComponent(c.id)}`); if (j.report) { c.trial = { ...(c.trial || {}), report: j.report }; persist(); } } catch (e) { /* offline */ } }
+  if (!c.trial?.report && t.ended && t.start && (MODE !== 'server' || t.preview)) saveTrialReport(c, T.buildTrialReport(c, null, t));
+  return c.trial?.report || null;
 }

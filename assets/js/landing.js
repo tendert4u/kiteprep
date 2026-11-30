@@ -1,4 +1,5 @@
 // Marketing site: renders exams, syllabus, pricing and outcomes from the same data the app uses.
+import { liveSocial } from './brand.js';
 import { SYLLABUS } from './data/syllabus.js';
 import { EXAMS, SUBJECTS, LEARNING_OUTCOMES } from './data/exams.js';
 import { PLANS, SIBLING, ADDONS, PAY_METHODS, money, seedDemo, init } from './store.js';
@@ -26,3 +27,6 @@ document.addEventListener('click', e => {
 const y = $('#year'); if (y) y.textContent = new Date().getFullYear();
 try { const t = localStorage.getItem('studywise:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Social links appear in the footer once each account is live (assets/js/brand.js).
+{ const el = document.querySelector('[data-social]'); const live = liveSocial(); if (el && live.length) { el.hidden = false; el.innerHTML = 'Follow us: ' + live.map(x => `<a class="link" href="${x.url}" rel="noopener" target="_blank">${x.name}</a>`).join(' · '); } }

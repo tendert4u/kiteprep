@@ -25,6 +25,7 @@ export const DAY_PLAN = {
 /** Where a family is in its trial. `f.trialPreview` (demo only) pretends to be on that day. */
 export function trialInfo(f, now = Date.now()) {
   if (!f) return { inTrial: false };
+  if (f.trialPreview === 'ended') { const start = sod(now) - TRIAL_DAYS * DAY; return { inTrial: false, ended: true, preview: true, day: TRIAL_DAYS, start, end: sod(now), testDay: true }; }
   if (f.trialPreview) { const day = clamp(+f.trialPreview, 1, TRIAL_DAYS); const start = sod(now) - (day - 1) * DAY; return { inTrial: true, preview: true, day, start, end: start + TRIAL_DAYS * DAY, testDay: day >= TRIAL_DAYS, ...DAY_PLAN[day] }; }
   const p = f.plan || {}; if (p.status !== 'trial') return { inTrial: false };
   const end = p.trialEnds || sod(f.created || now) + TRIAL_DAYS * DAY; const start = sod(end - TRIAL_DAYS * DAY);
@@ -78,7 +79,11 @@ const label = (v, cuts) => cuts.find(([min]) => v >= min)[1];
 export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
   const start = trial.start; const pr = profile(c); const E = L.expectedLevel(c); const daysSoFar = clamp(Math.floor((sod(now) - start) / DAY) + 1, 1, TRIAL_DAYS);
   /* 1. Academic ability (the test) */
-  const ans = res.answers || []; const bySubject = {};
+  // No test taken before the trial ended? Use the practice answers from the trial instead (flagged in the report).
+  const noTest = !res || !(res.answers || []).length;
+  const ans = noTest ? Object.entries(c.model?.topics || {}).flatMap(([id, t]) => TOPICS[id] ? t.recent.filter(x => x.d >= start).map(x => ({ q: { topic: id, target: t.target || 40 }, correct: !!x.c, secs: x.s || 0, conf: x.f || null })) : []) : res.answers;
+  if (noTest) res = { answers: ans, seconds: 0 };
+  const bySubject = {};
   for (const a of ans) { const s = TOPICS[a.q.topic].subject; const b = bySubject[s] ||= { n: 0, k: 0 }; b.n++; b.k += a.correct ? 1 : 0; }
   const score = pct(ans.filter(a => a.correct).length, ans.length);
   const band = score >= 80 ? 'above' : score >= 60 ? 'at' : score >= 40 ? 'towards' : 'below';
@@ -144,7 +149,7 @@ export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
   let phases = []; try { phases = (L.buildPlan(c, { daysPerWeek: plan.days, minsPerDay: plan.mins }).phases || []).map(p => ({ label: p.label, goal: p.goal, from: p.from, to: p.to, weeks: p.weeks })); } catch (e) { /* plan unavailable */ }
   const focus = [...new Set(L.gaps(c, { limit: 8 }).map(g => g.name ? `${TOPICS[g.topic].title} (${g.name})` : TOPICS[g.topic].title))].slice(0, 4);
   return {
-    v: 1, at: now, child: { name: c.name, year: c.year }, exam: pr.name, goal: rm.goalLabel, examDate: rm.examDate, weeks: Math.round(weeks), target,
+    v: 1, at: now, noTest, child: { name: c.name, year: c.year }, exam: pr.name, goal: rm.goalLabel, examDate: rm.examDate, weeks: Math.round(weeks), target,
     test: { score, correct: ans.filter(a => a.correct).length, total: ans.length, minutes: Math.round((res.seconds || 0) / 60), subjects },
     ability: { band, text: ABILITY[band], belowTopics: below.length },
     confidence: { index: confIndex, calibration: calib, accSure, accUnsure, rated: rated.length },
@@ -161,7 +166,7 @@ export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
 
 /* ---------- the report (email-safe HTML, also shown in the parent dashboard) ---------- */
 // Reports are stored in the child's record, so only trust numbers as numbers when rendering (text is escaped where it is used).
-const NUMERIC = new Set(['year', 'score', 'correct', 'total', 'minutes', 'n', 'currentStd', 'now', 'index', 'accSure', 'accUnsure', 'activeDays', 'daysSoFar', 'day', 'mins', 'goalMins', 'totalMins', 'checkupDone', 'challenges', 'persist', 'bounce', 'hints', 'rushed', 'perDay', 'hours', 'std', 'weeks', 'target', 'date', 'at', 'examDate', 'lvl', 'margin', 'readiness', 'rate']);
+const NUMERIC = new Set(['questions', 'accuracy', 'belowCount', 'goal', 'acc', 'year', 'score', 'correct', 'total', 'minutes', 'n', 'currentStd', 'now', 'index', 'accSure', 'accUnsure', 'activeDays', 'daysSoFar', 'day', 'mins', 'goalMins', 'totalMins', 'checkupDone', 'challenges', 'persist', 'bounce', 'hints', 'rushed', 'perDay', 'hours', 'std', 'weeks', 'target', 'date', 'at', 'examDate', 'lvl', 'margin', 'readiness', 'rate']);
 function safe(v, k) { if (Array.isArray(v)) return v.map(x => safe(x)); if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, safe(x, kk)])); if (NUMERIC.has(k) && v != null) { const n = Number(v); return Number.isFinite(n) ? n : 0; } return v; }
 export function renderTrialReportHTML(r0, { parentName = '', appUrl = '' } = {}) {
   const r = safe(r0); r.level = READINESS_LEVELS.find(x => x.lvl === r.level?.lvl) || READINESS_LEVELS[READINESS_LEVELS.length - 1];
@@ -179,9 +184,9 @@ export function renderTrialReportHTML(r0, { parentName = '', appUrl = '' } = {})
   <div style="background:${C.brand};color:#ffffff;padding:20px 24px"><div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85">Studywise 3-day trial · readiness report</div><div style="font-size:24px;font-weight:800;margin-top:4px">${name} · Year ${r.child.year}</div><div style="font-size:14px;opacity:.9">${esc(r.exam)} · ${esc(r.goal || '')}${r.examDate ? ` (${fmtDate(r.examDate)})` : ''}</div></div>
   <div style="padding:20px 24px">
     ${parentName ? p(`Dear ${esc(parentName.split(' ')[0])},`) : ''}
-    ${p(`${name} has finished the 3-day trial: two days of lessons and practice, then revision and a readiness test. Here is what we found, and what it will take to be ready for the 11+.`)}
+    ${p(r.noTest ? `${name}'s 3-day trial has ended before the day-3 readiness test was taken, so this report uses the check-up and everything ${name} practised during the trial. It is less precise than a report with the test: the test can still be taken once you choose a plan.` : `${name} has finished the 3-day trial: two days of lessons and practice, then revision and a readiness test. Here is what we found, and what it will take to be ready for the 11+.`)}
     ${box(`<div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em">Readiness level</div><div style="font-size:22px;font-weight:800;color:${lv.colour}">Level ${lv.lvl}: ${esc(lv.name)}</div><div style="font-size:14px;margin-top:4px">${esc(r.verdict)}</div><div style="font-size:13px;color:${C.muted};margin-top:4px">${esc(lv.text)}</div>`, '#F8FAFF')}
-    <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${kpi(r.test.score + '%', 'Readiness test', `${r.test.correct}/${r.test.total} in ${r.test.minutes} min`)}${kpi(r.readiness.currentStd, 'Predicted score now', `pass target ${r.target}`)}${kpi(r.readiness.now + '%', 'Exam readiness', 'syllabus secure + test')}${kpi(r.confidence.index != null ? r.confidence.index + '%' : '—', 'Confidence')}</tr></table>
+    <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${kpi(r.test.score + '%', r.noTest ? 'Practice accuracy' : 'Readiness test', r.noTest ? `${r.test.total} trial answers` : `${r.test.correct}/${r.test.total} in ${r.test.minutes} min`)}${kpi(r.readiness.currentStd, 'Predicted score now', `pass target ${r.target}`)}${kpi(r.readiness.now + '%', 'Exam readiness', 'syllabus secure + test')}${kpi(r.confidence.index != null ? r.confidence.index + '%' : '—', 'Confidence')}</tr></table>
     ${h2('📚 Academic level and ability')}${p(`<b>${esc(r.ability.text)}.</b> The test was set at ${name}'s year-group standard, mixing topics taught in the trial with ones not yet taught.`)}
     <table role="presentation" style="width:100%;border-collapse:collapse">${r.test.subjects.map(s => `<tr><td style="padding:4px 0;font-size:14px">${esc(s.name)}</td><td style="padding:4px 0;font-size:13px;color:${C.muted};text-align:right">${s.n} questions</td><td style="padding:4px 0 4px 12px;width:45%">${meter(s.score, s.score >= 60 ? 'Secure' : s.score >= 40 ? 'Developing' : 'Gap')}</td></tr>`).join('')}</table>
     ${r.learning.strongest ? p(`Strongest: <b>${esc(r.learning.strongest)}</b>.${r.learning.watch && r.learning.watch !== r.learning.strongest ? ` Needs most work: <b>${esc(r.learning.watch)}</b>.` : ''}`) : ''}
@@ -205,3 +210,42 @@ export function renderTrialReportHTML(r0, { parentName = '', appUrl = '' } = {})
   </div></div>`;
 }
 export const trialReportSubject = r => `${r.child.name}'s 11+ readiness report: Level ${r.level.lvl}, ${r.level.name}`;
+
+/* ---------- end-of-day summaries (day 1 email + parent dashboard) ---------- */
+export function buildDaySummary(c, day, trial) {
+  const s = trial.start + (day - 1) * DAY, e = s + DAY; const pr = profile(c);
+  const log = c.log.filter(l => l.d >= s && l.d < e); const n = log.length, ok = log.filter(l => l.c).length;
+  const byTopic = {}; for (const l of log) { if (!TOPICS[l.topic]) continue; const t = byTopic[l.topic] ||= { id: l.topic, title: TOPICS[l.topic].title, subject: TOPICS[l.topic].subject, n: 0, k: 0 }; t.n++; t.k += l.c ? 1 : 0; }
+  const topics = Object.values(byTopic).map(t => ({ ...t, acc: pct(t.k, t.n) })).sort((a, b) => b.n - a.n);
+  const diag = L.diagnosticSummary(c);
+  const checkup = pr.subjects.map(sub => { const d = diag?.subjects?.[sub]; return { name: SUBJECTS[sub].name, done: !!d?.done, score: d?.done ? d.score : null, strengths: d?.done ? d.strengths.map(x => x.title).slice(0, 4) : [], gaps: d?.done ? d.gaps.concat(d.partial).map(x => x.title).slice(0, 4) : [] }; });
+  const strengths = [...new Set([...topics.filter(t => t.n >= 3 && t.acc >= 80).map(t => t.title), ...checkup.flatMap(x => x.strengths)])].slice(0, 5);
+  const gaps = [...new Set([...L.gaps(c, { limit: 8 }).map(g => g.name ? `${TOPICS[g.topic].title} (${g.name})` : TOPICS[g.topic].title), ...checkup.flatMap(x => x.gaps)])].slice(0, 5);
+  const mis = L.misconceptions(c).filter(m => m.last >= s && m.last < e && !m.fixed).slice(0, 3).map(m => ({ topic: TOPICS[m.topic]?.title || m.topic, label: m.label }));
+  const below = L.belowList(c).map(id => TOPICS[id].title);
+  const next = day < TRIAL_DAYS ? DAY_PLAN[day + 1] : null;
+  const tip = !n ? `${c.name} hasn't started yet. Ten minutes this evening on the check-up is a great start.` : gaps.length ? `Ask ${c.name} to show you how to do "${gaps[0]}" tomorrow: explaining it to you is one of the best ways to learn it.` : `Ask ${c.name} what Pip taught today: explaining it back helps it stick.`;
+  return { v: 1, day, date: s, child: { name: c.name, year: c.year }, exam: pr.name, questions: n, correct: ok, accuracy: n ? pct(ok, n) : null, minutes: Math.round(log.reduce((t, x) => t + (x.s || 0), 0) / 60), goal: c.dailyMins || 40, topics: topics.slice(0, 6).map(({ title, n: q, acc }) => ({ title, n: q, acc })), checkup, strengths, gaps, misconceptions: mis, below: below.slice(0, 6), belowCount: below.length, next: next ? { title: next.title, text: next.parent } : null, tip };
+}
+export function renderDaySummaryHTML(d0, { parentName = '', appUrl = '' } = {}) {
+  const d = safe(d0); const C = { ink: '#18203A', muted: '#5A6482', line: '#DDE3F0', soft: '#F4F6FB', brand: '#3B5BDB', good: '#1D8F52', goodBg: '#E4F5EB', warn: '#A86A00', warnBg: '#FFF3D9' };
+  const name = esc(d.child.name); const p = t => `<p style="font-size:14px;line-height:1.55;margin:6px 0;color:${C.ink}">${t}</p>`; const h2 = t => `<h2 style="font-size:17px;margin:20px 0 6px;color:${C.ink}">${t}</h2>`;
+  const kpi = (v, l) => `<td style="padding:5px;width:25%"><div style="background:${C.soft};border-radius:12px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800">${v}</div><div style="font-size:12px;color:${C.muted};font-weight:700">${l}</div></div></td>`;
+  const list = (xs, col, bg, icon) => xs.length ? xs.map(x => `<div style="background:${bg};border-left:4px solid ${col};border-radius:8px;padding:8px 12px;margin:4px 0;font-size:14px">${icon} ${esc(x)}</div>`).join('') : p('<span style="color:#5A6482">Nothing yet: we\'ll know more tomorrow.</span>');
+  return `<div style="font-family:Nunito,Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;color:${C.ink};border:1px solid ${C.line};border-radius:16px;overflow:hidden">
+  <div style="background:${C.brand};color:#ffffff;padding:20px 24px"><div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85">Studywise free trial · end of day ${d.day}</div><div style="font-size:24px;font-weight:800;margin-top:4px">How ${name} got on today</div><div style="font-size:14px;opacity:.9">${esc(d.exam)} · Year ${d.child.year} · ${fmtDate(d.date)}</div></div>
+  <div style="padding:20px 24px">${parentName ? p(`Dear ${esc(parentName.split(' ')[0])},`) : ''}
+    ${d.questions ? p(d.day === 1 ? `Here's ${name}'s first day with Studywise: what went well, the gaps we've found so far, and what happens next.` : `Here's day ${d.day} of ${name}'s trial: what went well, the gaps we've found so far, and what happens next.`) : p(`${name} didn't learn on day ${d.day}. No problem: there's still time in the trial, and the check-up takes about 10 minutes a subject.`)}
+    <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${kpi(d.questions, 'Questions')}${kpi(d.accuracy != null ? d.accuracy + '%' : '—', 'Correct')}${kpi(d.minutes + ' min', 'Learning time')}${kpi(d.goal + ' min', 'Daily goal')}</tr></table>
+    ${h2('🧭 Check-up results')}<table role="presentation" style="width:100%;border-collapse:collapse">${d.checkup.map(x => `<tr><td style="padding:5px 0;font-size:14px">${esc(x.name)}</td><td style="padding:5px 0;font-size:14px;text-align:right;color:${x.done ? C.ink : C.muted}">${x.done ? `<b>${x.score}%</b>` : 'not done yet'}</td></tr>`).join('')}</table>
+    ${d.belowCount ? p(`<b>${d.belowCount} topic${d.belowCount > 1 ? 's' : ''}</b> came out below the Year ${d.child.year} standard${d.below.length ? ` (${d.below.slice(0, 3).map(esc).join(', ')}${d.belowCount > 3 ? '…' : ''})` : ''}. ${name}'s plan starts these at a lower level and builds up.`) : ''}
+    ${h2('⭐ What went well')}${list(d.strengths, C.good, C.goodBg, '✓')}
+    ${h2('🧩 Gaps to work on')}${list(d.gaps, C.warn, C.warnBg, '→')}
+    ${d.misconceptions.length ? h2('💡 Mix-ups Pip spotted') + d.misconceptions.map(m => p(`<b>${esc(m.topic)}:</b> ${esc(m.label)}`)).join('') : ''}
+    ${d.topics.length ? h2('📚 Practised today') + `<table role="presentation" style="width:100%;border-collapse:collapse">${d.topics.map(t => `<tr><td style="padding:4px 0;font-size:14px">${esc(t.title)}</td><td style="padding:4px 0;font-size:13px;color:${C.muted};text-align:right">${t.n} question${t.n === 1 ? '' : 's'} · ${t.acc}%</td></tr>`).join('')}</table>` : ''}
+    ${h2('🏡 One thing to try at home')}${p(esc(d.tip))}
+    ${d.next ? h2('📅 Tomorrow') + p(`<b>${esc(d.next.title)}.</b> ${esc(d.next.text)}`) : ''}
+    ${appUrl ? `<p style="margin:18px 0 6px"><a href="${esc(appUrl)}" style="display:inline-block;background:${C.brand};color:#fff;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px">Open the parent dashboard</a></p>` : ''}
+  </div></div>`;
+}
+export const daySummarySubject = d => d.questions ? `Day ${d.day} done: ${d.child.name} answered ${d.questions} questions` : `${d.child.name}'s Studywise trial is ready to start`;

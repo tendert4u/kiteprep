@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Renders the social media images (profile pictures and banners). Used by tools/render-social.cjs; open in a browser to preview. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800&display=swap">
+<link rel="stylesheet" href="../assets/css/styles.css">
+<style>
+  body { margin: 0; background: #ddd; }
+  .art { position: relative; overflow: hidden; color: #fff; font-family: Fredoka, Nunito, system-ui, sans-serif; background: radial-gradient(ellipse at 20% 0%, #4F6BEA, #2A3A9E 60%, #1B2152); }
+  .art .dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.12) 2px, transparent 2px); background-size: 34px 34px; }
+  .row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4%; }
+  .brand { display: flex; align-items: center; gap: .35em; font-weight: 700; } .brand svg { height: 1.05em; width: 1.05em; }
+  .logo .lg1 { fill: #FFC23D; } .logo .lg2 { fill: #FF6FB5; } .logo .lg3 { fill: #5EEAD4; }
+  .tag { font-family: Nunito, system-ui, sans-serif; font-weight: 800; opacity: .92; }
+  .chips { display: flex; gap: .5em; flex-wrap: wrap; font-family: Nunito, system-ui, sans-serif; font-weight: 800; }
+  .chips span { background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.35); border-radius: 999px; padding: .25em .8em; }
+  .pip { height: 100%; width: auto; } .pipbox { height: 82%; align-self: flex-end; }
+  .pip-skin { fill: #F9D3B0; } .pip-hair { fill: #6B4226; } .pip-shirt { fill: #3B5BDB; } .pip-star { fill: #FFC23D; } .pip-eye { fill: #18203A; } .pip-glint { fill: #fff; } .pip-cheek { fill: #FF9EB5; opacity: .7; } .pip-lips { fill: #C2410C; } .pip-limb { fill: none; stroke: #3B5BDB; stroke-width: 22; stroke-linecap: round; }
+  /* profile picture: works as a circle crop */
+  #profile { width: 1080px; height: 1080px; } #profile .row { flex-direction: column; gap: 10px; }
+  #profile .ring { position: absolute; inset: 60px; border-radius: 50%; background: rgba(255,255,255,.08); }
+  #profile .pipbox { height: 560px; align-self: auto; margin-top: 40px; } #profile .brand { font-size: 132px; } #profile .tag { font-size: 52px; color: #FFE27A; }
+</style>
+<div id="profile" class="art"><div class="dots"></div><div class="ring"></div><div class="row"><div class="pipbox" data-pip></div><div class="brand" data-logo>Studywise</div><div class="tag">11+</div></div></div>
+<div id="youtube" class="art" style="width:2560px;height:1440px"><div class="dots"></div><div class="row"><div style="width:1546px;display:flex;align-items:center;gap:60px"><div style="height:420px" data-pip></div><div><div class="brand" data-logo style="font-size:150px">Studywise</div><div class="tag" style="font-size:58px">Your child's online 11+ school</div><div class="chips" style="font-size:38px;margin-top:22px"><span>Maths</span><span>English</span><span>Verbal reasoning</span><span>Non-verbal</span></div></div></div></div></div>
+<div id="x" class="art" style="width:1500px;height:500px"><div class="dots"></div><div class="row" style="justify-content:flex-end;padding-right:90px"><div><div class="brand" data-logo style="font-size:96px">Studywise</div><div class="tag" style="font-size:38px">Your child's online 11+ school, taught by Pip</div><div class="chips" style="font-size:26px;margin-top:16px"><span>Kent</span><span>Bucks</span><span>GL</span><span>CSSE</span><span>ISEB</span></div></div><div style="height:440px;align-self:flex-end" data-pip></div></div></div>
+<div id="facebook" class="art" style="width:1640px;height:624px"><div class="dots"></div><div class="row"><div style="height:560px;align-self:flex-end" data-pip></div><div><div class="brand" data-logo style="font-size:104px">Studywise</div><div class="tag" style="font-size:42px">Short animated lessons · daily plan · parent reports</div><div class="chips" style="font-size:30px;margin-top:18px"><span>3-day free trial</span><span>Years 2–6</span></div></div></div></div>
+<div id="linkedin" class="art" style="width:1128px;height:191px"><div class="dots"></div><div class="row" style="justify-content:flex-end;padding-right:60px;gap:28px"><div class="tag" style="font-size:30px">Adaptive 11+ learning for families across the UK</div><div style="height:176px;align-self:flex-end" data-pip></div></div></div>
+<div id="post" class="art" style="width:1080px;height:1350px"><div class="dots"></div><div class="row" style="flex-direction:column;gap:26px;text-align:center"><div class="brand" data-logo style="font-size:84px">Studywise</div><div style="font-size:86px;line-height:1.05;max-width:900px">Is your child on track for the 11+?</div><div class="tag" style="font-size:40px;max-width:860px">Try 3 days free: lessons with Pip, then a readiness test and a full report.</div><div style="height:520px" data-pip></div></div></div>
+<script type="module">
+  import { PIP_SVG } from '../assets/js/tutor.js';
+  import { LOGO } from '../assets/js/ui.js';
+  document.querySelectorAll('[data-pip]').forEach(e => { e.innerHTML = PIP_SVG(); e.querySelector('svg').style.height = '100%'; e.querySelector('svg').style.width = 'auto'; });
+  document.querySelectorAll('[data-logo]').forEach(e => e.insertAdjacentHTML('afterbegin', LOGO));
+  window.__ready = true;
+</script>

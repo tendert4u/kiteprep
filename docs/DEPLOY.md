@@ -28,7 +28,34 @@ HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it
 
 Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries, AI plan explanations and **whiteboard "Check my working"** (Claude reads a picture of the pupil's working, about $0.03–0.05 per check; without a key a practice checker marks the typed answer only). Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
 
-## 4. Monthly report emails
+## 4. Emails (Resend) and the admin dashboard
+
+### Set up Resend (about 15 minutes, one-time)
+1. Sign up at resend.com, then **Domains → Add domain** with your domain (e.g. `studywise.co.uk`).
+2. Add the DNS records Resend shows (SPF, DKIM, and MX for the `send` subdomain) at your domain registrar, then press **Verify**. This usually takes minutes, but DNS can take up to a day.
+3. **API Keys → Create API key** with "Sending access" only. Copy it (`re_…`).
+4. On your host, set:
+   - `RESEND_API_KEY=re_…`
+   - `EMAIL_FROM="Studywise <hello@your-domain>"` (any address on the verified domain)
+   - `ADMIN_EMAILS=you@your-domain` (comma separated: these people can open `#/admin` and get the admin emails)
+5. Restart, then sign up a test family with your own email: the welcome email should arrive within a minute. Every email (sent or failed) is listed in **Admin → Email log**.
+
+### What gets sent, and when (UK time)
+| Email | To | When |
+|---|---|---|
+| Welcome + how the 3-day trial works | Parent | Straight after sign-up |
+| End of day 1: results, gaps, a home tip, tomorrow's plan | Parent | 7pm on day 1 of the trial (one per child) |
+| Readiness report | Parent | When the day-3 test is finished; or, if the test wasn't taken, when the trial ends (built from the trial) |
+| Monthly report | Parent | 1st of each month, from 7am (parents can switch it off) |
+| New sign-up alert | Admins | Each sign-up |
+| Daily summary: sign-ups, trials, paying, revenue, funnel, families to contact | Admins | 8am daily |
+
+Each email is sent once (the server checks its email log), and the server catches up if it was off. **Time zone:** the server runs on UK time automatically (`TZ=Europe/London` is set at start-up unless you set `TZ` yourself), so trial days end at UK midnight and emails go out at UK times all year, including British Summer Time.
+
+### Trial expiry
+When the 3 days end and no plan is chosen, the pupil area locks (children see "Your free trial has finished: ask a grown-up"), while parents keep full access to the dashboard, day summaries and readiness report, with a "Choose a plan" button. Choosing a plan unlocks everything immediately; nothing is deleted.
+
+## 4b. Monthly report emails
 
 On the 1st of each month (from 7am, server time), the server builds last month's report for every child. It shows what went well, areas to work on, subject progress and next month's focus. The report appears in the parent dashboard (child report → Monthly reports) and is emailed to the parent's account address. Parents can switch the emails off in Plan & billing → Email settings, or send any report to themselves at any time.
 
@@ -58,7 +85,8 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 - [ ] Daily database backups scheduled
 - [ ] Privacy notice mentions that pupils' whiteboard working can be checked by an AI service (Anthropic), with no names attached
 - [ ] PDF uploads load PDF.js from `cdnjs.cloudflare.com` (allowed in the CSP). To avoid the CDN, copy `pdfjs-dist@3.11.174/build/pdf.min.js` and `pdf.worker.min.js` into `assets/vendor/` and change `BASE` in `assets/js/whiteboard/pdf.js`
-- [ ] Server time zone set to UK time (`TZ=Europe/London`) so the 3-day trial ends at midnight UK time
+- [ ] `ADMIN_EMAILS` set; the welcome email and 8am admin summary arrive
+- [ ] Social accounts created (see `docs/SOCIAL.md`) and marked `live: true` in `assets/js/brand.js`
 - [ ] Resend domain verified and `RESEND_API_KEY` / `EMAIL_FROM` set for monthly report emails
 
 ## What's stored where
@@ -75,5 +103,7 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 | Whiteboards (pages and drawings as JSON, thumbnail, lesson context) | `boards` |
 | Pictures and PDF pages on whiteboards (PNG/JPEG/WebP only, 5 MB each, 60 MB per family) | `board_assets` |
 | "Check my working" results (status, misconceptions, whether the pupil corrected a misread) | `board_checks` |
+| Readiness reports from the 3-day trial | `trial_reports` |
+| Every email sent or attempted (for once-only sending, the admin email log and support) | `email_log` |
 
 Card details never touch Studywise: they're entered on Stripe's own Checkout page.

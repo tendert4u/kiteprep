@@ -6,6 +6,7 @@ import * as X from './explain.js';
 import { renderDetail } from './detail.js';
 import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav } from './kid.js';
 import { kidBoards, kidChallenge } from './boards.js';
+import { adminPage } from './adminpage.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 
 const app = $('#app');
@@ -61,6 +62,8 @@ async function route() {
   if (a === 'kid') {
     if (!kid) return go('#/parent');
     app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
+    // Trial over and no plan yet: the pupil area is locked (their work is kept).
+    if (st.family().access === false) { m.innerHTML = `<section class="card locked"><div class="lock-pip">🔒</div><h1>Your free trial has finished</h1><p>Well done for everything you learned, ${esc(kid.name)}! All your progress, coins and certificates are saved.</p><p class="muted">Ask a grown-up to choose a plan, and you can carry on with Pip straight away.</p><button class="btn primary" data-parent>👤 Grown-ups: choose a plan</button></section>`; bindTop(); return; }
     switch (b) {
       case 'subjects': return kidSubjects(m, kid, c);
       case 'explain': await st.loadCohort(kid); return renderDetail(m, kid, parts.slice(2), { base: '#/kid' });
@@ -84,6 +87,7 @@ async function route() {
   if (a === 'parent' && b === 'child') { await st.loadCohort(st.child(c)); return childReport(m, c, d || 'overview'); }
   if (a === 'parent' && b === 'add') return addChildPage(m);
   if (a === 'parent' && b === 'billing') return billing(m, params);
+  if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return adminPage(m); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');
   await Promise.all(st.kids().map(k => st.loadCohort(k)));
   if (location.hash.replace(/\?.*/, '') !== '#/parent') return;

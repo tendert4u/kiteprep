@@ -10,14 +10,16 @@ import { PLANS, SIBLING } from '../assets/js/pricing.js';
 import { aiEnabled, aiHint, aiInsights, checkWorking, mockCheck, Anthropic } from './ai.js';
 import { validateDoc, docBytes, LIMITS, createDoc } from '../assets/js/whiteboard/model.js';
 import { sendEmail, emailEnabled } from './email.js';
-import { trialEndFrom, renderTrialReportHTML, trialReportSubject } from '../assets/js/trial.js';
+import { trialEndFrom, renderTrialReportHTML, trialReportSubject, buildTrialReport, buildDaySummary, renderDaySummaryHTML, daySummarySubject, TRIAL_DAYS } from '../assets/js/trial.js';
+import { welcomeEmail, adminSignupEmail, adminDailyEmail, withFooter } from '../assets/js/emails.js';
+import { adminMetrics } from '../assets/js/admin.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
 const scrypt = promisify(_scrypt);
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DAY = 864e5, SESSION_DAYS = 30;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
-const STATIC_DENY = /^\/(server|scripts|tests|data|node_modules|\.git|docs)(\/|$)|\/\.|package(-lock)?\.json$/;
+const STATIC_DENY = /^\/(server|scripts|tests|tools|data|node_modules|\.git|docs)(\/|$)|\/\.|package(-lock)?\.json$/;
 const DEMO_EMAIL = 'demo@studywise.app';
 const id = (p = '') => p + randomBytes(9).toString('base64url');
 const sha = s => createHash('sha256').update(s).digest('hex');
@@ -28,7 +30,7 @@ const bad = (m, s = 400) => { throw new HttpError(s, m); };
 async function hashPassword(pw) { const salt = randomBytes(16); const h = await scrypt(pw, salt, 64); return `scrypt$${salt.toString('base64')}$${h.toString('base64')}`; }
 async function checkPassword(pw, stored) { const [, s, h] = stored.split('$'); const got = await scrypt(pw, Buffer.from(s, 'base64'), 64); const want = Buffer.from(h, 'base64'); return got.length === want.length && timingSafeEqual(got, want); }
 
-export let handlerMonthly = null;
+export let handlerMonthly = null, handlerLifecycle = null;
 export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret = process.env.STRIPE_WEBHOOK_SECRET } = {}) {
   const attempts = new Map(); // ip -> [timestamps] for login throttling
 
@@ -46,6 +48,67 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     if (!s || s.expires_at < Date.now()) return null; return s;
   }
   const need = req => auth(req) || bad('Please log in.', 401);
+  // Admins: the email addresses listed in ADMIN_EMAILS (comma separated). They also get sign-up alerts and the daily summary.
+  const adminEmails = () => String(process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const isAdmin = user => !!user && adminEmails().includes(user.email);
+  const needAdmin = req => { const u = need(req); if (!isAdmin(u)) bad('Admins only.', 403); return u; };
+  const appLink = path => publicUrl ? `${publicUrl}/app.html#${path}` : '';
+  /** Send an email and record it in email_log (whether or not it was delivered). */
+  async function mail(kind, { to, subject, html, text, familyId = null, childId = null, at = Date.now() }) {
+    let out; try { out = await sendEmail({ to, subject, html, text }); } catch (e) { out = { sent: false, reason: e.message }; }
+    D.q('INSERT INTO email_log (kind, family_id, child_id, to_addr, subject, status, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(kind, familyId, childId, to, subject, out.sent ? 'sent' : String(out.reason || 'failed').slice(0, 200), out.id || null, at);
+    return out;
+  }
+  const mailedAlready = (kind, familyId, childId = null) => !!D.q(`SELECT 1 FROM email_log WHERE kind = ? AND family_id = ? AND ${childId ? 'child_id = ?' : 'child_id IS NULL'} AND status = 'sent'`).get(...[kind, familyId, ...(childId ? [childId] : [])]);
+  const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const trialOf = f => { const start = dayStart(f.trial_ends - TRIAL_DAYS * DAY); return { start, end: f.trial_ends, day: Math.min(TRIAL_DAYS, Math.max(1, Math.floor((dayStart(Date.now()) - start) / DAY) + 1)) }; };
+  /** Store a readiness report and email it to the parent once. */
+  async function storeAndSendReport(k, f, email, report, source) {
+    const cur = D.q('SELECT * FROM trial_reports WHERE child_id = ?').get(k.id);
+    if (!cur || (cur.no_test && !report.noTest)) D.q('INSERT INTO trial_reports (child_id, family_id, data, level, no_test, source, created_at, emailed_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(child_id) DO UPDATE SET data = excluded.data, level = excluded.level, no_test = excluded.no_test, source = excluded.source, created_at = excluded.created_at, emailed_at = NULL')
+      .run(k.id, f.id, JSON.stringify(report), report.level?.lvl || null, report.noTest ? 1 : 0, source, Date.now());
+    const row = D.q('SELECT * FROM trial_reports WHERE child_id = ?').get(k.id); if (row.emailed_at) return { sent: false, reason: 'already-sent', to: email };
+    const r = JSON.parse(row.data);
+    const out = await mail('readiness', { to: email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen Studywise to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
+    if (out.sent) D.q('UPDATE trial_reports SET emailed_at = ? WHERE child_id = ?').run(Date.now(), k.id);
+    return { ...out, to: email };
+  }
+  /** Hourly: day-1 summaries at 7pm on day 1, readiness reports when a trial ends, and the admins' 8am summary. */
+  async function lifecycleRun(now = Date.now()) {
+    const out = { day1: 0, reports: 0, admin: 0 };
+    const fams = D.q("SELECT f.*, u.email FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND f.plan_status = 'trial' AND f.trial_ends > ?").all(now - 3 * DAY);
+    for (const f of fams) {
+      const t = trialOf(f); const kids = D.q('SELECT * FROM children WHERE family_id = ? ORDER BY created_at').all(f.id);
+      // End of day 1 (from 7pm, and until the end of day 2 if the server was off)
+      if (now >= t.start + 19 * 3600e3 && now < t.start + 2 * DAY && now < f.trial_ends) for (const k of kids) {
+        if (mailedAlready('day1', f.id, k.id)) continue; const doc = JSON.parse(k.doc); const sum = buildDaySummary(doc, 1, { start: t.start });
+        const r = await mail('day1', { to: f.email, subject: daySummarySubject(sum), html: withFooter(renderDaySummaryHTML(sum, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${sum.child.name}: ${sum.questions} questions today. Open Studywise for the full summary.`, familyId: f.id, childId: k.id });
+        if (r.sent) out.day1++;
+      }
+      // Trial over: every child gets a readiness report (built from the trial if the day-3 test wasn't taken)
+      if (now >= f.trial_ends) for (const k of kids) {
+        const row = D.q('SELECT emailed_at FROM trial_reports WHERE child_id = ?').get(k.id); if (row && row.emailed_at) continue;
+        if (D.q("SELECT 1 FROM email_log WHERE kind = 'readiness' AND child_id = ? AND created_at > ?").get(k.id, now - 20 * 3600e3)) continue; // tried recently
+        const doc = JSON.parse(k.doc); let rep = doc.trial?.report; let source = 'test';
+        if (!row && !rep) { rep = buildTrialReport(doc, null, { start: t.start }, { now }); source = 'server'; }
+        const r = await storeAndSendReport(k, f, f.email, rep || JSON.parse(D.q('SELECT data FROM trial_reports WHERE child_id = ?').get(k.id).data), source); if (r.sent) out.reports++;
+      }
+    }
+    // Admins' daily summary at 8am
+    const today = dayStart(now);
+    if (new Date(now).getHours() >= 8 && adminEmails().length && !D.q("SELECT 1 FROM email_log WHERE kind = 'admin-daily' AND created_at >= ? AND created_at < ?").get(today, today + DAY)) {
+      const m = adminMetrics(adminInput(), now); const e = adminDailyEmail(m, { appUrl: appLink('/admin') });
+      for (const to of adminEmails()) { const r = await mail('admin-daily', { to, ...e, at: now }); if (r.sent) out.admin++; }
+    }
+    return out;
+  }
+  /** Everything the admin metrics need, read from the database. */
+  function adminInput() {
+    const families = D.q('SELECT f.*, u.email, u.name uname FROM families f JOIN users u ON u.family_id = f.id').all().map(f => ({ id: f.id, name: f.parent_name, email: f.email, created: f.created_at, demo: !!f.is_demo, plan: { tier: f.plan_tier, cycle: f.plan_cycle, status: f.plan_status, trialEnds: f.trial_ends }, extraSeats: f.extra_seats, addOns: JSON.parse(f.add_ons || '[]') }));
+    const reports = new Map(D.q('SELECT child_id, data FROM trial_reports').all().map(r => [r.child_id, JSON.parse(r.data)]));
+    const children = D.q('SELECT * FROM children').all().map(k => { const doc = JSON.parse(k.doc); if (!doc.trial?.report && reports.has(k.id)) doc.trial = { ...(doc.trial || {}), report: reports.get(k.id) }; return { id: k.id, familyId: k.family_id, name: k.name, year: k.year, created: k.created_at, doc }; });
+    return { families, children, emails: D.q('SELECT kind, status, created_at at FROM email_log').all(), checks: D.q('SELECT source, created_at at FROM board_checks').all(), invoices: D.q('SELECT amount_pence, status, created_at at FROM invoices').all().map(i => ({ amount: i.amount_pence / 100, status: i.status, at: i.at })) };
+  }
   const fam = user => D.q('SELECT * FROM families WHERE id = ?').get(user.family_id);
   const childOf = (user, cid) => D.q('SELECT * FROM children WHERE id = ? AND family_id = ?').get(cid, user.family_id) || bad('Child not found', 404);
   const seats = f => PLANS[f.plan_tier].seats + (f.plan_tier === 'family' ? f.extra_seats : 0);
@@ -57,7 +120,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   }
   function me(user) {
     const f = fam(user);
-    return { user: { email: user.email, name: user.name }, family: familyDoc(D, f, user), children: D.q('SELECT doc FROM children WHERE family_id = ? ORDER BY created_at').all(f.id).map(r => JSON.parse(r.doc)), stripe: stripeEnabled() };
+    return { user: { email: user.email, name: user.name, admin: isAdmin(user) }, family: familyDoc(D, f, user), children: D.q('SELECT doc FROM children WHERE family_id = ? ORDER BY created_at').all(f.id).map(r => JSON.parse(r.doc)), stripe: stripeEnabled() };
   }
   function throttle(ip) { const now = Date.now(); const a = (attempts.get(ip) || []).filter(t => now - t < 15 * 60e3); if (a.length >= 10) bad('Too many attempts. Please wait 15 minutes and try again.', 429); a.push(now); attempts.set(ip, a); }
 
@@ -204,11 +267,21 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       D.q('INSERT INTO board_checks (id, board_id, child_id, topic, status, misconceptions, source, corrected, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id('k_'), board ? board.id : null, k.id, Qn.topic, out.status, JSON.stringify(out.misconceptions || []), out.source, correction ? 1 : 0, Date.now());
       return out; },
     // The readiness report from the 3-day trial, emailed to the parent's own address.
+    // Readiness report: saved when the day-3 test finishes (and emailed once); readable after the trial ends.
+    'POST /api/trial/report': async req => {
+      const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const r = b.report;
+      if (!r || typeof r !== 'object' || !r.level || !r.child || JSON.stringify(r).length > 60000) bad('Invalid report');
+      return storeAndSendReport(k, fam(u), u.email, r, 'test'); },
+    'GET /api/trial/report': (req, res, _, url) => { const u = need(req); const k = childOf(u, url.searchParams.get('childId')); const row = D.q('SELECT * FROM trial_reports WHERE child_id = ?').get(k.id);
+      return { report: row ? JSON.parse(row.data) : null, emailedAt: row?.emailed_at || null }; },
     'POST /api/trial/email': async req => {
-      const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const doc = JSON.parse(k.doc); const r = doc.trial?.report;
+      const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const row = D.q('SELECT data FROM trial_reports WHERE child_id = ?').get(k.id); const r = row ? JSON.parse(row.data) : JSON.parse(k.doc).trial?.report;
       if (!r || !r.level || !r.child) bad('No readiness report yet: it is made after the day-3 readiness test.', 404);
-      const f = fam(u); const out = await sendEmail({ to: u.email, subject: trialReportSubject(r), html: renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: publicUrl ? `${publicUrl}/app.html#/parent/child/${k.id}/trial` : '' }), text: `${r.verdict}\n\nOpen Studywise to see ${r.child.name}'s full readiness report.` });
+      const f = fam(u); const out = await mail('readiness-resend', { to: u.email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen Studywise to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
       return { ...out, to: u.email }; },
+    // Admin dashboard (ADMIN_EMAILS only)
+    'GET /api/admin/overview': req => { needAdmin(req); return adminMetrics(adminInput()); },
+    'GET /api/admin/emails': req => { needAdmin(req); return { emails: D.q('SELECT id, kind, to_addr, subject, status, created_at FROM email_log ORDER BY id DESC LIMIT 100').all() }; },
     'POST /api/ai/hint': async req => {
       const u = need(req); aiGuard(u); const b = await json(req);
       if (typeof b.prompt !== 'string' || !b.prompt.trim()) bad('Missing question');
@@ -237,6 +310,11 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       });
       const user = D.q('SELECT * FROM users WHERE id = ?').get(uid);
       send(res, 201, me(user), { 'Set-Cookie': await startSession(req, user) });
+      if (!demo) { // after the response: a slow email provider never delays sign-up
+        const w = welcomeEmail({ parentName: name, trialEnds: trialEndFrom(now), appUrl: appLink('/parent/add') }); mail('welcome', { to: email, ...w, familyId: fid }).catch(() => {});
+        const total = D.q('SELECT COUNT(*) n FROM families WHERE is_demo = 0').get().n; const a = adminSignupEmail({ parentName: name, email, at: now, totalFamilies: total });
+        for (const to of adminEmails()) mail('admin-signup', { to, ...a, familyId: fid }).catch(() => {});
+      }
     },
     'POST /api/login': async (req, res) => {
       const b = await json(req); throttle(req.socket.remoteAddress);
@@ -375,7 +453,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); }
   }
 
-  handlerMonthly = monthlyRun;
+  handlerMonthly = monthlyRun; handlerLifecycle = lifecycleRun;
   return async function handler(req, res) {
     const url = new URL(req.url, 'http://local');
     try {

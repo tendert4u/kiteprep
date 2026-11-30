@@ -46,7 +46,16 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS board_assets_family ON board_assets(family_id)`,
   `CREATE TABLE IF NOT EXISTS board_checks (
     id TEXT PRIMARY KEY, board_id TEXT, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, topic TEXT NOT NULL, status TEXT NOT NULL,
-    misconceptions TEXT NOT NULL DEFAULT '[]', source TEXT NOT NULL, corrected INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`
+    misconceptions TEXT NOT NULL DEFAULT '[]', source TEXT NOT NULL, corrected INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`,
+  // Every email we send (or try to): for de-duplication, the admin dashboard and support.
+  `CREATE TABLE IF NOT EXISTS email_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, family_id TEXT, child_id TEXT, to_addr TEXT NOT NULL, subject TEXT NOT NULL,
+    status TEXT NOT NULL, provider_id TEXT, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS email_log_kind ON email_log(kind, family_id, child_id)`,
+  // Readiness reports from the 3-day trial (from the day-3 test, or built by the server when the trial ends without one).
+  `CREATE TABLE IF NOT EXISTS trial_reports (
+    child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE, family_id TEXT NOT NULL, data TEXT NOT NULL, level INTEGER, no_test INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL, created_at INTEGER NOT NULL, emailed_at INTEGER)`
 ];
 
 export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') {

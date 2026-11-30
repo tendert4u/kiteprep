@@ -74,4 +74,10 @@ const evil = JSON.parse(JSON.stringify(r)); evil.child.name = '<img src=x onerro
 const eh = T.renderTrialReportHTML(evil); ok(!eh.includes('<script') && !eh.includes('<img src=x'), 'stored report data cannot inject HTML into the email');
 ok(T.trialReportSubject(r).includes('Ava') && T.trialReportSubject(r).includes('Level'), 'email subject');
 
+// --- end-of-day summary (day-1 email)
+const ds = T.buildDaySummary(c, 1, { start }); ok(ds.questions > 0 && ds.accuracy != null && ds.checkup.length === 4 && Array.isArray(ds.gaps) && ds.next.title.startsWith('Day 2'), `day-1 summary: ${ds.questions} questions, ${ds.accuracy}% correct, gaps and tomorrow's plan`);
+const dh = T.renderDaySummaryHTML(ds, { parentName: 'Sam Parent' }); ok(['Check-up results', 'What went well', 'Gaps to work on', 'One thing to try at home', 'Tomorrow'].every(x => dh.includes(x)), 'day-1 email has results, strengths, gaps, a home tip and tomorrow');
+ok(T.buildDaySummary(kid(5), 1, { start }).questions === 0 && T.renderDaySummaryHTML(T.buildDaySummary(kid(5), 1, { start })).includes("didn't learn on day 1"), 'day summary for a child who has not started');
+// --- report without the test (trial ended first)
+const nt = T.buildTrialReport(c, null, t, { now }); ok(nt.noTest && nt.test.total > 0 && nt.level.lvl >= 1 && T.renderTrialReportHTML(nt).includes('ended before the day-3 readiness test'), 'report without the test uses the trial practice and says so');
 console.log(`\n${passed} trial checks passed`);

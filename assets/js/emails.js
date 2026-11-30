@@ -1,0 +1,55 @@
+// Email templates (email-safe HTML with inline styles). Used by the server; also previewable in the app.
+import { esc } from './util.js';
+import { BRAND, liveSocial } from './brand.js';
+import { TRIAL_DAYS, DAY_PLAN, READINESS_LEVELS } from './trial.js';
+
+const C = { ink: '#18203A', muted: '#5A6482', line: '#DDE3F0', soft: '#F4F6FB', brand: '#3B5BDB' };
+const fmt = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const p = t => `<p style="font-size:15px;line-height:1.55;margin:8px 0;color:${C.ink}">${t}</p>`;
+const btn = (href, label) => href ? `<p style="margin:18px 0 6px"><a href="${esc(href)}" style="display:inline-block;background:${C.brand};color:#fff;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px">${esc(label)}</a></p>` : '';
+/** Footer for every email: support address and the social accounts that are live. */
+export const footer = () => `<div style="max-width:640px;margin:12px auto 0;font-family:Nunito,Segoe UI,Arial,sans-serif;font-size:12px;color:${C.muted};text-align:center;line-height:1.6">
+  ${BRAND.name} · ${BRAND.tagline} · <a href="mailto:${BRAND.support}" style="color:${C.muted}">${BRAND.support}</a>
+  ${liveSocial().length ? `<br>Follow us: ${liveSocial().map(s => `<a href="${esc(s.url)}" style="color:${C.muted}">${esc(s.name)}</a>`).join(' · ')}` : ''}
+  <br>You're receiving this because you have a ${BRAND.name} account. We never share your child's data.</div>`;
+const shell = (eyebrow, title, body) => `<div style="font-family:Nunito,Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;color:${C.ink};border:1px solid ${C.line};border-radius:16px;overflow:hidden">
+  <div style="background:${C.brand};color:#fff;padding:20px 24px"><div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85">${eyebrow}</div><div style="font-size:24px;font-weight:800;margin-top:4px">${title}</div></div>
+  <div style="padding:20px 24px">${body}</div></div>`;
+export const withFooter = html => html + footer();
+
+/* ---------- welcome ---------- */
+export function welcomeEmail({ parentName, trialEnds, appUrl = '' }) {
+  const first = esc(String(parentName || '').split(' ')[0] || 'there');
+  const rows = [1, 2, 3].map(d => `<tr><td style="padding:8px 10px 8px 0;vertical-align:top;font-weight:800;color:${C.brand};white-space:nowrap">Day ${d}</td><td style="padding:8px 0;font-size:14px"><b>${esc(DAY_PLAN[d].title.split(': ')[1])}</b><br><span style="color:${C.muted}">${esc(DAY_PLAN[d].parent)}</span></td></tr>`).join('');
+  const html = shell('Welcome to Studywise', `Welcome, ${first}! 👋`, `
+    ${p(`Thank you for starting your <b>${TRIAL_DAYS}-day free trial</b>. No card is needed. Your trial runs until <b>${fmt(trialEnds - 1)}</b> at midnight.`)}
+    <h2 style="font-size:17px;margin:20px 0 6px">Get started in 3 steps</h2>
+    <ol style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0">
+      <li><b>Add your child</b>: their year group, and your target schools if you know them. Not sure yet? The All-Rounder plan prepares them for any 11+.</li>
+      <li><b>Set a 4-digit PIN</b> so brothers and sisters can't sign in as each other.</li>
+      <li><b>Open their school</b> and let them start the check-up with Pip. It takes about 10 minutes a subject, with no marks shown.</li></ol>
+    <h2 style="font-size:17px;margin:20px 0 6px">Your 3 days</h2><table role="presentation" style="width:100%;border-collapse:collapse">${rows}</table>
+    <h2 style="font-size:17px;margin:20px 0 6px">What you'll receive</h2>
+    <ul style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0"><li>This evening: <b>how your child got on</b>, with their check-up results and the first gaps we find.</li><li>After the day-3 test: the <b>readiness report</b>, with their level, the effort needed and a plan to the exam.</li><li>Every month: a progress report.</li></ul>
+    ${btn(appUrl, 'Add your child')}
+    ${p(`Any questions? Just reply to this email.`)}<p style="font-size:15px;margin:8px 0">The Studywise team</p>`);
+  return { subject: 'Welcome to Studywise: your 3-day free trial has started', html: withFooter(html), text: `Welcome to Studywise, ${parentName}! Your ${TRIAL_DAYS}-day free trial runs until ${fmt(trialEnds - 1)}. Add your child, set a PIN, and let them start the check-up with Pip.${appUrl ? `\n\n${appUrl}` : ''}` };
+}
+
+/* ---------- admin ---------- */
+export function adminSignupEmail({ parentName, email, at, totalFamilies }) {
+  const html = shell('Studywise admin', 'New sign-up 🎉', `${p(`<b>${esc(parentName)}</b> (${esc(email)}) started a free trial at ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`)}${p(`That's family number <b>${totalFamilies}</b>.`)}`);
+  return { subject: `New Studywise sign-up: ${parentName}`, html, text: `${parentName} (${email}) started a free trial. Family number ${totalFamilies}.` };
+}
+export function adminDailyEmail(m, { appUrl = '' } = {}) {
+  const k = m.kpis; const cell = (v, l) => `<td style="padding:5px;width:25%"><div style="background:${C.soft};border-radius:12px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800">${v}</div><div style="font-size:12px;color:${C.muted};font-weight:700">${l}</div></div></td>`;
+  const html = shell('Studywise admin · daily summary', new Date(m.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), `
+    <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${cell(k.signupsToday, 'Sign-ups today')}${cell(k.trialsActive, 'In trial')}${cell(k.paying, 'Paying families')}${cell('£' + k.mrr.toFixed(0), 'Monthly revenue')}</tr>
+    <tr>${cell(k.conversion == null ? '—' : k.conversion + '%', 'Trial → paid (60 days)')}${cell(k.active7, 'Pupils active (7 days)')}${cell(k.minsPerActivePupil7 + ' min', 'Per active pupil')}${cell('$' + m.ai.estCostUsd7, 'AI cost (7 days)')}</tr></table>
+    <h2 style="font-size:17px;margin:18px 0 6px">Trial funnel (last 30 days)</h2><table role="presentation" style="width:100%;border-collapse:collapse">${m.funnel.map(f => `<tr><td style="padding:4px 0;font-size:14px">${esc(f.label)}</td><td style="padding:4px 0;font-size:14px;text-align:right"><b>${f.n}</b></td></tr>`).join('')}</table>
+    ${m.atRisk.length ? `<h2 style="font-size:17px;margin:18px 0 6px">Families to contact</h2>${m.atRisk.slice(0, 10).map(r => p(`<b>${esc(r.family)}</b> (${esc(r.email)}): ${esc(r.why)}`)).join('')}` : ''}
+    ${m.email.failed7 ? p(`⚠️ ${m.email.failed7} email${m.email.failed7 > 1 ? 's' : ''} failed this week. Check the email log on the admin dashboard.`) : ''}
+    ${btn(appUrl, 'Open the admin dashboard')}`);
+  return { subject: `Studywise today: ${k.signupsToday} sign-up${k.signupsToday === 1 ? '' : 's'}, ${k.paying} paying, £${k.mrr.toFixed(0)}/month`, html, text: `Sign-ups today ${k.signupsToday}; in trial ${k.trialsActive}; paying ${k.paying}; MRR £${k.mrr.toFixed(0)}.` };
+}
+export const LEVEL_NAMES = Object.fromEntries(READINESS_LEVELS.map(l => [l.lvl, l.name]));

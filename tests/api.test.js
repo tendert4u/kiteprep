@@ -51,7 +51,9 @@ await new Promise(r => app.listen(0, r)); const BASE = `http://127.0.0.1:${app.a
 function client() {
   let cookie = '';
   return async (method, path, body, headers = {}) => {
-    const r = await fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json', 'X-Studywise': '1', ...(cookie ? { Cookie: cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body) });
+    // one retry if a kept-alive connection was closed by the server while idle (a known keep-alive race, not an app error)
+    const go = () => fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json', 'X-Studywise': '1', ...(cookie ? { Cookie: cookie } : {}), ...headers }, body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body) });
+    let r; try { r = await go(); } catch (e) { if (e.cause?.code !== 'ECONNRESET') throw e; r = await go(); }
     const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     let j = null; try { j = await r.json(); } catch { /* */ } return { status: r.status, body: j };
   };
@@ -160,6 +162,41 @@ ok((await A('POST', '/api/trial/email', { childId: 'c_maya123' })).status === 40
 mails.length = 0; r = await A('POST', '/api/trial/email', { childId: 'c_maya123' });
 ok(r.body.sent === true && mails[0].body.subject.includes('readiness report: Level 4') && mails[0].body.html.includes('Prediction and the effort needed') && mails[0].body.html.includes('Dear Ann'), 'readiness report emailed to the parent after the trial test');
 ok((await B('POST', '/api/trial/email', { childId: 'c_maya123' })).status === 404, 'another family cannot email themselves this report');
+
+// lifecycle emails: welcome + admin alert at sign-up, day-1 summary at 7pm, readiness report when the trial ends, admin daily summary
+process.env.ADMIN_EMAILS = 'boss@studywise.test, ann@example.com'; mails.length = 0;
+const Cc = client(); r = await Cc('POST', '/api/signup', { name: 'Cara Parent', email: 'cara@example.com', password: 'correct-horse' }); await new Promise(rs => setTimeout(rs, 300));
+const welcome = mails.find(m => m.body.to[0] === 'cara@example.com');
+ok(welcome && /3-day free trial/.test(welcome.body.subject) && welcome.body.html.includes('Your 3 days') && welcome.body.html.includes('Add your child'), 'welcome email sent at sign-up');
+ok(mails.some(m => m.body.to[0] === 'boss@studywise.test' && /New Studywise sign-up: Cara Parent/.test(m.body.subject)), 'admins get a new sign-up alert');
+const cara = D.q("SELECT f.* FROM families f JOIN users u ON u.family_id = f.id WHERE u.email = 'cara@example.com'").get();
+const tStart = cara.trial_ends - 3 * 864e5; const now1 = tStart + 20 * 3600e3; // 8pm on day 1
+const caraKid = { ...childDoc('c_cara1', 'Cleo', ['kent'], 5), dailyMins: 40, log: Array.from({ length: 30 }, (_, i) => ({ d: tStart + 17 * 3600e3 + i * 4e4, topic: i % 2 ? 'm-fractions' : 'm-area', c: i % 3 ? 1 : 0, s: 40 })) };
+ok((await Cc('PUT', '/api/children/c_cara1', { doc: caraKid })).status === 200, 'trial child added');
+const { handlerLifecycle } = await import('../server/app.js'); mails.length = 0;
+let lr = await handlerLifecycle(tStart + 15 * 3600e3); ok(lr.day1 === 0, 'no day-1 email before 7pm');
+lr = await handlerLifecycle(now1); const d1 = mails.find(m => m.body.to[0] === 'cara@example.com');
+ok(lr.day1 === 1 && /Day 1 done: Cleo answered 30 questions/.test(d1.body.subject) && d1.body.html.includes('Gaps to work on') && d1.body.html.includes('Check-up results'), 'end-of-day-1 email with results and gaps');
+ok((await handlerLifecycle(now1 + 3600e3)).day1 === 0, 'day-1 email is sent only once');
+mails.length = 0; lr = await handlerLifecycle(cara.trial_ends + 3600e3);
+const rep = mails.find(m => m.body.to[0] === 'cara@example.com');
+ok(lr.reports === 1 && /readiness report: Level/.test(rep.body.subject) && rep.body.html.includes('ended before the day-3 readiness test'), 'trial ended without the test: report built from the trial and emailed');
+ok(D.q("SELECT source, no_test FROM trial_reports WHERE child_id = 'c_cara1'").get().source === 'server', 'server-built report stored');
+r = await Cc('GET', '/api/trial/report?childId=c_cara1'); ok(r.body.report && r.body.report.noTest === true, 'parent can read the report after the trial ends');
+ok((await handlerLifecycle(cara.trial_ends + 2 * 3600e3)).reports === 0, 'readiness report email sent only once');
+r = await Cc('POST', '/api/trial/report', { childId: 'c_cara1', report: { ...JSON.parse(D.q("SELECT data FROM trial_reports WHERE child_id = 'c_cara1'").get().data), noTest: false } });
+ok(r.sent === true || r.body?.sent === true || (await Cc('GET', '/api/trial/report?childId=c_cara1')).body.report.noTest === false, 'a real test report replaces the server-built one');
+D.q("DELETE FROM email_log WHERE kind = 'admin-daily'").run(); mails.length = 0; const nine = new Date(); nine.setHours(9, 0, 0, 0); lr = await handlerLifecycle(nine.getTime());
+ok(lr.admin === 2 && mails.some(m => /Studywise today:/.test(m.body.subject) && m.body.html.includes('Trial funnel')), 'admins get the 8am daily summary');
+ok((await handlerLifecycle(nine.getTime() + 3600e3)).admin === 0, 'daily summary sent once a day');
+ok(D.q("SELECT COUNT(*) n FROM email_log WHERE kind IN ('welcome', 'admin-signup', 'day1', 'readiness', 'admin-daily')").get().n >= 6, 'every email is logged');
+// admin dashboard
+ok((await B('GET', '/api/admin/overview')).status === 403, 'non-admins cannot open the admin dashboard');
+r = await A('GET', '/api/admin/overview');
+ok(r.status === 200 && r.body.kpis.families >= 2 && r.body.funnel[0].label === 'Signed up' && r.body.recent.some(f => f.email === 'cara@example.com') && Array.isArray(r.body.levels), 'admin dashboard: KPIs, funnel, readiness levels, recent families');
+ok((await A('GET', '/api/me')).body.user.admin === true, 'admin flag on /api/me');
+r = await A('GET', '/api/admin/emails'); ok(r.body.emails.some(e => e.kind === 'welcome'), 'admin email log');
+delete process.env.ADMIN_EMAILS;
 mailSrv.close();
 
 // whiteboards: boards, isolation, pictures, "Check my working"
