@@ -18,8 +18,8 @@ export function readiness(c) {
 }
 export function predicted(c) {
   const r = L.readinessModel(c);
-  return `<b>Predicted score: ${r.predictedStd}</b><br>An estimate on the standardised scale most 11+ tests use (69 to 141, average 100).
-  <span class="tf">From readiness: 69 + ${r.readiness} × 0.72 = <b>${r.baseStd}</b>${r.mockStd ? `<br>Averaged with the latest mock (${r.mockStd}) → <b>${r.predictedStd}</b>` : ''}<br>Target: ${r.target}. This is a guide, not a guarantee: each school sets its own pass mark.</span>`;
+  const S = r.scale; return `<b>Predicted ${S.name}: ${r.predictedStd}</b><br>${S.note}
+  <span class="tf">From readiness: ${S.min} + ${r.readiness} × ${S.k} = <b>${r.baseStd}</b>${r.mockStd ? `<br>Averaged with the latest mock (${r.mockStd}) → <b>${r.predictedStd}</b>` : ''}<br>Target: ${r.target}. ${S.key === 'sats' ? 'This is a guide: the real conversion from marks to scaled scores is published each summer.' : 'This is a guide, not a guarantee: each school sets its own pass mark.'}</span>`;
 }
 export function trend(c) {
   const r = L.readinessModel(c);
@@ -32,7 +32,7 @@ export function streak(c) {
   const practisedToday = c.lastDay === new Date().toDateString();
   return `<b>${c.streak}-day streak</b> 🔥<br>Days in a row on which ${esc(c.name)} logged in to learn.${foot(`${practisedToday ? 'Today counts!' : `Practise today to make it ${c.streak + 1}.`} Best streak: ${Math.max(c.bestStreak || 0, c.streak)} days. Missing a day starts it again at 1.`)}`;
 }
-export const goal = c => { const g = L.goalInfo(c); const r = L.readinessModel(c); return `<b>Goal: 11+ ready by ${new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</b><br>Studywise aims for every child to reach the 11+ exam standard in every topic by the end of Year 5, even starting in Year 2 or 3 or below the expected level. The levels climb on the way: Foundation (Years 2–3), then Year 4, then the 11+ standard.${foot(`Now: ${r.readiness}% exam ready, ${r.daysLeft} days to go.`)}`; };
+export const goal = c => { const g = L.goalInfo(c); const r = L.readinessModel(c); return `<b>Goal: ${L.scaleFor(c).exam} ready by ${new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</b><br>Studywise aims for every child to reach the 11+ exam standard in every topic by the end of Year 5, even starting in Year 2 or 3 or below the expected level. The levels climb on the way: Foundation (Years 2–3), then Year 4, then the 11+ standard.${foot(`Now: ${r.readiness}% exam ready, ${r.daysLeft} days to go.`)}`; };
 export const coins = c => `<b>${c.coins} coins</b> 🪙<br>Earned by learning: +10 for a correct answer (+5 if a hint was used), +5 speed bonus, +100 for mastering a topic, +30 for on-time homework, +150 for a mock, +50 per check-up part, +25 per badge.${foot('Spend them in the avatar shop, or save up for a reward goal set at home.')}`;
 export function house(c) {
   const s = H.standings(c); const h = H.houseOf(c);
@@ -45,7 +45,7 @@ export function pupil(c) {
 }
 export function yearGroup(c) {
   const E = L.expectedLevel(c); const below = L.belowList(c); const age = st.ageOf(c.dob); const g = L.goalInfo(c);
-  return `<b>Year ${c.year}${age ? ` · age ${age}` : ''}</b><br>🎯 Goal: 11+ ready by ${new Date(g.date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}${g.label === 'end of Year 5' ? ' (end of Year 5)' : ''}.<br>Questions are set at the <b>${L.levelName(E)}</b> and harder. They only start lower for topics the check-up found below that level.${below.length ? foot(`Catching up: ${below.slice(0, 5).map(id => TOPICS[id].title).join(', ')}${below.length > 5 ? '…' : ''}. These step up automatically once they're secure.`) : foot('Every topic is at or above the year standard.')}${c.dob ? '' : foot('Add a date of birth in Settings and the year group moves up automatically each September.')}`;
+  return `<b>Year ${c.year}${age ? ` · age ${age}` : ''}</b><br>🎯 Goal: ${L.scaleFor(c).exam} ready by ${new Date(g.date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}${g.label === 'end of Year 5' ? ' (end of Year 5)' : ''}.<br>Questions are set at the <b>${L.levelName(E)}</b> and harder. They only start lower for topics the check-up found below that level.${below.length ? foot(`Catching up: ${below.slice(0, 5).map(id => TOPICS[id].title).join(', ')}${below.length > 5 ? '…' : ''}. These step up automatically once they're secure.`) : foot('Every topic is at or above the year standard.')}${c.dob ? '' : foot('Add a date of birth in Settings and the year group moves up automatically each September.')}`;
 }
 
 /* ---------- topic-level ---------- */

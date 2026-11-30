@@ -26,7 +26,22 @@ const examTopics = c => profile(c).subjects.flatMap(s => SYLLABUS[s].filter(t =>
 export const LEVELS = { 1: { short: 'Foundation', name: 'Foundation standard (Years 2–3)' }, 2: { short: 'Year 4', name: 'Year 4 standard' }, 3: { short: '11+', name: '11+ exam standard' } };
 export const expectedLevel = c => (c.year || 5) <= 3 ? 1 : c.year === 4 ? 2 : 3;
 /** The date the plan works towards: 31 July of Year 5 (or the exam, if that comes first). */
+/* ---------------- score scales ----------------
+   11+ tests report standardised scores (69–141, average 100). KS2 SATs report scaled scores (80–120): 100 = expected standard,
+   110+ = a high score. Readiness (0–100%) maps onto each scale; the SATs scale is used when SATs is the child's only target. */
+export const SCALES = {
+  elevenplus: { key: 'elevenplus', min: 69, max: 141, k: 0.72, target: 111, exam: '11+', name: 'standardised score', passName: 'pass mark', note: 'Standardised scale used by most 11+ tests (69 to 141, average 100).' },
+  sats: { key: 'sats', min: 80, max: 120, k: 0.4, target: 100, high: 110, exam: 'SATs', name: 'scaled score', passName: 'expected standard', note: 'KS2 SATs scaled score (80 to 120): 100 meets the expected standard, 110 or more is a high score.' }
+};
+export const scaleFor = c => profile(c).sats ? SCALES.sats : SCALES.elevenplus;
+export const toScore = (c, r) => { const s = scaleFor(c); return Math.round(clamp(s.min + r * s.k, s.min, s.max)); };
+/** SATs week: the second Monday in May of the child's Year 6 (confirm the exact dates on gov.uk each year). */
+export function satsDate(c, now = new Date()) {
+  const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1; const y = startYear + Math.max(0, 6 - (c.year || 6)) + 1;
+  const d = new Date(y, 4, 1); d.setDate(1 + ((8 - d.getDay()) % 7) + 7); return d;
+}
 export function goalInfo(c) {
+  if (scaleFor(c).key === 'sats') { const d = c.planSettings?.examDate ? new Date(c.planSettings.examDate) : satsDate(c); if (d > new Date()) return { date: d.getTime(), label: `KS2 SATs (${d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })})`, short: 'SATs', exam: d.getTime() }; }
   const now = new Date(); const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
   const endY5 = new Date(startYear + Math.max(0, 5 - (c.year || 5)) + 1, 6, 31);
   const exam = c.planSettings?.examDate ? new Date(c.planSettings.examDate) : null;
@@ -193,16 +208,16 @@ export function readinessModel(c) {
   for (const s of pr.subjects) { const m = subjectMastery(c, s); bySubject[s] = Math.round(m * 100); tot += m * (pr.weights[s] || 25); w += pr.weights[s] || 25; }
   const readiness = Math.round(tot / w * 100);
   const recentMock = (c.mocks || []).find(m => Date.now() - m.date < 45 * DAY);
-  let predictedStd = Math.round(clamp(69 + readiness * 0.72, 69, 141)); if (recentMock) predictedStd = Math.round((predictedStd + recentMock.std) / 2);
-  const target = c.planSettings?.target || 111; const goal = goalInfo(c); const examDate = goal.date;
+  const SC = scaleFor(c); let predictedStd = toScore(c, readiness); if (recentMock) predictedStd = Math.round((predictedStd + recentMock.std) / 2);
+  const target = c.planSettings?.target || SC.target; const goal = goalInfo(c); const examDate = goal.date;
   const daysLeft = examDate ? Math.ceil((examDate - Date.now()) / DAY) : null;
   const h = (c.model?.history || []).filter(x => Date.now() - new Date(x.d).getTime() <= 42 * DAY);
   let slope = null; if (h.length >= 3) { const xs = h.map(x => new Date(x.d).getTime() / DAY), ys = h.map(x => x.r); const mx = avg(xs), my = avg(ys); const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0); if (den > 4) slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den; }
   let projected = null, projectedStd = null, onTrack = null;
-  if (daysLeft != null && daysLeft > 0 && slope != null) { projected = Math.round(clamp(readiness + slope * daysLeft * 0.75, 0, 100)); projectedStd = Math.round(clamp(69 + projected * 0.72, 69, 141)); onTrack = projectedStd >= target; }
-  const needed = daysLeft > 0 ? Math.max(0, Math.round(((target - 69) / 0.72 - readiness) / daysLeft * 7 * 10) / 10) : null;
-  const baseStd = Math.round(clamp(69 + readiness * 0.72, 69, 141));
-  return { goalLabel: goal.label, goalShort: goal.short, actualExam: goal.exam, baseStd, mockStd: recentMock ? recentMock.std : null, weights: pr.weights, subjects: pr.subjects, expected: expectedLevel(c), below: belowList(c), points: h.length, readiness, bySubject, predictedStd, target, examDate, daysLeft, slopePerWeek: slope == null ? null : Math.round(slope * 7 * 10) / 10, projected, projectedStd, onTrack, neededPerWeek: needed, mockUsed: !!recentMock };
+  if (daysLeft != null && daysLeft > 0 && slope != null) { projected = Math.round(clamp(readiness + slope * daysLeft * 0.75, 0, 100)); projectedStd = toScore(c, projected); onTrack = projectedStd >= target; }
+  const needed = daysLeft > 0 ? Math.max(0, Math.round(((target - SC.min) / SC.k - readiness) / daysLeft * 7 * 10) / 10) : null;
+  const baseStd = toScore(c, readiness);
+  return { scale: SC, goalLabel: goal.label, goalShort: goal.short, actualExam: goal.exam, baseStd, mockStd: recentMock ? recentMock.std : null, weights: pr.weights, subjects: pr.subjects, expected: expectedLevel(c), below: belowList(c), points: h.length, readiness, bySubject, predictedStd, target, examDate, daysLeft, slopePerWeek: slope == null ? null : Math.round(slope * 7 * 10) / 10, projected, projectedStd, onTrack, neededPerWeek: needed, mockUsed: !!recentMock };
 }
 export function snapshot(c) {
   const m = ensureModel(c); const d = dayKey(); const r = readinessModel(c);
@@ -300,7 +315,7 @@ const DAYSETS = { 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3
 const PHASES = { foundation: { label: 'Foundations', goal: 'Close knowledge gaps, starting with the building blocks.' }, build: { label: 'Build & strengthen', goal: 'Turn "improving" topics into "confident", then pass mastery checks.' }, exam: { label: 'Exam technique', goal: 'Timed mixed practice and regular mocks in the real exam format.' }, final: { label: 'Final revision', goal: 'Light reviews, confidence and rest: no new topics.' } };
 export function buildPlan(c, settings = {}) {
   const pr = profile(c); const now = new Date(); now.setHours(0, 0, 0, 0);
-  const s = { daysPerWeek: 5, minsPerDay: c.dailyMins || 40, target: 111, ...(c.planSettings || {}), ...settings };
+  const s = { daysPerWeek: 5, minsPerDay: c.dailyMins || 40, target: scaleFor(c).target, ...(c.planSettings || {}), ...settings };
   const goal = goalInfo({ ...c, planSettings: s }); const exam = new Date(goal.date); exam.setHours(0, 0, 0, 0);
   const totalDays = Math.max(1, Math.round((exam - now) / DAY)); const weeks = Math.max(1, Math.ceil(totalDays / 7));
   const perDay = Math.max(2, Math.min(3, Math.round(Math.min(45, Math.max(30, s.minsPerDay)) / 15))); const days = DAYSETS[s.daysPerWeek] || DAYSETS[5];

@@ -18,6 +18,7 @@ export function parentHome(root) {
   root.innerHTML = `${nav('home')}
   ${p.status === 'trial' && f.access !== false ? `<div class="banner"><div><b>🎁 Free trial: day ${st.trialInfo().day || 1} of 3</b> (ends ${date(p.trialEnds, { weekday: 'long', day: 'numeric', month: 'short' })}). No card needed until you choose a plan.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
   ${trialCard(f, kids)}
+  ${satsSwitch(kids)}
   ${f.access === false ? `<div class="banner bad-banner"><div><b>Your free trial has ended.</b> Your children's school is locked until you choose a plan, but everything is saved, and you can still read every report below.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
   ${p.status === 'past_due' ? `<div class="banner bad-banner"><div><b>Your last payment didn't go through.</b> Please update your payment details to keep access.</div><a class="btn primary sm" href="#/parent/billing">Update payment</a></div>` : ''}
   ${p.status === 'cancelling' ? `<div class="banner"><div>Your plan is cancelled and stays active until <b>${date(p.cancelAt)}</b>. You won't be charged again.</div><a class="btn sm" href="#/parent/billing">Undo</a></div>` : ''}
@@ -26,8 +27,17 @@ export function parentHome(root) {
   ${kids.length ? `<section class="card"><h3>📬 Monthly reports</h3><p class="muted sm">${R.monthName(R.prevMonthKey())} reports: what went well, areas to work on and next month's focus. ${st.emailReportsOn() ? 'Also emailed to you on the 1st of each month.' : 'Email delivery is switched off.'}</p><div class="replinks">${kids.map(c => { const rep = R.buildMonthlyReport(c, R.prevMonthKey()); return `<a class="replink" href="#/parent/child/${c.id}/reports"><span class="kav xs">${c.avatar}</span><div><b>${esc(c.name)}: ${R.monthName(R.prevMonthKey())}</b><small>${rep.stats.questions ? `${rep.positives.length} highlight${rep.positives.length === 1 ? '' : 's'} · ${rep.concerns.length} area${rep.concerns.length === 1 ? '' : 's'} to work on` : 'No activity that month'}</small></div><span class="link">View →</span></a>`; }).join('')}</div></section>` : ''}
   <section class="card"><h3>🎯 Our two 11+ learning outcomes</h3><div class="los">${LEARNING_OUTCOMES.map(lo => `<div class="lo"><span class="lo-code">${lo.code}</span><div><b>${lo.title}</b><p class="muted sm">${lo.text}</p><ul class="ticks sm">${lo.measures.map(m => `<li>${m}</li>`).join('')}</ul></div></div>`).join('')}</div></section>`;
   $$('[data-enter]', root).forEach(b => b.onclick = () => enterAs(b.dataset.enter));
+  $$('[data-tosats]', root).forEach(b => b.onclick = () => { const c = st.child(b.dataset.tosats); st.updateChild(c.id, { exams: ['sats'], planSettings: { ...(c.planSettings || {}), examDate: null, target: 100 } }); c.today = null; c.plan = null; toast(`📘 ${esc(c.name)} is now on the KS2 SATs plan`, 'gold'); parentHome(root); });
   $$('[data-tprev]', root).forEach(b => b.onclick = async () => { const v = b.dataset.tprev; st.setTrialPreview(v === 'ended' ? 'ended' : +v); if (v === 'ended') for (const k of st.kids()) await st.ensureTrialReport(k); parentHome(root); });
 }
+/* ---------- Year 6: from the 11+ to the SATs ---------- */
+function satsSwitch(kids) {
+  const m = new Date().getMonth(); const after11 = m >= 9 || m <= 4; // October to May
+  const due = kids.filter(c => c.year === 6 && !c.exams.includes('sats') && after11); if (!due.length) return '';
+  return `<section class="card satsbar"><h3>📘 The 11+ is done: time for the SATs</h3><p class="muted">Year 6 children sit the KS2 SATs in May. Switch to the SATs plan to get SATs-format lessons, arithmetic and grammar practice, mock papers and a predicted scaled score (100 = expected standard). Everything learned so far is kept.</p>
+    <div class="cta">${due.map(c => `<button class="btn primary sm" data-tosats="${c.id}">Switch ${esc(c.name)} to KS2 SATs</button>`).join('')}</div></section>`;
+}
+
 /* ---------- 3-day trial: progress and the readiness report ---------- */
 function trialCard(f, kids) {
   const t = st.trialInfo(); const demo = f.demo || f.email === 'demo@studywise.app';
@@ -83,7 +93,7 @@ export function trajectoryChart(c, r) {
   const t0 = new Date(h[0].d).getTime(); const tEnd = r.examDate && r.daysLeft > 0 ? Math.min(r.examDate, Date.now() + 400 * 864e5) : Date.now() + 14 * 864e5;
   const W = 560, H = 200, L = 34, Rr = 12, T = 12, B = 26; const x = t => L + (t - t0) / (tEnd - t0) * (W - L - Rr); const y = v => T + (100 - v) / 100 * (H - T - B);
   const pts = h.map(p => `${x(new Date(p.d).getTime()).toFixed(1)},${y(p.r).toFixed(1)}`).join(' ');
-  const targetR = Math.min(100, Math.round((r.target - 69) / 0.72)); const now = Date.now(); const last = h[h.length - 1].r;
+  const targetR = Math.min(100, Math.round((r.target - r.scale.min) / r.scale.k)); const now = Date.now(); const last = h[h.length - 1].r;
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Exam readiness over time${r.projected != null ? `, projected ${r.projected}% by the exam` : ''}">`;
   [0, 50, 100].forEach(v => { s += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="axis">${v}%</text>`; });
   s += `<line x1="${L}" x2="${W - Rr}" y1="${y(targetR)}" y2="${y(targetR)}" class="tline"/><text x="${W - Rr}" y="${y(targetR) - 5}" text-anchor="end" class="axis">Target (${r.target})</text>`;
@@ -180,13 +190,13 @@ function planTab(T, c, pr) {
   const dayCard = d => `<div class="pday ${d.date === today ? 'today' : ''}"><h4>${new Date(d.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</h4>${d.items.length ? d.items.map(item).join('') : '<small class="muted">Rest</small>'}</div>`;
   T.innerHTML = `<section class="card"><h3>⚙️ Plan settings</h3><form class="form" data-ps><div class="row3">
       <label>Exam date (optional)<input type="date" name="examDate" value="${esc(c.planSettings?.examDate || '')}" min="${today}"></label>
-      <label>Target score<input type="number" name="target" min="90" max="141" value="${s.target}"><small class="muted">Typical selective threshold is about 111 to 121. Check your school's.</small></label>
+      ${st.L.scaleFor(c).key === 'sats' ? `<label>Target scaled score<input type="number" name="target" min="90" max="120" value="${s.target}"><small class="muted">100 meets the expected standard; 110 or more is a high score.</small></label>` : `<label>Target score<input type="number" name="target" min="90" max="141" value="${s.target}"><small class="muted">Typical selective threshold is about 111 to 121. Check your school's.</small></label>`}
       <label>Days a week<select name="daysPerWeek">${[3, 4, 5, 6, 7].map(n => `<option ${+s.daysPerWeek === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label>Lesson time a day<select name="minsPerDay">${[30, 35, 40, 45].map(n => `<option value="${n}" ${+s.minsPerDay === n ? 'selected' : ''}>${n} min + 15 min revision</option>`).join('')}</select></label></div>
-      <p class="muted sm">🎯 The goal is to be <b>11+ ready by the end of Year 5</b>, whatever year your child starts in. Each day is 30–45 minutes of lessons, an optional break, then 15 minutes of revision of that day's work. ${c.planSettings?.examDate ? '' : 'Add the exam date if you know it: the plan will finish by whichever comes first.'}</p>
+      <p class="muted sm">${st.L.scaleFor(c).key === 'sats' ? `🎯 The goal is to reach the <b>expected standard (100)</b> or above in the KS2 SATs in May, and a high score (110+) where possible.` : '🎯 The goal is to be <b>11+ ready by the end of Year 5</b>, whatever year your child starts in.'} Each day is 30–45 minutes of lessons, an optional break, then 15 minutes of revision of that day's work. ${c.planSettings?.examDate ? '' : 'Add the exam date if you know it: the plan will finish by whichever comes first.'}</p>
       <div class="cta"><button class="btn primary">Save & rebuild plan</button><span class="muted sm">The plan also rebuilds itself every few days from ${esc(c.name)}'s latest results.</span></div></form></section>
-  ${!c.planSettings?.examDate ? `<div class="banner"><div>No exam date set, so this plan assumes <b>16 weeks</b>. Add the date above for an exact plan.</div></div>` : ''}
-  <section class="card"><div class="row-between"><h3>🗓️ ${plan.stats.weeks}-week plan: 11+ ready by ${new Date(plan.examDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}${plan.goal === 'end of Year 5' ? ' (end of Year 5)' : ''}</h3><span class="muted sm">Updated ${rel(plan.created)}</span></div>
+  ${!c.planSettings?.examDate && st.L.scaleFor(c).key !== 'sats' ? `<div class="banner"><div>No exam date set, so this plan assumes <b>16 weeks</b>. Add the date above for an exact plan.</div></div>` : ''}
+  <section class="card"><div class="row-between"><h3>🗓️ ${plan.stats.weeks}-week plan: ${st.L.scaleFor(c).exam} ready by ${new Date(plan.examDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}${plan.goal === 'end of Year 5' ? ' (end of Year 5)' : ''}</h3><span class="muted sm">Updated ${rel(plan.created)}</span></div>
     <div class="kpis"><div${tip(X.planStat('topics', plan), 'plan', c.id)}><b>${plan.stats.topicsToMaster}</b><small>Topics to master</small></div><div${tip(X.planStat('mastered', plan), 'plan', c.id)}><b>${plan.stats.alreadyMastered}</b><small>Already mastered</small></div><div${tip(X.planStat('sessions', plan), 'plan', c.id)}><b>${plan.stats.sessionsPerWeek}</b><small>Sessions a week</small></div><div${tip(X.planStat('mocks', plan), 'plan', c.id)}><b>${plan.weeks.filter(w => w.mock).length}</b><small>Mocks planned</small></div></div>
     ${plan.catchUp?.length ? `<p class="sm">🎒 <b>Catch-up first:</b> ${plan.catchUp.map(id => TOPICS[id].title).join(', ')}. These are brought up to the Year ${c.year} standard before the rest of the plan.</p>` : ''}
     ${plan.stats.fits ? '<p class="good sm">✓ Everything fits before the exam at this pace.</p>' : `<p class="bad sm">⚠ At this pace about ${plan.stats.unscheduledSessions} practice sessions won't fit before the exam. Add a day a week or 15 more minutes a day.</p>`}
@@ -308,7 +318,8 @@ function childForm(c) {
 }
 function bindChildForm(root, c) {
   const f = $('[data-cf]', root); const hint = $('[data-exhint]', f);
-  const sync = () => { const exs = new Set($$('input[name=exam]:checked', f).map(i => i.value)); $$('input[name=school]:checked', f).forEach(i => exs.add(i.dataset.exam)); exs.delete('universal'); hint.innerHTML = exs.size ? `Plan covers: <b>${[...exs].map(e => EXAMS[e].name).join(' + ')}</b>` : '<b>All-Rounder plan</b>: the best preparation when schools aren\'t decided.'; };
+  const sync = () => { const exs = new Set($$('input[name=exam]:checked', f).map(i => i.value)); $$('input[name=school]:checked', f).forEach(i => exs.add(i.dataset.exam)); exs.delete('universal'); const y = +$('select[name=year]', f).value; hint.innerHTML = (exs.size ? `Plan covers: <b>${[...exs].map(e => EXAMS[e].name).join(' + ')}</b>` : '<b>All-Rounder plan</b>: the best preparation when schools aren\'t decided.') + (y === 6 && !exs.has('sats') ? '<br>📘 <b>Year 6?</b> After the 11+ in September, choose <b>KS2 SATs (Year 6)</b> to prepare for the SATs in May.' : exs.has('sats') && exs.size > 1 ? '<br>Tip: while the 11+ is still ahead, the plan uses the 11+ scale. Once it is done, keep only KS2 SATs.' : ''); };
+  $('select[name=year]', f).addEventListener('change', () => sync());
   $$('input[name=school]', f).forEach(i => i.onchange = () => { if (i.checked) $(`input[name=exam][value="${i.dataset.exam}"]`, f).checked = true; sync(); });
   $$('input[name=exam]', f).forEach(i => i.onchange = sync); sync();
   const dob = $('input[name=dob]', f); const dsync = () => { const y = st.yearFromDob(dob.value); const h = $('[data-dobhint]', f); if (!dob.value) { h.textContent = 'Sets the year group automatically and moves it up each September.'; return; }

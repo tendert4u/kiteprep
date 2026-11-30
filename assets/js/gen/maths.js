@@ -216,6 +216,55 @@ export const MATHS = [
       if (t === 'bus') { const per = pick([29, 33, 45, 52]), kids = R(100, 400); const buses = Math.ceil(kids / per); return Q({ diagram: { type: 'groups', kids, per, buses }, prompt: `<b>${kids}</b> children go on a school trip. Each coach holds <b>${per}</b>. How many coaches are needed?`, type: 'input', answer: String(buses), explain: [`${kids} ÷ ${per} = ${(kids / per).toFixed(2)}.`, `You can't have part of a coach and nobody can be left behind, so round <b>up</b>: <b>${buses}</b> coaches.`], target: 50 }); }
       const x = R(3, 20), a = R(2, 5), b = R(3, 20); return Q({ diagram: { type: 'flow', a, b, out: a * x + b }, prompt: `I think of a number, multiply it by <b>${a}</b>, then add <b>${b}</b>. The answer is <b>${a * x + b}</b>. What was my number?`, type: 'input', answer: String(x), explain: [`Work backwards using inverses.`, `Undo "+ ${b}": ${a * x + b} − ${b} = ${a * x}.`, `Undo "× ${a}": ${a * x} ÷ ${a} = <b>${x}</b>.`], target: 45 });
     }
+  },
+  {
+    id: 'm-arithmetic', title: 'Arithmetic (SATs Paper 1)', strand: 'Arithmetic', sats: true,
+    lesson: {
+      ideas: ['Long multiplication: multiply by the ones, then by the tens (remember the zero placeholder), then add the two rows.', 'Long division: work out multiples of the divisor first, then subtract chunks or use the bus-stop method.', 'Order of operations: brackets first, then × and ÷, then + and −.'],
+      tip: 'In the arithmetic paper, show your working: a mark can still be given for the right method even if one digit slips.'
+    },
+    gen(level = 2) {
+      const t = S(level === 1 ? pick(['longmult', 'decimal', 'order', 'fracmul']) : pick(['longmult', 'longdiv', 'fracmul', 'fracdiv', 'decimal', 'percent', 'order']));
+      if (t === 'longmult') {
+        const a = level === 1 ? R(23, 99) : R(124, level > 2 ? 4999 : 999), b = R(12, level > 2 ? 89 : 49); const tb = Math.floor(b / 10) * 10, ob = b % 10;
+        return Q({ diagram: { type: 'grid-mult', a: b, b: a }, prompt: `Calculate <b>${fmt(a)} × ${b}</b>`, type: 'input', answer: String(a * b),
+          mis: { [String(a * ob + a * Math.floor(b / 10))]: 'Forgets the zero placeholder when multiplying by the tens', [String(a * b + a * ob)]: 'Adds a row twice' },
+          explain: [`Split ${b} into ${tb} and ${ob}.`, `${fmt(a)} × ${tb} = ${fmt(a * tb)} and ${fmt(a)} × ${ob} = ${fmt(a * ob)}.`, `Add the two rows: ${fmt(a * tb)} + ${fmt(a * ob)} = <b>${fmt(a * b)}</b>.`], target: 75 });
+      }
+      if (t === 'longdiv') {
+        const d = R(11, level > 2 ? 36 : 25), q = R(level > 2 ? 102 : 21, level > 2 ? 399 : 99), n = d * q;
+        return Q({ prompt: `Calculate <b>${fmt(n)} ÷ ${d}</b>`, type: 'input', answer: String(q),
+          explain: [`Write out some multiples of ${d}: ${[1, 2, 3, 4, 5, 10].map(k => `${k}×${d}=${k * d}`).join(', ')}.`, `Work left to right: how many ${d}s go into each part of ${fmt(n)}, carrying the remainder.`, `${fmt(n)} ÷ ${d} = <b>${q}</b>. Check: ${q} × ${d} = ${fmt(n)} ✓`], target: 90 });
+      }
+      if (t === 'fracmul') {
+        const a = R(1, 4), b = R(a + 1, 7), c = R(1, 5), d = R(c + 1, 9); const top = a * c, bot = b * d, g = gcd(top, bot);
+        return Q({ prompt: `Calculate ${frac(a, b)} × ${frac(c, d)}. Give your answer in its simplest form.`, type: 'input', answer: `${top / g}/${bot / g}`, accept: [`${top}/${bot}`],
+          mis: { [`${a + c}/${b + d}`]: 'Adds the tops and bottoms instead of multiplying', [`${a * d}/${b * c}`]: 'Flips a fraction when multiplying (that\'s for dividing)' },
+          explain: [`Multiply the numerators: ${a} × ${c} = ${top}.`, `Multiply the denominators: ${b} × ${d} = ${bot}.`, `${top}/${bot}${g > 1 ? ` simplifies (÷${g}) to <b>${top / g}/${bot / g}</b>` : ` is already in its simplest form: <b>${top}/${bot}</b>`}.`], target: 50 });
+      }
+      if (t === 'fracdiv') {
+        const a = R(1, 6), b = R(a + 1, 9), w = R(2, 5); const bot = b * w, g = gcd(a, bot);
+        return Q({ prompt: `Calculate ${frac(a, b)} ÷ ${w}. Give your answer in its simplest form.`, type: 'input', answer: `${a / g}/${bot / g}`, accept: [`${a}/${bot}`],
+          mis: { [`${a * w}/${b}`]: 'Multiplies instead of dividing' },
+          explain: [`Dividing by ${w} is the same as multiplying by 1/${w}.`, `${a}/${b} × 1/${w} = ${a}/${bot}.`, `${g > 1 ? `Simplify (÷${g}): ` : ''}<b>${a / g}/${bot / g}</b>.`], target: 45 });
+      }
+      if (t === 'decimal') {
+        const k = pick(['mul', 'sub', 'add']);
+        if (k === 'mul') { const a = R(12, 99) / 10, b = R(3, 9); const ans = Math.round(a * b * 10) / 10; return Q({ prompt: `Calculate <b>${a} × ${b}</b>`, type: 'input', answer: String(ans), explain: [`Ignore the decimal point: ${a * 10} × ${b} = ${Math.round(a * 10 * b)}.`, `There was one decimal place, so put it back: <b>${ans}</b>.`, `Estimate check: about ${Math.round(a)} × ${b} = ${Math.round(a) * b} ✓`], target: 45 }); }
+        const a = R(500, 2999) / 100, b = R(105, 1999) / 100; const big = Math.max(a, b), small = Math.min(a, b);
+        const ans = k === 'sub' ? Math.round((big - small) * 100) / 100 : Math.round((a + b) * 100) / 100;
+        return Q({ diagram: null, prompt: `Calculate <b>${big.toFixed(2)} ${k === 'sub' ? '−' : '+'} ${small.toFixed(2)}</b>`, type: 'input', answer: String(ans), accept: [ans.toFixed(2)],
+          explain: [`Line up the decimal points, one under the other.`, `${k === 'sub' ? 'Subtract' : 'Add'} column by column from the right, ${k === 'sub' ? 'exchanging' : 'carrying'} where needed.`, `${big.toFixed(2)} ${k === 'sub' ? '−' : '+'} ${small.toFixed(2)} = <b>${ans.toFixed(2)}</b>.`], target: 50 });
+      }
+      if (t === 'percent') {
+        const p = pick([5, 15, 20, 25, 35, 45, 60, 75]), base = R(4, 48) * 20; const ans = base * p / 100;
+        return Q({ diagram: { type: 'pct-bar', p, base }, prompt: `Calculate <b>${p}% of ${base}</b>`, type: 'input', answer: String(ans), explain: [`10% of ${base} = ${base / 10}.`, p % 10 === 5 ? `5% is half of 10% = ${base / 20}.` : `${p}% = ${p / 10} lots of 10%.`, `So ${p}% of ${base} = <b>${fmt(ans)}</b>.`], target: 45 });
+      }
+      const a = R(2, 12), b = R(2, 9), c = R(2, 9); const form = pick(['a+b×c', '(a+b)×c', 'a×c−b']);
+      const ans = form === 'a+b×c' ? a + b * c : form === '(a+b)×c' ? (a + b) * c : a * c - b; const str = form.replace('a', a).replace('b', b).replace('c', c);
+      return Q({ prompt: `Calculate <b>${str}</b>`, type: 'input', answer: String(ans), mis: form === 'a+b×c' ? { [String((a + b) * c)]: 'Works left to right instead of doing × first' } : {},
+        explain: [`Order of operations: brackets first, then × and ÷, then + and −.`, form === 'a+b×c' ? `${b} × ${c} = ${b * c} first.` : form === '(a+b)×c' ? `Brackets first: ${a} + ${b} = ${a + b}.` : `${a} × ${c} = ${a * c} first.`, `Then finish: <b>${ans}</b>.`], target: 35 });
+    }
   }
 ];
 

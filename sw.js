@@ -1,5 +1,5 @@
 // Offline-first service worker: the whole app works without a connection once installed.
-const CACHE = 'studywise-v11';
+const CACHE = 'studywise-v12';
 const ASSETS = ['./', 'index.html', 'app.html', 'manifest.webmanifest', 'assets/css/styles.css', 'assets/icons/icon.svg', 'assets/icons/icon-192.png',
   'assets/js/app.js', 'assets/js/learner.js', 'assets/js/explain.js', 'assets/js/detail.js', 'assets/js/houses.js', 'assets/js/report.js', 'assets/js/data/skills.js', 'assets/js/api.js', 'assets/js/pricing.js', 'assets/js/util.js', 'assets/js/store.js', 'assets/js/ui.js', 'assets/js/session.js', 'assets/js/kid.js', 'assets/js/parent.js', 'assets/js/tutor.js', 'assets/js/landing.js',
   'assets/js/data/exams.js', 'assets/js/diagrams.js', 'assets/js/boards.js', 'assets/js/trial.js', 'assets/js/admin.js', 'assets/js/adminpage.js', 'assets/js/emails.js', 'assets/js/brand.js', 'assets/js/whiteboard/model.js', 'assets/js/whiteboard/render.js', 'assets/js/whiteboard/board.js', 'assets/js/whiteboard/storage.js', 'assets/js/whiteboard/export.js', 'assets/js/whiteboard/modes.js', 'assets/js/whiteboard/pdf.js', 'assets/js/data/syllabus.js', 'assets/js/gen/maths.js', 'assets/js/gen/english.js', 'assets/js/gen/vr.js', 'assets/js/gen/nvr.js'];

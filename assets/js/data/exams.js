@@ -72,6 +72,14 @@ export const EXAMS = {
     subjects: ['english', 'maths', 'vr', 'nvr'], weights: { english: 25, maths: 25, vr: 25, nvr: 25 }, answerFormat: 'On-screen adaptive multiple choice',
     mock: [{ subject: 'english', n: 8, mins: 7 }, { subject: 'maths', n: 8, mins: 8 }, { subject: 'vr', n: 8, mins: 6 }, { subject: 'nvr', n: 8, mins: 6 }], adaptive: true
   },
+  sats: {
+    name: 'KS2 SATs (Year 6)', board: 'Standards and Testing Agency (national curriculum tests)', type: 'Year 6 national tests',
+    summary: 'Sat by every Year 6 pupil in England in May. Maths: an arithmetic paper (30 minutes) and two reasoning papers (40 minutes each). English: a reading paper (60 minutes), and grammar, punctuation & spelling (a 45-minute questions paper plus a spelling test). Results are scaled scores from 80 to 120: 100 or more meets the expected standard. Writing is assessed by the teacher.',
+    subjects: ['maths', 'english'], weights: { maths: 50, english: 50 }, answerFormat: 'Written answers, some multiple choice',
+    mock: [{ subject: 'maths', n: 12, mins: 10, title: 'Arithmetic (Paper 1)', topics: ['m-arithmetic', 'm-calculation', 'm-fractions', 'm-fdp'] }, { subject: 'maths', n: 8, mins: 12, title: 'Reasoning (Papers 2 & 3)', topics: ['m-problem-solving', 'm-ratio', 'm-measures', 'm-geometry', 'm-area', 'm-statistics', 'm-algebra', 'm-place-value'] },
+      { subject: 'english', n: 6, mins: 12, title: 'Reading', topics: ['e-comprehension', 'e-figurative', 'e-cloze'] }, { subject: 'english', n: 10, mins: 10, title: 'Grammar, punctuation & spelling', topics: ['e-gps', 'e-grammar', 'e-punctuation', 'e-spelling'] }],
+    written: true, sats: true, scale: 'sats', years: [5, 6]
+  },
   independent: {
     name: 'Independent school own papers & scholarships', board: 'Individual schools', type: 'Independent school / scholarship',
     summary: 'Schools set their own English (comprehension and creative writing) and maths papers, often with harder problem solving, plus an interview. Scholarships need the stretch (level 3) questions, an excellent piece of writing and confident interview answers.',

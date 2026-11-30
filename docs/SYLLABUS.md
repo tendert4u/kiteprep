@@ -22,7 +22,9 @@ Measured by:
 - Three consecutive timed mocks at or above the target score
 - Cohort percentile ≥ 75 for the chosen exam
 
-## Topics (38)
+## Topics (40)
+
+Two topics were added for the **KS2 SATs** track; they are also useful for the 11+: **Arithmetic (SATs Paper 1)** (long multiplication and division, fractions × and ÷, decimals, percentages, order of operations) and **Grammar terms (SATs GPS)** (active/passive, subjunctive, relative clauses, tenses, sentence types, modal verbs, fronted adverbials, prefixes).
 
 A topic is **ticked complete** when the pupil has answered at least 12 questions and has a recent (last 15, recency-weighted) accuracy of 80% or more. Medals: Gold ≥ 95%, Silver ≥ 88%, Bronze otherwise.
 
@@ -88,6 +90,7 @@ A topic is **ticked complete** when the pupil has answered at least 12 questions
 
 | Exam | Provider | Subjects | Weighting | Format | Mock |
 |---|---|---|---|---|---|
+| KS2 SATs (Year 6) | Standards and Testing Agency | Maths, English | Maths 50%, English 50% | Written answers; papers: Arithmetic, Reasoning, Reading, Grammar/punctuation/spelling | 36 Q / 44 min; scaled score 80–120 (100 = expected standard) |
 | All-Rounder (not decided yet) | Studywise blended | Maths, English, VR, NVR | Maths 30%, English 30%, VR 20%, NVR 20% | Mixed: multiple choice and written answers | 30 Q / 27 min |
 | Kent Test | GL Assessment (for Kent County Council) | English, Maths, VR, NVR | English 25%, Maths 25%, VR 25%, NVR 25% | Multiple choice (separate answer sheet) | 32 Q / 28 min |
 | Buckinghamshire Secondary Transfer Test | GL Assessment (for The Buckinghamshire Grammar Schools) | VR, English, Maths, NVR | VR 35%, English 15%, Maths 25%, NVR 25% | Multiple choice | 32 Q / 28 min |

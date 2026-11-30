@@ -1,7 +1,8 @@
 // Learner model tests: mastery tracking, stages, misconceptions, recommendations, diagnostic and planner.
 import assert from 'node:assert/strict';
 import * as L from '../assets/js/learner.js';
-import { question, TOPICS } from '../assets/js/data/syllabus.js';
+import { question, TOPICS, SYLLABUS } from '../assets/js/data/syllabus.js';
+const SYLLABUS_MATHS_N = SYLLABUS.maths.filter(t => !t.writing).length;
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
 const kid = (exams = ['kent'], year = 4) => ({ id: 'c_t', name: 'T', year, exams, progress: {}, log: [], mocks: [], dailyMins: 30 });
@@ -41,11 +42,11 @@ const recs = L.recommend(c, 8); ok(recs.some(r => r.kind === 'learn' && r.topic 
 
 // diagnostic
 c = kid(); ok(L.recommend(c)[0].kind === 'diagnostic', 'first recommendation is the diagnostic');
-L.startDiagnostic(c); const items = L.diagnosticItems(c, 'maths'); ok(items.length === 24, '2 diagnostic questions per maths topic');
+L.startDiagnostic(c); const items = L.diagnosticItems(c, 'maths'); ok(items.length === 2 * SYLLABUS_MATHS_N, '2 diagnostic questions per maths topic');
 const res = { answers: [], correct: 0, total: 0 };
 for (const it of items) { const qq = question(it.topic, 2); const corr = TOPICS[it.topic].order % 2 === 0; L.observe(c, qq, { correct: corr, mode: 'diagnostic' }); res.answers.push({ q: qq, correct: corr, secs: 30 }); res.total++; res.correct += corr; }
 L.finishDiagnosticPart(c, 'maths', res); const sum = L.diagnosticSummary(c);
-ok(sum.subjects.maths.strengths.length === 6 && sum.subjects.maths.gaps.length === 6, 'diagnostic summary splits strengths and gaps');
+ok(sum.subjects.maths.strengths.length + sum.subjects.maths.gaps.length === SYLLABUS_MATHS_N && sum.subjects.maths.strengths.length >= 6 && sum.subjects.maths.gaps.length >= 6, 'diagnostic summary splits strengths and gaps');
 ok(!sum.done && L.recommend(c)[0].title === 'Finish your check-up', 'unfinished parts are recommended');
 
 // readiness, history and planner
@@ -85,4 +86,13 @@ ok(g.label === 'end of Year 5' && gd.getMonth() === 6 && gd.getDate() === 31 && 
 const p3 = L.buildPlan(y3, { minsPerDay: 40 }); const day = p3.weeks[0].sessions.find(x => x.items.some(i => i.topic));
 ok(p3.goal === 'end of Year 5' && p3.phases.find(x => x.key === 'exam').weeks <= 12, 'long plan: exam technique only in the last 12 weeks');
 ok(day.items.filter(i => i.topic && i.kind !== 'review').length >= 2 && day.items.at(-1).kind === 'revision', '30–45 min of lessons, then 15 min of revision each day');
+// KS2 SATs: its own scale (80–120, 100 = expected standard), a May exam date and a 50/50 maths-English profile
+const sats = kid(['sats'], 6); const S = L.scaleFor(sats);
+ok(S.key === 'sats' && S.target === 100 && L.toScore(sats, 50) === 100 && L.toScore(sats, 0) === 80 && L.toScore(sats, 100) === 120, 'SATs scaled scores: 80 to 120, 50% readiness = 100');
+ok(L.scaleFor(kid(['kent'], 5)).key === 'elevenplus' && L.scaleFor(kid(['kent', 'sats'], 5)).key === 'elevenplus', '11+ scale while an 11+ is still a target');
+const sd = L.satsDate(sats); ok(sd.getMonth() === 4 && sd.getDay() === 1 && sd.getDate() >= 8 && sd.getDate() <= 14, `SATs week: second Monday of May (${sd.toDateString()})`);
+const g6 = L.goalInfo(sats); ok(/KS2 SATs/.test(g6.label) && g6.date === sd.getTime(), 'Year 6 SATs goal is SATs week');
+ok(L.satsDate(kid(['sats'], 5)).getFullYear() === sd.getFullYear() + 1, 'a Year 5 child sits SATs a year later');
+ok(L.readinessModel(sats).target === 100 && L.readinessModel(sats).scale.key === 'sats', 'SATs readiness targets the expected standard');
+ok(L.diagnosticItems(sats, 'maths').some(i => i.topic === 'm-arithmetic') && L.diagnosticItems(sats, 'english').some(i => i.topic === 'e-gps'), 'SATs check-up includes arithmetic and grammar terms');
 console.log(`\n${passed} learner-model checks passed`);

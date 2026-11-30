@@ -1,6 +1,8 @@
 // Subtopic (skill) names and the prerequisite map used to find root-cause gaps and order learning.
 export const SUBTOPICS = {
   'm-place-value': { value: 'Digit values', round: 'Rounding whole numbers', decimal: 'Rounding decimals' },
+  'm-arithmetic': { longmult: 'Long multiplication', longdiv: 'Long division', fracmul: 'Multiplying fractions', fracdiv: 'Dividing fractions', decimal: 'Decimal calculation', percent: 'Percentages', order: 'Order of operations' },
+  'e-gps': { passive: 'Active & passive', subjunctive: 'Subjunctive', relative: 'Relative clauses', tense: 'Tenses', type: 'Sentence types', modal: 'Modal verbs', fronted: 'Fronted adverbials', prefix: 'Prefixes' },
   'm-calculation': { add: 'Addition', subtract: 'Subtraction', multiply: 'Multiplication', divide: 'Division' },
   'm-factors': { prime: 'Prime numbers', hcf: 'Highest common factor', lcm: 'Lowest common multiple', square: 'Squares & cubes' },
   'm-fractions': { of: 'Fractions of amounts', simplify: 'Simplifying fractions', add: 'Adding fractions' },
@@ -25,7 +27,7 @@ export const subName = (topic, sub) => (SUBTOPICS[topic] || {})[sub] || null;
 
 // topic -> topics that should be secure first
 export const PREREQS = {
-  'm-calculation': ['m-place-value'], 'm-factors': ['m-calculation'], 'm-fractions': ['m-factors'], 'm-fdp': ['m-fractions'],
+  'm-calculation': ['m-place-value'], 'm-arithmetic': ['m-calculation', 'm-fractions'], 'e-gps': ['e-grammar'], 'm-factors': ['m-calculation'], 'm-fractions': ['m-factors'], 'm-fdp': ['m-fractions'],
   'm-ratio': ['m-fractions', 'm-calculation'], 'm-algebra': ['m-calculation'], 'm-measures': ['m-calculation'], 'm-geometry': ['m-calculation'],
   'm-area': ['m-calculation'], 'm-statistics': ['m-calculation'], 'm-problem-solving': ['m-calculation', 'm-fractions'],
   'e-antonyms': ['e-synonyms'], 'e-cloze': ['e-synonyms', 'e-grammar'], 'e-comprehension': ['e-cloze'], 'e-figurative': ['e-grammar'], 'e-punctuation': ['e-grammar'],

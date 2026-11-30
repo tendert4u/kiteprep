@@ -28,7 +28,7 @@ export function buildMonthlyReport(c, key = prevMonthKey()) {
   const mastered = Object.entries(c.progress || {}).filter(([, p]) => p.done && p.doneAt >= from && p.doneAt < to).map(([id]) => id);
   const hist = (c.model?.history || []).filter(h => { const t = new Date(h.d).getTime(); return t >= from && t < to; });
   const rStart = hist.length ? hist[0].r : null, rEnd = hist.length ? hist[hist.length - 1].r : null;
-  const toStd = r => Math.round(Math.max(69, Math.min(141, 69 + r * 0.72)));
+  const toStd = r => L.toScore(c, r);
   const hw = (c.homework || []).filter(h => (h.due >= from && h.due < to) || (h.completedAt >= from && h.completedAt < to));
   const hwOnTime = hw.filter(h => h.status === 'done' && h.completedAt <= h.due).length, hwLate = hw.filter(h => h.status === 'done' && h.completedAt > h.due).length, hwOverdue = hw.filter(h => h.status !== 'done' && h.due < Math.min(to, now)).length;
   const mocks = (c.mocks || []).filter(m => m.date >= from && m.date < to);

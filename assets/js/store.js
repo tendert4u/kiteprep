@@ -283,6 +283,8 @@ export function cohortOverall(c) {
   return { pct: p, size: src.live ? src.size : 2400 + Math.floor(r() * 5200), live: src.live, label: pr.name, year: c.year };
 }
 /** Estimated standardised score (mean 100, SD 15, typical 11+ scale 69–141). */
+/** Estimated KS2 scaled score from a raw percentage: roughly 57% of marks reaches 100 (the expected standard). */
+export const satsScaled = pct => Math.max(80, Math.min(120, Math.round(pct < 57 ? 80 + pct / 57 * 20 : 100 + (pct - 57) / 43 * 20)));
 export const stdScore = pct => Math.max(69, Math.min(141, Math.round(100 + 15 * zFromP(pct / 100))));
 function zFromP(p) { p = Math.min(.995, Math.max(.005, p)); const a = [-39.69683, 220.9461, -275.9285, 138.3578, -30.66480, 2.506628], b = [-54.47610, 161.5858, -155.6990, 66.80131, -13.28068]; const q = p - .5, r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
 
@@ -312,11 +314,13 @@ export function saveMock(c, m) {
   const pct = Math.round(m.correct / m.total * 100); const rnd = seeded(profile(c).ids.join('+') + c.year + 'mock');
   const rm = cohortCache[c.id]?.data?.mock; const useReal = rm && rm.n >= 20;
   const cohortMean = useReal ? rm.mean : 58 + rnd() * 10; const sd = useReal ? rm.sd : 15; const cp = Math.round(ncdf((pct - cohortMean) / sd) * 100);
-  const rec = { id: uid('mock_'), date: Date.now(), ...m, pct, std: stdScore(cp), cohortPct: cp, liveCohort: !!useReal };
+  // SATs mocks: an estimated scaled score (80–120) from the raw percentage; the real conversion table changes every year.
+  const sats = m.exam === 'sats'; const std = sats ? satsScaled(pct) : stdScore(cp);
+  const rec = { id: uid('mock_'), date: Date.now(), ...m, pct, std, scale: sats ? 'sats' : 'elevenplus', cohortPct: cp, liveCohort: !!useReal };
   if (MODE === 'server') outbox.mocks.push({ id: rec.id, childId: c.id, exam: m.exam, correct: m.correct, total: m.total, seconds: Math.round(m.seconds) });
   c.mocks.unshift(rec); earn(c, 150, `Mock exam: ${m.examName}`, 15);
   // Certificates are earned: a mock certificate needs at least 50%.
-  const cert = pct >= 50 ? award(c, { type: 'mock', title: `${m.examName} mock exam`, detail: `Scored ${m.correct}/${m.total} (${pct}%) — estimated standardised score ${rec.std}.`, medal: pct >= 85 ? 'Gold' : pct >= 70 ? 'Silver' : 'Bronze' }) : null;
+  const cert = pct >= 50 ? award(c, { type: 'mock', title: `${m.examName} mock exam`, detail: `Scored ${m.correct}/${m.total} (${pct}%) — estimated ${sats ? 'scaled' : 'standardised'} score ${rec.std}${sats ? (rec.std >= 100 ? ' (expected standard met)' : ' (working towards the expected standard)') : ''}.`, medal: pct >= 85 ? 'Gold' : pct >= 70 ? 'Silver' : 'Bronze' }) : null;
   checkBadges(c, []); persist(); return { rec, cert };
 }
 
@@ -389,6 +393,7 @@ export async function seedDemo() {
   if (MODE === 'local') f.invoices.push({ id: 'INV-1001', date: Date.now() - 165 * DAY, amount: quote('family', 'yearly', 1, ['writing']).total, desc: 'Family plan (yearly) + 1 sibling + add-ons', method: 'Visa •••• 4242', status: 'Paid' });
   const a = addChild({ name: 'Maya', year: 5, avatar: '🦊', pin: '1234', exams: ['kent'], schools: ['Tonbridge Grammar School'] });
   const b = addChild({ name: 'Leo', year: 4, avatar: '🐼', pin: '', exams: ['universal'], schools: [] });
+  const z = addChild({ name: 'Zara', year: 6, avatar: '🦉', pin: '', exams: ['sats'], schools: [] });
   const sim = (c, skill, days) => {
     for (const s of profile(c).subjects) for (const t of SYLLABUS[s]) { if (t.writing) continue; const n = R(0, 3) ? R(8, 28) : 0; const sk = skill + R(-15, 12) / 100;
       const subs = Object.keys(SUBTOPICS[t.id] || { core: 1 });
@@ -402,7 +407,8 @@ export async function seedDemo() {
     c.ledger.sort((x, y) => x.d < y.d ? -1 : 1); earn(c, -Math.min(c.coins - 300, 650), 'Shop: Galaxy background, Crown', 0, L.dayKey(Date.now() - 3 * DAY)); c.streak = R(2, 9); c.lastDay = new Date(Date.now() - DAY).toDateString();
     checkBadges(c, []);
   };
-  sim(a, .82, 40); sim(b, .7, 20);
+  sim(a, .82, 40); sim(b, .7, 20); sim(z, .66, 25);
+  saveMock(z, { exam: 'sats', examName: EXAMS.sats.name, correct: 21, total: 36, seconds: 2500, sections: [] });
   // Maya: completed check-up 6 weeks ago (baseline lower than now), daily readiness history, a misconception, exam date and plan
   const d0 = L.startDiagnostic(a); d0.at = Date.now() - 42 * DAY; d0.completedAt = d0.at + 3 * DAY; d0.done = true;
   for (const s of Object.keys(d0.parts)) d0.parts[s] = { done: true, at: d0.at, correct: R(8, 14), total: 20, speed: 1.1, topics: {} };

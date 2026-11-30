@@ -72,12 +72,11 @@ export const EFFORT_LEVELS = [
   { key: 'intensive', name: 'Intensive', days: 7, mins: 45, extra: 60, text: 'every day for 45 minutes, plus a weekly timed mock' }
 ].map(e => ({ ...e, hours: Math.round((e.days * e.mins + e.extra) / 60 * 10) / 10 }));
 const K = 0.0037; // readiness model: each hour of focused practice closes this fraction of the remaining gap (scaled by the child's learning rate)
-const stdOf = r => Math.round(clamp(69 + r * 0.72, 69, 141)); const rOfStd = s => (s - 69) / 0.72;
 const label = (v, cuts) => cuts.find(([min]) => v >= min)[1];
 
 /** Build the readiness report. res = readiness test result from the session runner; trial = trialInfo(). */
 export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
-  const start = trial.start; const pr = profile(c); const E = L.expectedLevel(c); const daysSoFar = clamp(Math.floor((sod(now) - start) / DAY) + 1, 1, TRIAL_DAYS);
+  const start = trial.start; const pr = profile(c); const SC = L.scaleFor(c); const stdOf = r => Math.round(clamp(SC.min + r * SC.k, SC.min, SC.max)); const rOfStd = s => (s - SC.min) / SC.k; const EW = SC.exam; const E = L.expectedLevel(c); const daysSoFar = clamp(Math.floor((sod(now) - start) / DAY) + 1, 1, TRIAL_DAYS);
   /* 1. Academic ability (the test) */
   // No test taken before the trial ended? Use the practice answers from the trial instead (flagged in the report).
   const noTest = !res || !(res.answers || []).length;
@@ -142,14 +141,14 @@ export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
   const lvl = currentStd >= target + 5 ? 5 : observed.meets && obsHours >= 1 ? 4 : required && ['light', 'steady'].includes(required.key) ? 3 : required ? 2 : 1;
   const level = READINESS_LEVELS.find(x => x.lvl === lvl);
   const plan = required || scenarios[scenarios.length - 1];
-  const verdict = lvl >= 4 ? `On course to be 11+ ready by ${rm.goalShort || monthYear(rm.examDate)}.` : lvl === 3 ? `On course to be 11+ ready by ${rm.goalShort || monthYear(rm.examDate)} with ${plan.name.toLowerCase()} effort.` : lvl === 2 ? `Can be 11+ ready by ${rm.goalShort || monthYear(rm.examDate)}, but only with ${plan.name.toLowerCase()} effort from now.` : `Not yet on course to reach the pass standard by ${rm.goalShort || monthYear(rm.examDate)}.`;
+  const verdict = lvl >= 4 ? `On course to be ${EW} ready by ${rm.goalShort || monthYear(rm.examDate)}.` : lvl === 3 ? `On course to be ${EW} ready by ${rm.goalShort || monthYear(rm.examDate)} with ${plan.name.toLowerCase()} effort.` : lvl === 2 ? `Can be ${EW} ready by ${rm.goalShort || monthYear(rm.examDate)}, but only with ${plan.name.toLowerCase()} effort from now.` : `Not yet on course to reach the ${SC.passName} by ${rm.goalShort || monthYear(rm.examDate)}.`;
   /* 7. Journey planner */
   const nMs = clamp(Math.ceil(weeks / 10), 2, 6); const milestones = [];
   for (let i = 1; i <= nMs; i++) { const w = weeks * i / nMs; const p = project(plan.hours, w); milestones.push({ date: now + w * 7 * DAY, std: p.std, readiness: p.r, meets: p.std >= target, label: i === nMs ? 'Exam' : `Checkpoint ${i}` }); }
   let phases = []; try { phases = (L.buildPlan(c, { daysPerWeek: plan.days, minsPerDay: plan.mins }).phases || []).map(p => ({ label: p.label, goal: p.goal, from: p.from, to: p.to, weeks: p.weeks })); } catch (e) { /* plan unavailable */ }
   const focus = [...new Set(L.gaps(c, { limit: 8 }).map(g => g.name ? `${TOPICS[g.topic].title} (${g.name})` : TOPICS[g.topic].title))].slice(0, 4);
   return {
-    v: 1, at: now, noTest, child: { name: c.name, year: c.year }, exam: pr.name, goal: rm.goalLabel, examDate: rm.examDate, weeks: Math.round(weeks), target,
+    v: 1, at: now, noTest, examWord: EW, scale: { key: SC.key, name: SC.name, passName: SC.passName, note: SC.note }, child: { name: c.name, year: c.year }, exam: pr.name, goal: rm.goalLabel, examDate: rm.examDate, weeks: Math.round(weeks), target,
     test: { score, correct: ans.filter(a => a.correct).length, total: ans.length, minutes: Math.round((res.seconds || 0) / 60), subjects },
     ability: { band, text: ABILITY[band], belowTopics: below.length },
     confidence: { index: confIndex, calibration: calib, accSure, accUnsure, rated: rated.length },
@@ -184,7 +183,7 @@ export function renderTrialReportHTML(r0, { parentName = '', appUrl = '' } = {})
   <div style="background:${C.brand};color:#ffffff;padding:20px 24px"><div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85">Studywise 3-day trial · readiness report</div><div style="font-size:24px;font-weight:800;margin-top:4px">${name} · Year ${r.child.year}</div><div style="font-size:14px;opacity:.9">${esc(r.exam)} · ${esc(r.goal || '')}${r.examDate ? ` (${fmtDate(r.examDate)})` : ''}</div></div>
   <div style="padding:20px 24px">
     ${parentName ? p(`Dear ${esc(parentName.split(' ')[0])},`) : ''}
-    ${p(r.noTest ? `${name}'s 3-day trial has ended before the day-3 readiness test was taken, so this report uses the check-up and everything ${name} practised during the trial. It is less precise than a report with the test: the test can still be taken once you choose a plan.` : `${name} has finished the 3-day trial: two days of lessons and practice, then revision and a readiness test. Here is what we found, and what it will take to be ready for the 11+.`)}
+    ${p(r.noTest ? `${name}'s 3-day trial has ended before the day-3 readiness test was taken, so this report uses the check-up and everything ${name} practised during the trial. It is less precise than a report with the test: the test can still be taken once you choose a plan.` : `${name} has finished the 3-day trial: two days of lessons and practice, then revision and a readiness test. Here is what we found, and what it will take to be ready for the ${esc(r.examWord || '11+')}.`)}
     ${box(`<div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em">Readiness level</div><div style="font-size:22px;font-weight:800;color:${lv.colour}">Level ${lv.lvl}: ${esc(lv.name)}</div><div style="font-size:14px;margin-top:4px">${esc(r.verdict)}</div><div style="font-size:13px;color:${C.muted};margin-top:4px">${esc(lv.text)}</div>`, '#F8FAFF')}
     <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${kpi(r.test.score + '%', r.noTest ? 'Practice accuracy' : 'Readiness test', r.noTest ? `${r.test.total} trial answers` : `${r.test.correct}/${r.test.total} in ${r.test.minutes} min`)}${kpi(r.readiness.currentStd, 'Predicted score now', `pass target ${r.target}`)}${kpi(r.readiness.now + '%', 'Exam readiness', 'syllabus secure + test')}${kpi(r.confidence.index != null ? r.confidence.index + '%' : '—', 'Confidence')}</tr></table>
     ${h2('📚 Academic level and ability')}${p(`<b>${esc(r.ability.text)}.</b> The test was set at ${name}'s year-group standard, mixing topics taught in the trial with ones not yet taught.`)}
@@ -202,14 +201,14 @@ export function renderTrialReportHTML(r0, { parentName = '', appUrl = '' } = {})
     <table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid ${C.line};border-radius:10px"><tr style="background:${C.soft}"><th style="padding:6px 8px;font-size:12px;text-align:left">Effort</th><th style="padding:6px 8px;font-size:12px;text-align:left">What it means</th><th style="padding:6px 8px;font-size:12px;text-align:right">Predicted</th><th></th></tr>${effortRows}</table>
     ${p(r.effort.required ? `<b>Recommended: ${esc(r.effort.scenarios.find(s => s.key === r.effort.plan).name)} effort</b>, ${esc(r.effort.scenarios.find(s => s.key === r.effort.plan).text)}.` : `<b>Even intensive effort is not predicted to reach ${r.target} by the exam.</b> We recommend intensive effort on the building blocks, then reviewing the target after the first month.`)}
     ${h2('🎯 Readiness levels')}<table role="presentation" style="width:100%;border-collapse:collapse">${levels}</table>
-    ${h2('🗺️ Journey to 11+ readiness')}<table role="presentation" style="width:100%;border-collapse:collapse">${r.journey.milestones.map(m => `<tr><td style="padding:5px 0;font-size:13px;color:${C.muted};width:130px">${fmtDate(m.date)}</td><td style="padding:5px 0;font-size:14px"><b>${esc(m.label)}</b>: aim for a predicted score of <b>${m.std}</b>${m.meets ? ' ✅' : ''}</td></tr>`).join('')}</table>
+    ${h2(`🗺️ Journey to ${esc(r.examWord || '11+')} readiness`)}<table role="presentation" style="width:100%;border-collapse:collapse">${r.journey.milestones.map(m => `<tr><td style="padding:5px 0;font-size:13px;color:${C.muted};width:130px">${fmtDate(m.date)}</td><td style="padding:5px 0;font-size:14px"><b>${esc(m.label)}</b>: aim for a predicted score of <b>${m.std}</b>${m.meets ? ' ✅' : ''}</td></tr>`).join('')}</table>
     ${r.journey.phases.length ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:6px">${r.journey.phases.map(ph => `<tr><td style="padding:5px 10px 5px 0;font-size:13px;font-weight:800;white-space:nowrap;vertical-align:top">${esc(ph.label)}</td><td style="padding:5px 0;font-size:13px;color:${C.muted}">${esc(ph.goal)} (${ph.weeks} week${ph.weeks === 1 ? '' : 's'})</td></tr>`).join('')}</table>` : ''}
     ${r.journey.focus.length ? p(`<b>First focus:</b> ${r.journey.focus.map(esc).join(', ')}.`) : ''}
     ${appUrl ? `<p style="margin:20px 0 6px"><a href="${esc(appUrl)}" style="display:inline-block;background:${C.brand};color:#fff;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px">Continue ${name}'s journey</a></p>` : ''}
-    <p style="font-size:12px;color:${C.muted};margin-top:18px;line-height:1.5">Predictions are estimates from three days of learning and become more accurate every week. Scores use a standardised scale (average 100); pass marks vary by area and school.</p>
+    <p style="font-size:12px;color:${C.muted};margin-top:18px;line-height:1.5">Predictions are estimates from three days of learning and become more accurate every week. ${esc(r.scale?.note || 'Scores use a standardised scale (average 100); pass marks vary by area and school.')}</p>
   </div></div>`;
 }
-export const trialReportSubject = r => `${r.child.name}'s 11+ readiness report: Level ${r.level.lvl}, ${r.level.name}`;
+export const trialReportSubject = r => `${r.child.name}'s ${r.examWord || '11+'} readiness report: Level ${r.level.lvl}, ${r.level.name}`;
 
 /* ---------- end-of-day summaries (day 1 email + parent dashboard) ---------- */
 export function buildDaySummary(c, day, trial) {
