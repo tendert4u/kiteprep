@@ -91,29 +91,45 @@ export const EXAMS = {
 // A starter directory. Parents can also type any school and pick its exam.
 export const SCHOOLS = [
   { name: 'Any Kent grammar school', exam: 'kent', area: 'Kent' },
-  { name: 'Tonbridge Grammar School', exam: 'kent', area: 'Kent' },
-  { name: 'The Judd School', exam: 'kent', area: 'Kent' },
-  { name: 'Dartford Grammar School', exam: 'kent', area: 'Kent' },
-  { name: 'Invicta Grammar School', exam: 'kent', area: 'Kent' },
+  { name: 'Tonbridge Grammar School', exam: 'kent', area: 'Kent', intake: 'Girls', address: 'Deakin Leas, Tonbridge, Kent, TN9 2JR', phone: '01732 365125', web: 'https://www.tgs.kent.sch.uk', email: 'office@tgs.kent.sch.uk' },
+  { name: 'The Judd School', exam: 'kent', area: 'Kent', intake: 'Boys', address: 'Brook Street, Tonbridge, Kent, TN9 2PN', phone: '01732 770880', web: 'https://judd.online' },
+  { name: 'Dartford Grammar School', exam: 'kent', area: 'Kent', intake: 'Boys', address: 'West Hill, Dartford, Kent, DA1 2HW', phone: '01322 223039', web: 'https://www.dartfordgrammarschool.org.uk' },
+  { name: 'Invicta Grammar School', exam: 'kent', area: 'Kent', intake: 'Girls', address: 'Huntsman Lane, Maidstone, Kent, ME14 5DS', phone: '01622 755856', web: 'https://invicta.viat.org.uk', email: 'office@invicta.viat.org.uk' },
   { name: 'Any Buckinghamshire grammar school', exam: 'bucks', area: 'Buckinghamshire' },
-  { name: 'Dr Challoner\'s Grammar School', exam: 'bucks', area: 'Buckinghamshire' },
-  { name: 'Royal Grammar School, High Wycombe', exam: 'bucks', area: 'Buckinghamshire' },
-  { name: 'Aylesbury Grammar School', exam: 'bucks', area: 'Buckinghamshire' },
-  { name: 'Colchester Royal Grammar School', exam: 'csse', area: 'Essex' },
-  { name: 'Chelmsford County High School for Girls', exam: 'csse', area: 'Essex' },
-  { name: 'King Edward VI Grammar School, Chelmsford', exam: 'csse', area: 'Essex' },
-  { name: 'Southend High School for Boys', exam: 'csse', area: 'Essex' },
-  { name: 'Westcliff High School for Girls', exam: 'csse', area: 'Essex' },
-  { name: 'Wallington County Grammar School', exam: 'sutton', area: 'Sutton' },
-  { name: 'Sutton Grammar School', exam: 'sutton', area: 'Sutton' },
-  { name: 'Nonsuch High School for Girls', exam: 'sutton', area: 'Sutton' },
-  { name: 'Wilson\'s School', exam: 'sutton', area: 'Sutton' },
+  { name: 'Dr Challoner\'s Grammar School', exam: 'bucks', area: 'Buckinghamshire', intake: 'Boys', address: 'Chesham Road, Amersham, Buckinghamshire, HP6 5HA', phone: '01494 787500', web: 'https://www.challoners.com' },
+  { name: 'Royal Grammar School, High Wycombe', exam: 'bucks', area: 'Buckinghamshire', intake: 'Boys', address: 'Amersham Road, High Wycombe, Buckinghamshire, HP13 6QT', phone: '01494 524955', web: 'https://www.rgshw.com', email: 'admin@rgshw.com' },
+  { name: 'Aylesbury Grammar School', exam: 'bucks', area: 'Buckinghamshire', intake: 'Boys', address: 'Walton Road, Aylesbury, Buckinghamshire, HP21 7RP', phone: '01296 484545', web: 'https://www.ags.bucks.sch.uk', email: 'office@ags.bucks.sch.uk' },
+  { name: 'Colchester Royal Grammar School', exam: 'csse', area: 'Essex', intake: 'Boys', address: '6 Lexden Road, Colchester, Essex, CO3 3ND', phone: '01206 509100', web: 'https://www.crgs.co.uk' },
+  { name: 'Chelmsford County High School for Girls', exam: 'csse', area: 'Essex', intake: 'Girls', address: 'Broomfield Road, Chelmsford, Essex, CM1 1RW', phone: '01245 352592', web: 'https://www.cchs.co.uk', email: 'office@cchs.co.uk' },
+  { name: 'King Edward VI Grammar School, Chelmsford', exam: 'csse', area: 'Essex', intake: 'Boys', address: 'Broomfield Road, Chelmsford, Essex, CM1 3SX', phone: '01245 353510', web: 'https://www.kegs.org.uk', email: 'office@kegs.org.uk' },
+  { name: 'Southend High School for Boys', exam: 'csse', area: 'Essex', intake: 'Boys', address: 'Prittlewell Chase, Southend-on-Sea, Essex, SS0 0RG', phone: '01702 606200', web: 'https://www.shsb.org.uk' },
+  { name: 'Westcliff High School for Girls', exam: 'csse', area: 'Essex', intake: 'Girls', address: 'Kenilworth Gardens, Westcliff-on-Sea, Essex, SS0 0BS', phone: '01702 476026', web: 'https://www.whsg.info' },
+  { name: 'Wallington County Grammar School', exam: 'sutton', area: 'Sutton', intake: 'Boys', address: 'Croydon Road, Wallington, Surrey, SM6 7PH', phone: '020 8647 2235', web: 'https://www.wcgs-sutton.co.uk' },
+  { name: 'Sutton Grammar School', exam: 'sutton', area: 'Sutton', intake: 'Boys', address: 'Manor Lane, Sutton, Surrey, SM1 4AS', phone: '020 8642 3821', web: 'https://www.suttongrammar.sutton.sch.uk' },
+  { name: 'Nonsuch High School for Girls', exam: 'sutton', area: 'Sutton', intake: 'Girls', address: 'Ewell Road, Cheam, Sutton, Surrey, SM3 8AB', phone: '020 8394 3400', web: 'https://www.nonsuchschool.org' },
+  { name: 'Wilson\'s School', exam: 'sutton', area: 'Sutton', intake: 'Boys', address: 'Mollison Drive, Wallington, Surrey, SM6 9JW', phone: '020 8773 2931', web: 'https://www.wilsons.school', email: 'office@wilsonsschool.sutton.sch.uk' },
   { name: 'Other grammar school (GL Assessment area)', exam: 'gl', area: 'Various' },
   { name: 'Grammar school using FSCE tests', exam: 'fsce', area: 'Various' },
   { name: 'Independent school (ISEB Common Pre-Test)', exam: 'iseb', area: 'Independent' },
   { name: 'Independent school (own papers / scholarship)', exam: 'independent', area: 'Independent' },
   { name: 'School using Cambridge / CEM-style test', exam: 'cem', area: 'Various' }
 ];
+// Contact details: from the Department for Education's Get Information About Schools register and the schools' own websites (checked November 2026).
+export const SCHOOLS_CHECKED = 'November 2026';
+/** What to tell parents about each exam's schools, especially when there's no fixed list. */
+export const SCHOOL_NOTES = {
+  kent: 'Every state grammar school in Kent uses the Kent Test. Some of them are listed below; Kent County Council publishes the full list.',
+  bucks: 'Every state grammar school in Buckinghamshire uses the Secondary Transfer Test. Some of them are listed below.',
+  csse: 'The Consortium of Selective Schools in Essex (CSSE) sets the test for these grammar schools.',
+  sutton: 'The Sutton grammar schools share the Selective Eligibility Test (SET) as their first stage.',
+  gl: 'Many grammar school areas use GL Assessment tests, but each area chooses its subjects. Your local authority\'s admissions page lists your local grammar schools and their test.',
+  fsce: 'Some grammar schools and consortia commission FSCE tests. Check each school\'s admissions policy.',
+  cem: 'A few schools still use Cambridge-style assessments. Check each school\'s admissions policy.',
+  iseb: 'Many independent senior schools use the ISEB Common Pre-Test. The school you apply to books it for your child.',
+  independent: 'Independent schools set their own papers and interviews. Each school publishes its own registration deadline.',
+  universal: 'Not chosen schools yet? The All-Rounder plan prepares your child for any of the tests on this page, so you can decide later.',
+  sats: 'Every Year 6 pupil at a state primary school in England sits the KS2 SATs at their own school in May.'
+};
 
 /** Merge several target exams into one study profile (union of subjects, averaged weights). */
 export function profileFor(examIds) {
