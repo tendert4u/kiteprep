@@ -141,3 +141,5 @@ export const ENGLISH = [
 ];
 export const pickPassage = () => pick(PASSAGES);
 export const _sample = sample;
+// For the content-review spreadsheet (scripts/export-review.mjs).
+export const _EN_BANKS = { SYN, ANT, SPELL, CLOZE, WORDCLASS, FIG, PUNCT, GPS, WORD_LV };

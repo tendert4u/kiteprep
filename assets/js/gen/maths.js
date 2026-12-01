@@ -30,7 +30,7 @@ export const MATHS = [
           explain: [`Count the columns from the right: ones, tens, hundreds, thousands…`, `The ${d} is in the <b>${NAMES[place]}</b> column.`, `So it is worth ${d} × ${fmt(10 ** place)} = <b>${fmt(val)}</b>.`], target: 30 });
       }
       if (t === 'round') {
-        const n = R(10000, 999999); const to = pick([10, 100, 1000, 10000]);
+        const to = pick([10, 100, 1000, 10000]); let n = R(10000, 999999); if (n % to === 0) n += R(1, to - 1); // never a number that is already rounded
         const ans = Math.round(n / to) * to; const down = Math.floor(n / to) * to;
         const nb = Math.floor(n % to / (to / 10));
         return Q({ diagram: { type: 'nl-round', v: n, lo: down, hi: down + to, ans, vl: fmt(n), lol: fmt(down), hil: fmt(down + to) }, prompt: `Round <b>${fmt(n)}</b> to the nearest <b>${fmt(to)}</b>.`,

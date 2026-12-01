@@ -2,7 +2,7 @@
 
 This plan fixes every problem in the December audit. Part A is already done in the code. Part B is the four weeks of work that only you (and people you hire) can do. Part C says what to charge, and what to leave until after launch.
 
-**The honest position:** the platform is now a credible £24.99–£34.99 product in its features and its account, legal and data basics. What still decides whether parents stay past the first month is **content quality checked by a real teacher**, **reliable emails and payments**, and **a small beta group before the public launch**. Those are weeks 1–3 below.
+**The honest position:** the platform is now a credible £24.99–£34.99 product in its features and its account, legal and data basics. What still decides whether parents stay past the first month is **content quality checked by an experienced 11+ professional** (you), **reliable emails and payments**, and **a small beta group before the public launch**. Those are weeks 1–3 below.
 
 ---
 
@@ -35,9 +35,9 @@ Tests: 15,600 generated questions, 585 content checks, 27,000 diagram renders, 1
 
 ## Part B: the four weeks (what you need to do)
 
-Owners: **You** = the founder. **Teacher** = a qualified, DBS-checked KS2/11+ teacher you hire for about 6–8 days (about £250–£350 a day). **Solicitor** = a UK data-protection and consumer-law solicitor (fixed fee about £800–£1,500 for a review of drafted documents).
+Owners: **You** = the founder and an experienced 11+ tutor, who also reviews the content. **Y6 teacher** = a Year 6 teacher who marks SATs, for half a day on the SATs grammar items only (about £150). **Second tutor** = a fellow tutor who spot-checks 10% of your review (a few hours, or a favour). **Solicitor** = a UK data-protection and consumer-law solicitor (fixed fee about £800–£1,500 for a review of drafted documents).
 
-Book the teacher and solicitor **this week**: both get hard to find from 18 December.
+Book the solicitor and the Year 6 teacher **this week**: both get hard to find from 18 December. Block **4 days of your own time in week 2** for the review.
 
 ### Week 1 (1–7 December): company, legal and money
 
@@ -57,10 +57,10 @@ Book the teacher and solicitor **this week**: both get hard to find from 18 Dece
 
 | # | Step | Owner | Done when |
 |---|---|---|---|
-| 2.1 | Give the teacher the demo login and a spreadsheet export of every bank (`assets/js/data/bank-english.js`, `bank-vr.js` and the base banks in `gen/`). They review **every** English and VR item, and **20 generated questions per maths topic**, marking anything wrong, ambiguous or off-level | Teacher (3 days) | Review sheet returned |
-| 2.2 | Fix everything the teacher flags (send the sheet to a developer or back to Claude: each item is one line of data). `npm test` must stay green | You / developer | All flags closed |
-| 2.3 | Teacher writes **10 more comprehension passages** (the most valuable content in the 11+ English paper), 7–8 questions each, in the format in `bank-english.js`. Aim for 2 classic-literature extracts (out of copyright, e.g. *The Secret Garden*, *Treasure Island*), 2 poems and 2 non-fiction pieces | Teacher (2 days) | 23 passages, 160+ questions |
-| 2.4 | Teacher checks the **lesson explanations and Pip scripts** for the 13 maths topics and the trial readiness report wording | Teacher (1 day) | Signed off |
+| 2.1 | **Review the content yourself** with `docs/review/Studywise-content-review.xlsx`: 841 rows across 8 tabs (every English, SATs grammar and verbal reasoning item, all 13 passages and their 86 questions, and examples of every maths pattern). Pick OK / Fix / Remove in each row and write corrections in the yellow column; the "Start here" tab tracks progress. Check NVR in the app and note issues on "General notes" | You (about 10 hours) | Every row has a verdict |
+| 2.2 | Send the finished spreadsheet back to Claude (or a developer). Every Fix and Remove is applied, then the 585 content checks and all tests are run again | You / Claude | All flags closed, `npm test` green |
+| 2.3 | **Second opinions:** the Year 6 teacher checks the "SATs grammar" tab against the national curriculum terms; a second tutor spot-checks about 80 random rows (filter by verdict "OK") | Y6 teacher (½ day), second tutor (a few hours) | Both signed off |
+| 2.4 | Write **10 more comprehension passages** (the most valuable content in the 11+ English paper), 7–8 questions each, in the format in `bank-english.js`, or ask Claude to draft them for you to edit. Aim for 2 classic-literature extracts (out of copyright, e.g. *The Secret Garden*, *Treasure Island*), 2 poems and 2 non-fiction pieces. Also check the lesson explanations and the readiness report wording | You (1–2 days) | 23 passages, 160+ questions |
 | 2.5 | **Pip's voice:** record or license a voice for the lesson scripts (Fiverr or Voices.com, about £150–£400 for a child-friendly UK voice), or accept the device voice for launch and say so | You | Decision made; audio in, if chosen |
 | 2.6 | Confirm the 2027 key dates you can (the Kent registration window, and SATs week, expected from Monday 10 May 2027: confirm it on gov.uk) and mark them confirmed in `assets/js/dates.js` | You | Dates checked against official pages |
 
@@ -115,8 +115,12 @@ Don't go above £34.99 until the live add-ons (tutors, writing marking) exist an
 
 | Risk | Mitigation |
 |---|---|
-| Teacher or solicitor unavailable over Christmas | Book both by 5 December; launch on 1 January even if the passage count is 13 rather than 23 |
+| Not enough time for the review in December | Do Vocabulary, Comprehension and Maths first (what children see most); launch on 1 January even if the passage count is 13 rather than 23. Book the solicitor and Year 6 teacher by 5 December |
 | An email provider problem means reports don't arrive | The domain is verified in week 1; the admin email log shows failures; reports are always on the dashboard too |
-| A wrong answer goes viral in a parent group | Teacher review (2.1), the content tests, and the "Contact us" link for parents to report a question; fix within 24 hours |
+| A wrong answer goes viral in a parent group | Your review and the second opinions (2.1–2.3), the content tests, and the "Contact us" link for parents to report a question; fix within 24 hours |
 | A parent asks "is my child going to pass?" | Everything is worded as an estimate with a range; the terms say clearly there is no guarantee |
 | Server or disk failure | Nightly off-server backups (3.3), a tested restore, and an uptime alert |
+
+## Marketing claims about the review
+
+Say only what is true: "Every question is reviewed by an experienced 11+ tutor, and our SATs grammar is checked by a Year 6 teacher" is accurate once steps 2.1–2.3 are done. Don't say the questions were "written by tutors" or "written by qualified teachers": most were drafted with AI and then reviewed.
