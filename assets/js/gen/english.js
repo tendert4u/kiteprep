@@ -1,6 +1,7 @@
 // 11+ English syllabus — spelling, vocabulary, grammar, punctuation, cloze, comprehension, figurative language, writing
 import { pick, shuffle, mc, sample } from '../util.js';
 import * as BANK from '../data/bank-english.js';
+import { PASSAGES2 } from '../data/bank-passages2.js';
 
 const Q = (o) => Object.assign({ target: 40, sub: 'core' }, o);
 
@@ -71,7 +72,7 @@ const PASSAGES_BASE = [
   }
 ];
 
-export const PASSAGES = [...PASSAGES_BASE.map(x => ({ genre: 'Fiction', level: 2, ...x })), ...BANK.PASSAGES];
+export const PASSAGES = [...PASSAGES_BASE.map(x => ({ genre: 'Fiction', level: 2, ...x })), ...BANK.PASSAGES, ...PASSAGES2];
 const passageFor = level => pick(PASSAGES.filter(x => Math.abs((x.level || 2) - level) <= 1));
 export const WRITING_PROMPTS = [
   { kind: 'Story', title: 'The door that wasn\'t there yesterday', prompt: 'On your way home from school you notice a small green door in a wall you have passed a thousand times. Write the story of what happens when you open it.' },
