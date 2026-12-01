@@ -1,6 +1,7 @@
 // 11+ Maths syllabus — question generators with worked explanations.
 // Every generator returns { prompt, choices?, answer, accept?, explain[], visual?, target }
 import { R, pick, shuffle, fmt, gcd, mc } from '../util.js';
+import { WORD_PROBLEMS, WORD_SHARE } from './maths-words.js';
 
 // SUB carries the subtopic of the question being built (set with S() inside each generator).
 let SUB = 'core'; const S = s => (SUB = s);
@@ -271,4 +272,13 @@ export const MATHS = [
 function fac(n) { const f = []; for (let i = 1; i <= n; i++) if (n % i === 0) f.push(i); return f; }
 function triSvg(a, b) {
   return `<svg viewBox="0 0 220 130" width="220" class="geo" role="img" aria-label="Triangle"><polygon points="20,115 200,115 ${70 + b / 3},18" class="geo-shape"/><text x="38" y="108" class="geo-t">${a}°</text><text x="165" y="108" class="geo-t">${b}°</text><text x="${62 + b / 3}" y="45" class="geo-t">?</text></svg>`;
+}
+
+// Word problems: the same skills in many contexts and wordings (see maths-words.js).
+for (const t of MATHS) {
+  const W = WORD_PROBLEMS[t.id]; if (!W) continue; const base = t.gen;
+  t.gen = function (level = 2) {
+    if (Math.random() < WORD_SHARE[t.id]) for (let i = 0; i < 8; i++) { const q = pick(W)(level); if (q) { S(q.sub); return Q(q); } }
+    return base.call(this, level);
+  };
 }
