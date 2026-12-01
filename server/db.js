@@ -55,7 +55,16 @@ const SCHEMA = [
   // Readiness reports from the 3-day trial (from the day-3 test, or built by the server when the trial ends without one).
   `CREATE TABLE IF NOT EXISTS trial_reports (
     child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE, family_id TEXT NOT NULL, data TEXT NOT NULL, level INTEGER, no_test INTEGER NOT NULL DEFAULT 0,
-    source TEXT NOT NULL, created_at INTEGER NOT NULL, emailed_at INTEGER)`
+    source TEXT NOT NULL, created_at INTEGER NOT NULL, emailed_at INTEGER)`,
+  // One-time links: email verification and password reset. Only a hash of the token is stored.
+  `CREATE TABLE IF NOT EXISTS auth_tokens (
+    token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+    created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS auth_tokens_user ON auth_tokens(user_id, kind)`,
+  // Error monitoring: browser errors reported by the app, and server errors. Shown on the admin dashboard.
+  `CREATE TABLE IF NOT EXISTS errors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, message TEXT NOT NULL, detail TEXT, url TEXT, agent TEXT, user_id TEXT, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS errors_time ON errors(created_at)`
 ];
 
 export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') {
@@ -65,6 +74,9 @@ export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') 
   for (const s of SCHEMA) db.exec(s);
   // migrations for databases created by earlier versions
   try { db.exec('ALTER TABLE families ADD COLUMN email_reports INTEGER NOT NULL DEFAULT 1'); } catch { /* already there */ }
+  try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at INTEGER'); db.exec('UPDATE users SET last_seen_at = created_at'); } catch { /* already there */ }
+  // Email verification: accounts that existed before verification was added are treated as verified.
+  try { db.exec('ALTER TABLE users ADD COLUMN email_verified_at INTEGER'); db.exec('UPDATE users SET email_verified_at = created_at'); } catch { /* already there */ }
   const q = sql => { const st = db.prepare(sql); return { get: (...a) => st.get(...a), all: (...a) => st.all(...a), run: (...a) => st.run(...a) }; };
   const tx = fn => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   return { db, q, tx, close: () => db.close() };

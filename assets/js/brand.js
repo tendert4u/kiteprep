@@ -12,3 +12,12 @@ export const SOCIAL = [
   { key: 'threads', name: 'Threads', handle: '@studywise11plus', url: 'https://www.threads.net/@studywise11plus', live: false }
 ];
 export const liveSocial = () => SOCIAL.filter(s => s.live);
+// Legal identity, shown in the privacy policy and terms. Fill these in before launch (see docs/LAUNCH_PLAN.md, week 1):
+// while any is empty, both pages show a "draft" notice.
+export const LEGAL = {
+  company: '',        // e.g. "Studywise Learning Ltd"
+  companyNumber: '',  // Companies House number
+  address: '',        // registered office address
+  ico: '',            // ICO data protection registration number (ico.org.uk/registration)
+  host: ''            // where the server and database run, e.g. "DigitalOcean (London data centre)"
+};

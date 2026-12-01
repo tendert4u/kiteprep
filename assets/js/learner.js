@@ -34,6 +34,12 @@ export const SCALES = {
   sats: { key: 'sats', min: 80, max: 120, k: 0.4, target: 100, high: 110, exam: 'SATs', name: 'scaled score', passName: 'expected standard', note: 'KS2 SATs scaled score (80 to 120): 100 meets the expected standard, 110 or more is a high score.' }
 };
 export const scaleFor = c => profile(c).sats ? SCALES.sats : SCALES.elevenplus;
+/** How much evidence is behind a prediction: answers given (a mock counts as 20). Few answers → wide range. */
+export function evidenceOf(c) { const n = Object.values(c.model?.topics || {}).reduce((a, t) => a + (t.n || 0), 0) + (c.mocks || []).length * 20; return { n, level: n < 150 ? 'low' : n < 600 ? 'medium' : 'good' }; }
+export const CONFIDENCE = { low: 'Low: early days, so the range is wide', medium: 'Medium: the range narrows as your child does more', good: 'Good: based on plenty of answers and mocks' };
+/** An estimated score is shown as a range, never as one exact number: our scores are not yet calibrated against real exam results. */
+export function scoreRange(score, SC, level = 'medium') { const hw = Math.max(2, Math.round((SC.max - SC.min) * (level === 'low' ? .14 : level === 'medium' ? .1 : .07))); return [Math.max(SC.min, score - hw), Math.min(SC.max, score + hw)]; }
+export const rangeText = ([lo, hi]) => `${lo}–${hi}`;
 export const toScore = (c, r) => { const s = scaleFor(c); return Math.round(clamp(s.min + r * s.k, s.min, s.max)); };
 /** SATs week: the second Monday in May of the child's Year 6 (confirm the exact dates on gov.uk each year). */
 export function satsDate(c, now = new Date()) {
@@ -216,8 +222,8 @@ export function readinessModel(c) {
   let projected = null, projectedStd = null, onTrack = null;
   if (daysLeft != null && daysLeft > 0 && slope != null) { projected = Math.round(clamp(readiness + slope * daysLeft * 0.75, 0, 100)); projectedStd = toScore(c, projected); onTrack = projectedStd >= target; }
   const needed = daysLeft > 0 ? Math.max(0, Math.round(((target - SC.min) / SC.k - readiness) / daysLeft * 7 * 10) / 10) : null;
-  const baseStd = toScore(c, readiness);
-  return { scale: SC, goalLabel: goal.label, goalShort: goal.short, actualExam: goal.exam, baseStd, mockStd: recentMock ? recentMock.std : null, weights: pr.weights, subjects: pr.subjects, expected: expectedLevel(c), below: belowList(c), points: h.length, readiness, bySubject, predictedStd, target, examDate, daysLeft, slopePerWeek: slope == null ? null : Math.round(slope * 7 * 10) / 10, projected, projectedStd, onTrack, neededPerWeek: needed, mockUsed: !!recentMock };
+  const baseStd = toScore(c, readiness); const ev = evidenceOf(c); const range = scoreRange(predictedStd, SC, ev.level);
+  return { range, rangeText: rangeText(range), confidence: ev.level, evidence: ev.n, projectedRange: projectedStd == null ? null : rangeText(scoreRange(projectedStd, SC, ev.level === 'good' ? 'medium' : 'low')), scale: SC, goalLabel: goal.label, goalShort: goal.short, actualExam: goal.exam, baseStd, mockStd: recentMock ? recentMock.std : null, weights: pr.weights, subjects: pr.subjects, expected: expectedLevel(c), below: belowList(c), points: h.length, readiness, bySubject, predictedStd, target, examDate, daysLeft, slopePerWeek: slope == null ? null : Math.round(slope * 7 * 10) / 10, projected, projectedStd, onTrack, neededPerWeek: needed, mockUsed: !!recentMock };
 }
 export function snapshot(c) {
   const m = ensureModel(c); const d = dayKey(); const r = readinessModel(c);

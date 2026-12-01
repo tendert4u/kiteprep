@@ -539,3 +539,19 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .kdlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; } .kdlist li { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .kdlist li > .btn { margin-left: auto; } .kdlist li.urgent { border-color: #F59E0B; background: color-mix(in srgb, #F59E0B 8%, var(--card)); } .kdlist li.done, .kdlist li.past { opacity: .65; }
 .kd-ico { font-size: 1.4rem; } .kd-b { flex: 1; min-width: 0; } .kd-b p { margin: 4px 0; } .kd-ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
+
+/* account pages */
+.auth-narrow { max-width: 520px; padding-top: 32px; }
+.auth-narrow .auth-card h1 { font-size: 1.6rem; margin-top: 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 8px 0; } .kv dt { font-weight: 800; color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+.danger-zone { border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); }
+@media (max-width: 480px) { .kv { grid-template-columns: 1fr; } .kv dt { margin-top: 6px; } }
+
+/* legal pages */
+.legal { max-width: 780px; margin: 0 auto; padding: 28px 16px 60px; line-height: 1.65; }
+.legal h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); margin-bottom: 4px; } .legal h2 { font-size: 1.25rem; margin-top: 30px; } .legal h3 { font-size: 1.05rem; margin-top: 18px; }
+.legal table { width: 100%; border-collapse: collapse; font-size: .92rem; margin: 10px 0; } .legal th, .legal td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line); }
+.legal .scrollx { overflow-x: auto; } .legal .todo { background: var(--warn-bg); padding: 0 4px; border-radius: 4px; }
+.legal .summary { background: var(--soft); border-radius: var(--r); padding: 14px 18px; } .legal .summary ul { margin: 6px 0; padding-left: 20px; }
+.legal-nav { display: flex; gap: 14px; flex-wrap: wrap; font-weight: 700; margin: 6px 0 18px; }
+.addon.soon { opacity: .6; } .addon.soon input { cursor: not-allowed; }

@@ -131,6 +131,7 @@ export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
   /* 6. Readiness, prediction and effort */
   const rm = L.readinessModel(c); const target = rm.target || 111; const targetR = rOfStd(target);
   const R0 = clamp(Math.round(E === 3 ? (rm.readiness + score) / 2 : rm.readiness), 0, 100); const currentStd = stdOf(R0);
+  const currentRange = L.scoreRange(currentStd, SC, 'low'); // three days of data: always a wide range
   const weeks = Math.max(1, (rm.daysLeft ?? 300) / 7);
   const rate = clamp((.8 + .4 * score / 100) * (.85 + .3 * attitude / 100), .6, 1.4);
   const project = (hoursPerWeek, w = weeks) => { const r = 100 - (100 - R0) * Math.exp(-K * rate * hoursPerWeek * w); return { r: Math.round(r), std: stdOf(r) }; };
@@ -156,7 +157,7 @@ export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
     commitment: { score: commitment, label: label(commitment, [[75, 'Strong'], [50, 'Good'], [30, 'Some'], [0, 'Low']]), totalMins, challenges, checkupDone: Math.round(diagFrac * 100), homework: `${hwDone.length}/${hwSet.length}`, revision: !!c.trial?.revDone },
     attitude: { score: attitude, label: label(attitude, [[75, 'Excellent'], [55, 'Positive'], [35, 'Developing'], [0, 'Needs encouragement']]), persist: Math.round(persist * 100), bounce: Math.round(bounce * 100), hints: Math.round(hintRate * 100), rushed: Math.round(rush * 100) },
     learning: { traits, strongest: subjects[0]?.name || null, watch: subjects.length > 1 ? subjects[subjects.length - 1].name : null },
-    readiness: { now: R0, currentStd, rate: Math.round(rate * 100) / 100 },
+    readiness: { now: R0, currentStd, lo: currentRange[0], hi: currentRange[1], rate: Math.round(rate * 100) / 100 },
     effort: { observed, required: required ? required.key : null, plan: plan.key, scenarios: scenarios.map(({ key, name, text, hours, std, meets, margin }) => ({ key, name, text, hours, std, meets, margin })) },
     level: { lvl: level.lvl, key: level.key, name: level.name, colour: level.colour, text: level.text }, verdict,
     journey: { milestones, phases, focus }
@@ -165,7 +166,7 @@ export function buildTrialReport(c, res, trial, { now = Date.now() } = {}) {
 
 /* ---------- the report (email-safe HTML, also shown in the parent dashboard) ---------- */
 // Reports are stored in the child's record, so only trust numbers as numbers when rendering (text is escaped where it is used).
-const NUMERIC = new Set(['questions', 'accuracy', 'belowCount', 'goal', 'acc', 'year', 'score', 'correct', 'total', 'minutes', 'n', 'currentStd', 'now', 'index', 'accSure', 'accUnsure', 'activeDays', 'daysSoFar', 'day', 'mins', 'goalMins', 'totalMins', 'checkupDone', 'challenges', 'persist', 'bounce', 'hints', 'rushed', 'perDay', 'hours', 'std', 'weeks', 'target', 'date', 'at', 'examDate', 'lvl', 'margin', 'readiness', 'rate']);
+const NUMERIC = new Set(['questions', 'accuracy', 'belowCount', 'goal', 'acc', 'year', 'score', 'correct', 'total', 'minutes', 'n', 'currentStd', 'lo', 'hi', 'now', 'index', 'accSure', 'accUnsure', 'activeDays', 'daysSoFar', 'day', 'mins', 'goalMins', 'totalMins', 'checkupDone', 'challenges', 'persist', 'bounce', 'hints', 'rushed', 'perDay', 'hours', 'std', 'weeks', 'target', 'date', 'at', 'examDate', 'lvl', 'margin', 'readiness', 'rate']);
 function safe(v, k) { if (Array.isArray(v)) return v.map(x => safe(x)); if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, safe(x, kk)])); if (NUMERIC.has(k) && v != null) { const n = Number(v); return Number.isFinite(n) ? n : 0; } return v; }
 export function renderTrialReportHTML(r0, { parentName = '', appUrl = '' } = {}) {
   const r = safe(r0); r.level = READINESS_LEVELS.find(x => x.lvl === r.level?.lvl) || READINESS_LEVELS[READINESS_LEVELS.length - 1];
@@ -185,7 +186,7 @@ export function renderTrialReportHTML(r0, { parentName = '', appUrl = '' } = {})
     ${parentName ? p(`Dear ${esc(parentName.split(' ')[0])},`) : ''}
     ${p(r.noTest ? `${name}'s 3-day trial has ended before the day-3 readiness test was taken, so this report uses the check-up and everything ${name} practised during the trial. It is less precise than a report with the test: the test can still be taken once you choose a plan.` : `${name} has finished the 3-day trial: two days of lessons and practice, then revision and a readiness test. Here is what we found, and what it will take to be ready for the ${esc(r.examWord || '11+')}.`)}
     ${box(`<div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em">Readiness level</div><div style="font-size:22px;font-weight:800;color:${lv.colour}">Level ${lv.lvl}: ${esc(lv.name)}</div><div style="font-size:14px;margin-top:4px">${esc(r.verdict)}</div><div style="font-size:13px;color:${C.muted};margin-top:4px">${esc(lv.text)}</div>`, '#F8FAFF')}
-    <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${kpi(r.test.score + '%', r.noTest ? 'Practice accuracy' : 'Readiness test', r.noTest ? `${r.test.total} trial answers` : `${r.test.correct}/${r.test.total} in ${r.test.minutes} min`)}${kpi(r.readiness.currentStd, 'Predicted score now', `pass target ${r.target}`)}${kpi(r.readiness.now + '%', 'Exam readiness', 'syllabus secure + test')}${kpi(r.confidence.index != null ? r.confidence.index + '%' : '—', 'Confidence')}</tr></table>
+    <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${kpi(r.test.score + '%', r.noTest ? 'Practice accuracy' : 'Readiness test', r.noTest ? `${r.test.total} trial answers` : `${r.test.correct}/${r.test.total} in ${r.test.minutes} min`)}${kpi(r.readiness.lo != null ? `${r.readiness.lo}–${r.readiness.hi}` : r.readiness.currentStd, 'Estimated score now', `pass target ${r.target}`)}${kpi(r.readiness.now + '%', 'Exam readiness', 'syllabus secure + test')}${kpi(r.confidence.index != null ? r.confidence.index + '%' : '—', 'Confidence')}</tr></table>
     ${h2('📚 Academic level and ability')}${p(`<b>${esc(r.ability.text)}.</b> The test was set at ${name}'s year-group standard, mixing topics taught in the trial with ones not yet taught.`)}
     <table role="presentation" style="width:100%;border-collapse:collapse">${r.test.subjects.map(s => `<tr><td style="padding:4px 0;font-size:14px">${esc(s.name)}</td><td style="padding:4px 0;font-size:13px;color:${C.muted};text-align:right">${s.n} questions</td><td style="padding:4px 0 4px 12px;width:45%">${meter(s.score, s.score >= 60 ? 'Secure' : s.score >= 40 ? 'Developing' : 'Gap')}</td></tr>`).join('')}</table>
     ${r.learning.strongest ? p(`Strongest: <b>${esc(r.learning.strongest)}</b>.${r.learning.watch && r.learning.watch !== r.learning.strongest ? ` Needs most work: <b>${esc(r.learning.watch)}</b>.` : ''}`) : ''}

@@ -44,7 +44,8 @@ export function wantedItems({ tier, cycle, extraSeats = 0, addOns = [] }) {
   const recurring = [{ key: lookupKey.plan(tier, cycle), quantity: 1 }];
   if (tier === 'family' && extraSeats > 0) recurring.push({ key: lookupKey.sibling(cycle), quantity: Math.min(extraSeats, 4) });
   const oneOff = [];
-  for (const id of addOns) { const a = ADDONS.find(x => x.id === id); if (!a) continue; (a.per === 'month' ? recurring : oneOff).push({ key: lookupKey.addon(id, cycle), quantity: 1 }); }
+  // "coming soon" add-ons (ready: false) are never charged
+  for (const id of addOns) { const a = ADDONS.find(x => x.id === id); if (!a || !a.ready) continue; (a.per === 'month' ? recurring : oneOff).push({ key: lookupKey.addon(id, cycle), quantity: 1 }); }
   return { recurring, oneOff };
 }
 

@@ -18,7 +18,7 @@ export function readiness(c) {
 }
 export function predicted(c) {
   const r = L.readinessModel(c);
-  const S = r.scale; return `<b>Predicted ${S.name}: ${r.predictedStd}</b><br>${S.note}
+  const S = r.scale; return `<b>Estimated ${S.name}: ${r.rangeText}</b> (best single guess ${r.predictedStd})<br>Confidence: ${L.CONFIDENCE[r.confidence]}. We show a range because these estimates are not yet checked against real exam results.<br>${S.note}
   <span class="tf">From readiness: ${S.min} + ${r.readiness} × ${S.k} = <b>${r.baseStd}</b>${r.mockStd ? `<br>Averaged with the latest mock (${r.mockStd}) → <b>${r.predictedStd}</b>` : ''}<br>Target: ${r.target}. ${S.key === 'sats' ? 'This is a guide: the real conversion from marks to scaled scores is published each summer.' : 'This is a guide, not a guarantee: each school sets its own pass mark.'}</span>`;
 }
 export function trend(c) {

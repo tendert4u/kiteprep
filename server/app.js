@@ -6,12 +6,12 @@ import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from 'nod
 import { promisify } from 'node:util';
 import { familyDoc, examKey } from './db.js';
 import { stripe, stripeEnabled, prices, wantedItems, planFromSubscription, verifyWebhook } from './stripe.js';
-import { PLANS, SIBLING } from '../assets/js/pricing.js';
+import { PLANS, SIBLING, quote } from '../assets/js/pricing.js';
 import { aiEnabled, aiHint, aiInsights, checkWorking, mockCheck, Anthropic } from './ai.js';
 import { validateDoc, docBytes, LIMITS, createDoc } from '../assets/js/whiteboard/model.js';
 import { sendEmail, emailEnabled } from './email.js';
 import { trialEndFrom, renderTrialReportHTML, trialReportSubject, buildTrialReport, buildDaySummary, renderDaySummaryHTML, daySummarySubject, TRIAL_DAYS } from '../assets/js/trial.js';
-import { welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter } from '../assets/js/emails.js';
+import { welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter, verifyEmail, resetEmail, passwordChangedEmail, accountDeletedEmail, renewalReminderEmail, inactiveWarningEmail } from '../assets/js/emails.js';
 import { dueReminders } from '../assets/js/dates.js';
 import { adminMetrics } from '../assets/js/admin.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
@@ -46,7 +46,9 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   function auth(req) {
     const m = (req.headers.cookie || '').match(/(?:^|;\s*)sw_session=([A-Za-z0-9_-]+)/); if (!m) return null;
     const s = D.q('SELECT u.*, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha(m[1]));
-    if (!s || s.expires_at < Date.now()) return null; return s;
+    if (!s || s.expires_at < Date.now()) return null;
+    if (!s.last_seen_at || Date.now() - s.last_seen_at > DAY) D.q('UPDATE users SET last_seen_at = ? WHERE id = ?').run(Date.now(), s.id); // for the retention rules
+    return s;
   }
   const need = req => auth(req) || bad('Please log in.', 401);
   // Admins: the email addresses listed in ADMIN_EMAILS (comma separated). They also get sign-up alerts and the daily summary.
@@ -64,11 +66,12 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const trialOf = f => { const start = dayStart(f.trial_ends - TRIAL_DAYS * DAY); return { start, end: f.trial_ends, day: Math.min(TRIAL_DAYS, Math.max(1, Math.floor((dayStart(Date.now()) - start) / DAY) + 1)) }; };
   /** Store a readiness report and email it to the parent once. */
-  async function storeAndSendReport(k, f, email, report, source) {
+  async function storeAndSendReport(k, f, email, report, source, isVerified = true) {
     const cur = D.q('SELECT * FROM trial_reports WHERE child_id = ?').get(k.id);
     if (!cur || (cur.no_test && !report.noTest)) D.q('INSERT INTO trial_reports (child_id, family_id, data, level, no_test, source, created_at, emailed_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(child_id) DO UPDATE SET data = excluded.data, level = excluded.level, no_test = excluded.no_test, source = excluded.source, created_at = excluded.created_at, emailed_at = NULL')
       .run(k.id, f.id, JSON.stringify(report), report.level?.lvl || null, report.noTest ? 1 : 0, source, Date.now());
     const row = D.q('SELECT * FROM trial_reports WHERE child_id = ?').get(k.id); if (row.emailed_at) return { sent: false, reason: 'already-sent', to: email };
+    if (!isVerified) return { sent: false, reason: 'unverified', to: email };
     const r = JSON.parse(row.data);
     const out = await mail('readiness', { to: email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen Studywise to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
     if (out.sent) D.q('UPDATE trial_reports SET emailed_at = ? WHERE child_id = ?').run(Date.now(), k.id);
@@ -77,17 +80,17 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   /** Hourly: day-1 summaries at 7pm on day 1, readiness reports when a trial ends, and the admins' 8am summary. */
   async function lifecycleRun(now = Date.now()) {
     const out = { day1: 0, reports: 0, admin: 0 };
-    const fams = D.q("SELECT f.*, u.email FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND f.plan_status = 'trial' AND f.trial_ends > ?").all(now - 3 * DAY);
+    const fams = D.q("SELECT f.*, u.email, u.email_verified_at FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND f.plan_status = 'trial' AND f.trial_ends > ?").all(now - 3 * DAY);
     for (const f of fams) {
       const t = trialOf(f); const kids = D.q('SELECT * FROM children WHERE family_id = ? ORDER BY created_at').all(f.id);
       // End of day 1 (from 7pm, and until the end of day 2 if the server was off)
-      if (now >= t.start + 19 * 3600e3 && now < t.start + 2 * DAY && now < f.trial_ends) for (const k of kids) {
+      if (f.email_verified_at && now >= t.start + 19 * 3600e3 && now < t.start + 2 * DAY && now < f.trial_ends) for (const k of kids) {
         if (mailedAlready('day1', f.id, k.id)) continue; const doc = JSON.parse(k.doc); const sum = buildDaySummary(doc, 1, { start: t.start });
         const r = await mail('day1', { to: f.email, subject: daySummarySubject(sum), html: withFooter(renderDaySummaryHTML(sum, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${sum.child.name}: ${sum.questions} questions today. Open Studywise for the full summary.`, familyId: f.id, childId: k.id });
         if (r.sent) out.day1++;
       }
       // Trial over: every child gets a readiness report (built from the trial if the day-3 test wasn't taken)
-      if (now >= f.trial_ends) for (const k of kids) {
+      if (f.email_verified_at && now >= f.trial_ends) for (const k of kids) {
         const row = D.q('SELECT emailed_at FROM trial_reports WHERE child_id = ?').get(k.id); if (row && row.emailed_at) continue;
         if (D.q("SELECT 1 FROM email_log WHERE kind = 'readiness' AND child_id = ? AND created_at > ?").get(k.id, now - 20 * 3600e3)) continue; // tried recently
         const doc = JSON.parse(k.doc); let rep = doc.trial?.report; let source = 'test';
@@ -97,7 +100,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     }
     // Key-date reminders (deadlines, test days, the times tables check), from 9am, once per event and stage
     if (new Date(now).getHours() >= 9) {
-      const rows = D.q("SELECT c.id, c.doc, f.id fid, f.parent_name, f.email_reports, f.plan_status, f.trial_ends, u.email FROM children c JOIN families f ON f.id = c.family_id JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0").all();
+      const rows = D.q("SELECT c.id, c.doc, f.id fid, f.parent_name, f.email_reports, f.plan_status, f.trial_ends, u.email FROM children c JOIN families f ON f.id = c.family_id JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND u.email_verified_at IS NOT NULL").all();
       for (const k of rows) {
         if (!k.email_reports || !(['active', 'cancelling', 'past_due'].includes(k.plan_status) || (k.plan_status === 'trial' && k.trial_ends > now))) continue;
         const doc = JSON.parse(k.doc);
@@ -107,6 +110,21 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
           const r = await mail(kind, { to: k.email, ...e, familyId: k.fid, childId: k.id, at: now }); if (r.sent) out.dates = (out.dates || 0) + 1;
         }
       }
+    }
+    // Renewal reminders: 3 days before every renewal (the billing page promises this; UK subscription rules expect it)
+    for (const f of D.q("SELECT f.*, u.email, u.name uname FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND f.plan_status = 'active' AND f.cancel_at IS NULL AND f.renews_at > ? AND f.renews_at <= ?").all(now, now + 3 * DAY)) {
+      const kind = `renewal:${f.renews_at}`; if (mailedAlready(kind, f.id)) continue; const q = quote(f.plan_tier, f.plan_cycle, f.extra_seats, JSON.parse(f.add_ons || '[]'));
+      const e = renewalReminderEmail({ name: f.parent_name, planName: PLANS[f.plan_tier].name, amount: q.base + q.sib + q.recurring, renews: f.renews_at, cycle: f.plan_cycle, appUrl: appLink('/parent/billing') });
+      const r = await mail(kind, { to: f.email, ...e, familyId: f.id, at: now }); if (r.sent) out.renewals = (out.renewals || 0) + 1;
+    }
+    // Retention (privacy policy §7): trials that never became a subscription go 12 months after the trial ended;
+    // accounts nobody has used for 2 years get a warning, then go 30 days later. Paying families are never removed this way.
+    const gone = fid => D.tx(() => { D.q('DELETE FROM email_log WHERE family_id = ?').run(fid); D.q('DELETE FROM families WHERE id = ?').run(fid); });
+    for (const f of D.q("SELECT id FROM families WHERE is_demo = 0 AND stripe_subscription_id IS NULL AND plan_status IN ('trial', 'cancelled') AND trial_ends < ?").all(now - 365 * DAY)) { gone(f.id); out.deleted = (out.deleted || 0) + 1; }
+    for (const f of D.q("SELECT f.id, u.email, u.name, u.last_seen_at FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND f.plan_status NOT IN ('active', 'past_due') AND u.last_seen_at < ?").all(now - 730 * DAY)) {
+      const warned = D.q("SELECT created_at FROM email_log WHERE kind = 'inactive-warn' AND family_id = ? AND created_at > ? ORDER BY id DESC").get(f.id, f.last_seen_at);
+      if (!warned) { await mail('inactive-warn', { to: f.email, ...inactiveWarningEmail({ name: f.name, appUrl: appLink('/login') }), familyId: f.id, at: now }); continue; }
+      if (now - warned.created_at >= 30 * DAY) { gone(f.id); out.deleted = (out.deleted || 0) + 1; }
     }
     // Admins' daily summary at 8am
     const today = dayStart(now);
@@ -127,6 +145,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   const childOf = (user, cid) => D.q('SELECT * FROM children WHERE id = ? AND family_id = ?').get(cid, user.family_id) || bad('Child not found', 404);
   const seats = f => PLANS[f.plan_tier].seats + (f.plan_tier === 'family' ? f.extra_seats : 0);
   async function startSession(req, user) {
+    D.q('UPDATE users SET last_seen_at = ? WHERE id = ?').run(Date.now(), user.id);
     const token = randomBytes(32).toString('base64url');
     D.q('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(sha(token), user.id, Date.now(), Date.now() + SESSION_DAYS * DAY);
     D.q('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
@@ -134,9 +153,27 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   }
   function me(user) {
     const f = fam(user);
-    return { user: { email: user.email, name: user.name, admin: isAdmin(user) }, family: familyDoc(D, f, user), children: D.q('SELECT doc FROM children WHERE family_id = ? ORDER BY created_at').all(f.id).map(r => JSON.parse(r.doc)), stripe: stripeEnabled() };
+    return { user: { email: user.email, name: user.name, admin: isAdmin(user), emailVerified: !!user.email_verified_at }, family: familyDoc(D, f, user), children: D.q('SELECT doc FROM children WHERE family_id = ? ORDER BY created_at').all(f.id).map(r => JSON.parse(r.doc)), stripe: stripeEnabled() };
   }
-  function throttle(ip) { const now = Date.now(); const a = (attempts.get(ip) || []).filter(t => now - t < 15 * 60e3); if (a.length >= 10) bad('Too many attempts. Please wait 15 minutes and try again.', 429); a.push(now); attempts.set(ip, a); }
+  /* ---------- one-time links (verify email, reset password) ---------- */
+  const linkFor = (req, path) => `${origin(req)}/app.html#${path}`;
+  function newToken(userId, kind, ttl) { const t = randomBytes(32).toString('base64url'); const now = Date.now(); D.q('INSERT INTO auth_tokens (token_hash, user_id, kind, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').run(sha(t), userId, kind, now, now + ttl); D.q('DELETE FROM auth_tokens WHERE expires_at < ?').run(now - 30 * DAY); return t; }
+  function useToken(t, kind) {
+    const row = D.q('SELECT * FROM auth_tokens WHERE token_hash = ? AND kind = ?').get(sha(String(t || '')), kind);
+    if (!row || row.used_at || row.expires_at < Date.now()) bad('This link has expired or has already been used. Please ask for a new one.', 400);
+    D.q('UPDATE auth_tokens SET used_at = ? WHERE token_hash = ?').run(Date.now(), row.token_hash); return D.q('SELECT * FROM users WHERE id = ?').get(row.user_id);
+  }
+  const recentToken = (userId, kind, ms) => !!D.q('SELECT 1 FROM auth_tokens WHERE user_id = ? AND kind = ? AND created_at > ?').get(userId, kind, Date.now() - ms);
+  async function sendVerify(req, u) { const t = newToken(u.id, 'verify', 7 * DAY); return mail('verify', { to: u.email, ...verifyEmail({ name: u.name, url: linkFor(req, '/verify/' + t) }), familyId: u.family_id }); }
+  // Reports about a child only go to a confirmed email address (a typo must never send a child's data to a stranger).
+  const verified = u => !!u.email_verified_at;
+  /* ---------- error monitoring ---------- */
+  const errHits = new Map();
+  function logError(source, message, { detail = '', url = '', agent = '', userId = null } = {}) {
+    try { D.q('INSERT INTO errors (source, message, detail, url, agent, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(source, String(message).slice(0, 500), String(detail || '').slice(0, 4000), String(url || '').slice(0, 300), String(agent || '').slice(0, 200), userId, Date.now());
+      if (Math.random() < 0.02) D.q('DELETE FROM errors WHERE id <= (SELECT MAX(id) - 5000 FROM errors)').run(); } catch { /* never fail because of logging */ }
+  }
+  function throttle(ip, bucket = 'login') { const key = bucket + ':' + ip; const now = Date.now(); const a = (attempts.get(key) || []).filter(t => now - t < 15 * 60e3); if (a.length >= 10) bad('Too many attempts. Please wait 15 minutes and try again.', 429); a.push(now); attempts.set(key, a); }
 
   /* ---------- billing ---------- */
   async function ensureCustomer(f, user) {
@@ -208,7 +245,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     if (now.getHours() < 7) return { skipped: true }; // catches up if the server was off on the 1st
     const key = prevMonthKey(now); let built = 0, sent = 0;
     const rows = D.q(`SELECT c.*, f.parent_name, f.email_reports, u.email, u.id uid FROM children c JOIN families f ON f.id = c.family_id JOIN users u ON u.family_id = f.id
-      WHERE f.is_demo = 0 AND c.created_at < ? AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.child_id = c.id AND r.month = ? AND r.emailed_at IS NOT NULL)`).all(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), key);
+      WHERE f.is_demo = 0 AND u.email_verified_at IS NOT NULL AND c.created_at < ? AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.child_id = c.id AND r.month = ? AND r.emailed_at IS NOT NULL)`).all(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), key);
     for (const k of rows) {
       const existing = D.q('SELECT email_status FROM reports WHERE child_id = ? AND month = ?').get(k.id, key); if (existing && existing.email_status) continue; // tried already (e.g. email not configured)
       const rep = await saveReport(k, key); built++;
@@ -227,7 +264,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     'POST /api/reports/generate': async req => { const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const key = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : prevMonthKey();
       return { report: await saveReport(k, key) }; },
     'POST /api/reports/email': async req => { const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const key = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : prevMonthKey();
-      const rep = await saveReport(k, key); const out = await emailReport(u, fam(u), k, rep); return { ...out, to: u.email }; },
+      const rep = await saveReport(k, key); if (!verified(u)) return { sent: false, reason: 'unverified', to: u.email }; const out = await emailReport(u, fam(u), k, rep); return { ...out, to: u.email }; },
     // Anonymous weekly house standings: average house points per pupil who took part this week (demo accounts excluded).
     'GET /api/houses': req => {
       need(req); const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -285,12 +322,13 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     'POST /api/trial/report': async req => {
       const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const r = b.report;
       if (!r || typeof r !== 'object' || !r.level || !r.child || JSON.stringify(r).length > 60000) bad('Invalid report');
-      return storeAndSendReport(k, fam(u), u.email, r, 'test'); },
+      return storeAndSendReport(k, fam(u), u.email, r, 'test', verified(u)); },
     'GET /api/trial/report': (req, res, _, url) => { const u = need(req); const k = childOf(u, url.searchParams.get('childId')); const row = D.q('SELECT * FROM trial_reports WHERE child_id = ?').get(k.id);
       return { report: row ? JSON.parse(row.data) : null, emailedAt: row?.emailed_at || null }; },
     'POST /api/trial/email': async req => {
       const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const row = D.q('SELECT data FROM trial_reports WHERE child_id = ?').get(k.id); const r = row ? JSON.parse(row.data) : JSON.parse(k.doc).trial?.report;
       if (!r || !r.level || !r.child) bad('No readiness report yet: it is made after the day-3 readiness test.', 404);
+      if (!verified(u)) return { sent: false, reason: 'unverified', to: u.email };
       const f = fam(u); const out = await mail('readiness-resend', { to: u.email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen Studywise to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
       return { ...out, to: u.email }; },
     // Admin dashboard (ADMIN_EMAILS only)
@@ -320,12 +358,12 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       D.tx(() => {
         D.q('INSERT INTO families (id, parent_name, created_at, is_demo, plan_tier, plan_cycle, plan_status, trial_ends, renews_at, extra_seats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
           .run(fid, name, now, demo, demo ? 'family' : 'solo', demo ? 'yearly' : 'monthly', demo ? 'active' : 'trial', trialEndFrom(now), demo ? now + 200 * DAY : trialEndFrom(now), demo ? 1 : 0);
-        D.q('INSERT INTO users (id, email, name, password_hash, family_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(uid, email, name, pwHash, fid, now);
+        D.q('INSERT INTO users (id, email, name, password_hash, family_id, created_at, email_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(uid, email, name, pwHash, fid, now, demo ? now : null);
       });
       const user = D.q('SELECT * FROM users WHERE id = ?').get(uid);
       send(res, 201, me(user), { 'Set-Cookie': await startSession(req, user) });
       if (!demo) { // after the response: a slow email provider never delays sign-up
-        const w = welcomeEmail({ parentName: name, trialEnds: trialEndFrom(now), appUrl: appLink('/parent/add') }); mail('welcome', { to: email, ...w, familyId: fid }).catch(() => {});
+        const w = welcomeEmail({ parentName: name, trialEnds: trialEndFrom(now), appUrl: linkFor(req, '/parent/add'), verifyUrl: linkFor(req, '/verify/' + newToken(uid, 'verify', 7 * DAY)) }); mail('welcome', { to: email, ...w, familyId: fid }).catch(() => {});
         const total = D.q('SELECT COUNT(*) n FROM families WHERE is_demo = 0').get().n; const a = adminSignupEmail({ parentName: name, email, at: now, totalFamilies: total });
         for (const to of adminEmails()) mail('admin-signup', { to, ...a, familyId: fid }).catch(() => {});
       }
@@ -334,12 +372,74 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const b = await json(req); throttle(req.socket.remoteAddress);
       const user = D.q('SELECT * FROM users WHERE email = ?').get(String(b.email || '').trim().toLowerCase());
       if (!user || !(await checkPassword(String(b.password || ''), user.password_hash))) bad('That email and password don\'t match an account.', 401);
-      attempts.delete(req.socket.remoteAddress);
+      attempts.delete('login:' + req.socket.remoteAddress);
       send(res, 200, me(user), { 'Set-Cookie': await startSession(req, user) });
     },
     'POST /api/logout': (req, res) => { const m = (req.headers.cookie || '').match(/sw_session=([A-Za-z0-9_-]+)/); if (m) D.q('DELETE FROM sessions WHERE token_hash = ?').run(sha(m[1])); send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) }); },
     'POST /api/verify-password': async req => { const u = need(req); const b = await json(req); if (!(await checkPassword(String(b.password || ''), u.password_hash))) bad('That password isn\'t right.', 401); return { ok: true }; },
     'GET /api/me': req => me(need(req)),
+    /* ---------- account: verify email, reset/change password, export, delete ---------- */
+    'POST /api/email/verify': async req => { const b = await json(req); throttle(req.socket.remoteAddress, 'verify'); const u = useToken(b.token, 'verify'); D.q('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?').run(Date.now(), u.id); return { ok: true, email: u.email }; },
+    'POST /api/email/verify/send': async req => {
+      const u = need(req); if (verified(u)) return { ok: true, already: true };
+      if (recentToken(u.id, 'verify', 60e3)) bad('We\'ve just sent one. Please check your inbox (and spam folder), or try again in a minute.', 429);
+      const out = await sendVerify(req, u); return { ok: true, sent: !!out.sent, to: u.email };
+    },
+    'POST /api/password/forgot': async req => {
+      const b = await json(req); throttle(req.socket.remoteAddress, 'reset');
+      const u = D.q('SELECT * FROM users WHERE email = ?').get(String(b.email || '').trim().toLowerCase());
+      // The same answer whether or not the account exists, so this can't be used to find out who has an account.
+      if (u && u.email !== DEMO_EMAIL && !recentToken(u.id, 'reset', 60e3)) { const t = newToken(u.id, 'reset', 3600e3); await mail('reset', { to: u.email, ...resetEmail({ name: u.name, url: linkFor(req, '/reset/' + t) }), familyId: u.family_id }); }
+      return { ok: true };
+    },
+    'POST /api/password/reset': async (req, res) => {
+      const b = await json(req); throttle(req.socket.remoteAddress, 'reset'); if (String(b.password || '').length < 8) bad('Please use a password of at least 8 characters.');
+      const u = useToken(b.token, 'reset'); const now = Date.now();
+      // Opening the emailed link proves the address is theirs, so it also counts as confirming the email.
+      D.q('UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?').run(await hashPassword(String(b.password)), now, u.id);
+      D.q('DELETE FROM sessions WHERE user_id = ?').run(u.id); D.q("UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND kind = 'reset' AND used_at IS NULL").run(now, u.id);
+      mail('password-changed', { to: u.email, ...passwordChangedEmail({ name: u.name }), familyId: u.family_id }).catch(() => {});
+      const fresh = D.q('SELECT * FROM users WHERE id = ?').get(u.id); send(res, 200, me(fresh), { 'Set-Cookie': await startSession(req, fresh) });
+    },
+    'POST /api/password/change': async req => {
+      const u = need(req); const b = await json(req); throttle(u.id, 'change');
+      if (!(await checkPassword(String(b.current || ''), u.password_hash))) bad('Your current password isn\'t right.', 401);
+      if (String(b.password || '').length < 8) bad('Please use a password of at least 8 characters.');
+      D.q('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(String(b.password)), u.id);
+      const m = (req.headers.cookie || '').match(/(?:^|;\s*)sw_session=([A-Za-z0-9_-]+)/); D.q('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(u.id, m ? sha(m[1]) : '');
+      mail('password-changed', { to: u.email, ...passwordChangedEmail({ name: u.name }), familyId: u.family_id }).catch(() => {});
+      return { ok: true };
+    },
+    'GET /api/account/export': (req, res) => {
+      const u = need(req); const f = fam(u); const kids = D.q('SELECT * FROM children WHERE family_id = ? ORDER BY created_at').all(f.id); const ids = kids.map(k => k.id);
+      const per = (sql, map = x => x) => ids.flatMap(cid => D.q(sql).all(cid)).map(map);
+      const out = { exportedAt: new Date().toISOString(), about: 'Everything Studywise stores about your family. Payment card details are held by Stripe, not by us. Whiteboard pictures are listed here; download them from each whiteboard.',
+        account: { name: u.name, email: u.email, created: new Date(u.created_at).toISOString(), emailVerified: verified(u) }, family: familyDoc(D, f, u),
+        children: kids.map(k => ({ id: k.id, name: k.name, year: k.year, created: new Date(k.created_at).toISOString(), learningRecord: JSON.parse(k.doc) })),
+        answers: per('SELECT child_id, topic, correct, seconds, answered_at FROM answers WHERE child_id = ? ORDER BY answered_at'),
+        mocks: per('SELECT child_id, exam, correct, total, pct, seconds, taken_at FROM mocks WHERE child_id = ? ORDER BY taken_at'),
+        monthlyReports: per('SELECT child_id, month, created_at, emailed_at, data FROM reports WHERE child_id = ?', r => ({ ...r, data: JSON.parse(r.data) })),
+        readinessReports: per('SELECT child_id, created_at, emailed_at, data FROM trial_reports WHERE child_id = ?', r => ({ ...r, data: JSON.parse(r.data) })),
+        whiteboards: D.q('SELECT id, child_id, title, mode, created_at, updated_at, doc FROM boards WHERE family_id = ?').all(f.id).map(b => ({ ...b, doc: JSON.parse(b.doc), pictures: D.q('SELECT id, mime, bytes, created_at FROM board_assets WHERE board_id = ?').all(b.id) })),
+        aiWorkingChecks: per('SELECT child_id, topic, status, misconceptions, source, corrected, created_at FROM board_checks WHERE child_id = ?', r => ({ ...r, misconceptions: JSON.parse(r.misconceptions) })),
+        emailsSent: D.q('SELECT kind, subject, status, created_at FROM email_log WHERE family_id = ? ORDER BY id').all(f.id) };
+      send(res, 200, out, { 'Content-Disposition': `attachment; filename="studywise-data-${new Date().toISOString().slice(0, 10)}.json"` });
+    },
+    'POST /api/account/delete': async (req, res) => {
+      const u = need(req); const b = await json(req); throttle(u.id, 'delete'); const f = fam(u);
+      if (f.is_demo) bad('The demo account can\'t be deleted.', 403);
+      if (String(b.confirm || '') !== 'DELETE') bad('Please type DELETE to confirm.');
+      if (!(await checkPassword(String(b.password || ''), u.password_hash))) bad('That password isn\'t right.', 401);
+      if (f.stripe_subscription_id && stripeEnabled()) { try { await stripe('DELETE', `subscriptions/${f.stripe_subscription_id}`); } catch (e) { if (e.status !== 404) bad('We couldn\'t cancel your subscription with our payment provider, so nothing has been deleted. Please try again, or contact us.', 502); } }
+      D.tx(() => { D.q('DELETE FROM email_log WHERE family_id = ?').run(f.id); D.q('UPDATE errors SET user_id = NULL WHERE user_id = ?').run(u.id); D.q('DELETE FROM families WHERE id = ?').run(f.id); });
+      if (verified(u)) sendEmail({ to: u.email, ...accountDeletedEmail({ name: u.name }) }).catch(() => {}); // not logged: we keep no record of the address
+      send(res, 200, { ok: true, deleted: true }, { 'Set-Cookie': cookie(req, '', 0) });
+    },
+    'POST /api/errors': async req => {
+      const ip = req.socket.remoteAddress; const now = Date.now(); const h = (errHits.get(ip) || []).filter(t => now - t < 3600e3); if (h.length >= 30) return { ok: true, dropped: true }; h.push(now); errHits.set(ip, h);
+      const b = JSON.parse(await rawBody(req, 16e3) || '{}'); logError('browser', b.message || 'Unknown error', { detail: b.detail, url: b.url, agent: req.headers['user-agent'], userId: auth(req)?.id || null }); return { ok: true };
+    },
+    'GET /api/admin/errors': req => { needAdmin(req); const since = Date.now() - 7 * DAY; return { errors: D.q('SELECT id, source, message, detail, url, agent, created_at FROM errors ORDER BY id DESC LIMIT 100').all(), week: D.q('SELECT source, COUNT(*) n FROM errors WHERE created_at > ? GROUP BY source').all(since) }; },
     'PUT /api/family': async req => {
       const u = need(req); const b = await json(req);
       if (Array.isArray(b.rewardGoals)) D.q('UPDATE families SET reward_goals = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(b.rewardGoals.slice(0, 50)), Date.now(), u.family_id);
@@ -481,7 +581,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       if (e instanceof Anthropic.APIError) { console.error(new Date().toISOString(), 'Anthropic', e.status, e.message); return send(res, e instanceof Anthropic.RateLimitError ? 429 : 503, { error: 'Pip\'s AI helper is busy right now. Please try again in a minute.' }); }
       if (!(e instanceof HttpError) && e.status && url.pathname.startsWith('/api/ai/')) return send(res, e.status, { error: e.message });
       const status = e.status && e.status < 600 ? (e instanceof HttpError ? e.status : 502) : 500;
-      if (status >= 500) console.error(new Date().toISOString(), req.method, url.pathname, e.stripe ? `Stripe: ${e.stripe.message}` : e);
+      if (status >= 500) { console.error(new Date().toISOString(), req.method, url.pathname, e.stripe ? `Stripe: ${e.stripe.message}` : e); logError('server', `${req.method} ${url.pathname}: ${e.stripe ? 'Stripe: ' + e.stripe.message : e.message}`, { detail: e.stack, url: url.pathname }); }
       if (!res.headersSent) send(res, status, { error: e instanceof HttpError ? e.message : status === 502 ? 'We couldn\'t complete that with our payment provider. You have not been charged. Please try again in a few minutes, or contact us if it keeps happening.' : 'Something went wrong on our side. Please try again.' });
     }
   };

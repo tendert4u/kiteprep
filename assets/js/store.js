@@ -34,7 +34,7 @@ export async function init() {
 }
 const synced = { children: {}, family: '' };
 function hydrate(d) {
-  S.users = { [d.user.email]: { email: d.user.email, name: d.user.name, familyId: d.family.id, admin: !!d.user.admin } };
+  S.users = { [d.user.email]: { email: d.user.email, name: d.user.name, familyId: d.family.id, admin: !!d.user.admin, emailVerified: d.user.emailVerified !== false } };
   S.families = { [d.family.id]: d.family }; S.children = {};
   for (const c of d.children) { S.children[c.id] = c; synced.children[c.id] = JSON.stringify(c); }
   synced.family = JSON.stringify(d.family.rewardGoals || []);
@@ -71,7 +71,7 @@ export function persist() {
 export const state = () => S;
 export function resetAll() { S = blank(); persist(); }
 /* ---------------- pricing (shared with the server) ---------------- */
-export { PLANS, SIBLING, ADDONS, PAY_METHODS, quote, money } from './pricing.js';
+export { PLANS, SIBLING, ADDONS, PAY_METHODS, quote, money, readyAddOns } from './pricing.js';
 import { PLANS, SIBLING, quote } from './pricing.js';
 /* ---------------- accounts ---------------- */
 async function hash(pw) {
@@ -102,6 +102,35 @@ export async function verifyParent(password) {
   const u = me(); if (!u || u.hash !== await hash(password)) throw new Error('That password isn\'t right.'); return true;
 }
 export const me = () => S.session && S.users[S.session.email];
+/* ---------------- account: confirm email, passwords, your data ---------------- */
+const needServer = what => { if (MODE !== 'server') throw new Error(`${what} needs the Studywise server. In this preview, accounts live only in this browser.`); };
+export const emailVerified = () => MODE !== 'server' || me()?.emailVerified !== false;
+export async function resendVerify() { needServer('Confirming your email'); return api.call('POST', 'api/email/verify/send'); }
+export async function confirmEmail(token) { needServer('Confirming your email'); const r = await api.call('POST', 'api/email/verify', { token }); const u = me(); if (u && u.email === r.email) u.emailVerified = true; return r; }
+export async function forgotPassword(email) { needServer('Resetting a password'); return api.call('POST', 'api/password/forgot', { email }); }
+export async function resetPassword(token, password) { needServer('Resetting a password'); hydrate(await api.call('POST', 'api/password/reset', { token, password })); persist(); }
+export async function changePassword(current, password) {
+  if (MODE === 'server') return api.call('POST', 'api/password/change', { current, password });
+  const u = me(); if (!u || u.hash !== await hash(current)) throw new Error('Your current password isn\'t right.'); if (String(password).length < 8) throw new Error('Please use a password of at least 8 characters.'); u.hash = await hash(password); persist(); return { ok: true };
+}
+/** Everything we hold about this family, as a JSON file (UK GDPR right of access). */
+export async function exportData() {
+  if (MODE === 'server') { await flush().catch(() => {}); const r = await fetch('api/account/export', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) throw new Error('Couldn\'t prepare your data. Please try again.'); return r.blob(); }
+  const f = family(); const u = me(); const { hash: _h, ...user } = u;
+  return new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), about: 'Everything this browser stores about your family (preview mode).', account: user, family: f, children: kids() }, null, 2)], { type: 'application/json' });
+}
+/** Remove the account and every child's data (UK GDPR right to erasure). */
+export async function deleteAccount(password) {
+  if (MODE === 'server') { await api.call('POST', 'api/account/delete', { password, confirm: 'DELETE' }); S = blank(); ls.set('studywise:role', null); ls.set('studywise:outbox', null); return; }
+  const u = me(); if (!u || u.hash !== await hash(password)) throw new Error('That password isn\'t right.');
+  const f = family(); for (const id of f.children) delete S.children[id]; delete S.families[f.id]; delete S.users[u.email]; S.session = null; persist();
+}
+/** Error monitoring: send unexpected app errors to the server (no personal data; at most 10 per page load). */
+const reported = new Set();
+export function reportError(message, detail = '') {
+  if (MODE !== 'server' || reported.size >= 10) return; const key = String(message).slice(0, 200); if (reported.has(key)) return; reported.add(key);
+  api.call('POST', 'api/errors', { message: key, detail: String(detail || '').slice(0, 3000), url: location.pathname + location.hash.replace(/\/(verify|reset)\/.*/, '/$1/…') }, { keepalive: true }).catch(() => {});
+}
 export const family = () => { const u = me(); const f = u && S.families[u.familyId]; if (!f) return f;
   // When the free trial ends, the pupil area locks until a plan is chosen (the server decides in server mode; the demo can preview it).
   if (f.trialPreview === 'ended') f.access = false; else if (MODE !== 'server') f.access = !(f.plan.status === 'trial' && f.plan.trialEnds <= Date.now() && !f.trialPreview); else if (f.trialPreview && f.access === false && f.demo) f.access = true;
@@ -269,6 +298,8 @@ export function cohort(c, topicId) {
   const real = cohortCache[c.id]?.data; const rt = real && real.topics[topicId];
   if (rt && rt.n >= real.minChildren) { const st = topicStats(c, topicId); const pct = st.answered ? Math.max(1, Math.min(99, Math.round(ncdf((st.acc - rt.mean) / rt.sd) * 100))) : null;
     return { mean: rt.mean, sd: rt.sd, time: rt.time, size: rt.n, pct, live: true, band: bandOf(pct) }; }
+  // On the real service we never invent comparison figures: until enough real pupils have done a topic, there is no comparison.
+  if (MODE === 'server') return { mean: null, sd: null, time: null, size: 0, pct: null, live: false, pending: true, band: '—' };
   const ex = profile(c).ids.join('+'); const rnd = seeded(`${ex}|${c.year}|${topicId}`);
   const t = TOPICS[topicId]; const mean = Math.round(62 + rnd() * 16 - (t.subject === 'nvr' ? 4 : 0) + (c.year - 5) * 4), sd = 13 + Math.round(rnd() * 4);
   const time = Math.round((c.progress[topicId]?.target || 40) * (1 + rnd() * .3)); const size = 800 + Math.floor(rnd() * 3400);
@@ -278,7 +309,7 @@ export function cohort(c, topicId) {
 const bandOf = pct => pct == null ? '—' : pct >= 90 ? 'Top 10%' : pct >= 75 ? 'Above average' : pct >= 40 ? 'Average' : pct >= 20 ? 'Below average' : 'Needs support';
 export function cohortOverall(c) {
   const pr = profile(c); const ids = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing).map(t => t.id)).filter(id => topicStats(c, id).answered);
-  if (!ids.length) return null; const p = Math.round(ids.reduce((a, id) => a + cohort(c, id).pct, 0) / ids.length); const r = seeded(pr.ids.join('+') + c.year);
+  if (!ids.length) return null; if (MODE === 'server') { ids.splice(0, ids.length, ...ids.filter(id => cohort(c, id).live)); if (!ids.length) return null; } const p = Math.round(ids.reduce((a, id) => a + cohort(c, id).pct, 0) / ids.length); const r = seeded(pr.ids.join('+') + c.year);
   const src = cohortSource(c);
   return { pct: p, size: src.live ? src.size : 2400 + Math.floor(r() * 5200), live: src.live, label: pr.name, year: c.year };
 }

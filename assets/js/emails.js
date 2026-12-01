@@ -18,10 +18,11 @@ const shell = (eyebrow, title, body) => `<div style="font-family:Nunito,Segoe UI
 export const withFooter = html => html + footer();
 
 /* ---------- welcome ---------- */
-export function welcomeEmail({ parentName, trialEnds, appUrl = '' }) {
+export function welcomeEmail({ parentName, trialEnds, appUrl = '', verifyUrl = '' }) {
   const first = esc(String(parentName || '').split(' ')[0] || 'there');
   const rows = [1, 2, 3].map(d => `<tr><td style="padding:8px 10px 8px 0;vertical-align:top;font-weight:800;color:${C.brand};white-space:nowrap">Day ${d}</td><td style="padding:8px 0;font-size:14px"><b>${esc(DAY_PLAN[d].title.split(': ')[1])}</b><br><span style="color:${C.muted}">${esc(DAY_PLAN[d].parent)}</span></td></tr>`).join('');
   const html = shell('Welcome to Studywise', `Welcome, ${first}! 👋`, `
+    ${verifyUrl ? `${p('<b>First, please confirm your email address.</b> We only send your child\'s progress reports to a confirmed address.')}${btn(verifyUrl, 'Confirm my email')}` : ''}
     ${p(`Thank you for starting your <b>${TRIAL_DAYS}-day free trial</b>. No card is needed. Your trial runs until <b>${fmt(trialEnds - 1)}</b> at midnight.`)}
     <h2 style="font-size:17px;margin:20px 0 6px">Get started in 3 steps</h2>
     <ol style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0">
@@ -64,3 +65,31 @@ export function adminDailyEmail(m, { appUrl = '' } = {}) {
   return { subject: `Studywise today: ${k.signupsToday} sign-up${k.signupsToday === 1 ? '' : 's'}, ${k.paying} paying, £${k.mrr.toFixed(0)}/month`, html, text: `Sign-ups today ${k.signupsToday}; in trial ${k.trialsActive}; paying ${k.paying}; MRR £${k.mrr.toFixed(0)}.` };
 }
 export const LEVEL_NAMES = Object.fromEntries(READINESS_LEVELS.map(l => [l.lvl, l.name]));
+
+/* ---------- account emails ---------- */
+const hello = n => p(`Hello ${esc(String(n || '').split(' ')[0] || 'there')},`);
+export function verifyEmail({ name, url }) {
+  const html = shell('Studywise account', 'Confirm your email address', `${hello(name)}${p('Please confirm this is your email address. We only send progress reports about your child to a confirmed address.')}${btn(url, 'Confirm my email')}${p(`<span style="color:${C.muted}">The link works for 7 days. If you didn't create a Studywise account, you can ignore this email.</span>`)}`);
+  return { subject: 'Confirm your email for Studywise', html: withFooter(html), text: `Confirm your email for Studywise: ${url}\nThe link works for 7 days. If you didn't create an account, ignore this email.` };
+}
+export function resetEmail({ name, url }) {
+  const html = shell('Studywise account', 'Reset your password', `${hello(name)}${p('Someone (hopefully you) asked to reset the password for your Studywise account.')}${btn(url, 'Choose a new password')}${p(`<span style="color:${C.muted}">The link works for 1 hour and can be used once. If you didn't ask for this, ignore this email: your password hasn't changed.</span>`)}`);
+  return { subject: 'Reset your Studywise password', html: withFooter(html), text: `Reset your Studywise password: ${url}\nThe link works for 1 hour. If you didn't ask for this, ignore this email.` };
+}
+export function passwordChangedEmail({ name }) {
+  const html = shell('Studywise account', 'Your password was changed', `${hello(name)}${p('The password for your Studywise account has just been changed, and every other device has been signed out.')}${p(`If this wasn't you, reply to this email straight away or write to <a href="mailto:${BRAND.support}">${BRAND.support}</a>.`)}`);
+  return { subject: 'Your Studywise password was changed', html: withFooter(html), text: `Your Studywise password was changed. If this wasn't you, contact ${BRAND.support} straight away.` };
+}
+export function accountDeletedEmail({ name }) {
+  const html = shell('Studywise account', 'Your account has been deleted', `${hello(name)}${p('As you asked, we have deleted your Studywise account and all your children\'s learning data: progress, answers, reports, whiteboards and reading records. Any subscription has been cancelled and you won\'t be charged again.')}${p('Payment records are kept by our payment provider, Stripe, for as long as the law requires (usually 6 years). This email is the last one we\'ll send you.')}${p('Thank you for trying Studywise.')}`);
+  return { subject: 'Your Studywise account has been deleted', html, text: 'Your Studywise account and all your children\'s data have been deleted. Any subscription has been cancelled.' };
+}
+export function renewalReminderEmail({ name, planName, amount, renews, cycle, appUrl = '' }) {
+  const when = new Date(renews).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const html = shell('Studywise · plan reminder', 'Your plan renews soon', `${hello(name)}${p(`Your <b>${esc(planName)}</b> plan renews on <b>${when}</b>, and we'll take <b>£${Number(amount).toFixed(2)}</b> (${cycle === 'yearly' ? 'yearly' : 'monthly'}).`)}${p('Nothing to do if you\'re staying with us. If you want to change or cancel your plan, you can do it in two clicks before then.')}${btn(appUrl, 'Manage my plan')}${p(`<span style="color:${C.muted}">Changed your mind after a charge? You can have a full refund within 14 days of any payment.</span>`)}`);
+  return { subject: `Your Studywise plan renews on ${new Date(renews).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, html: withFooter(html), text: `Your ${planName} plan renews on ${when} (£${Number(amount).toFixed(2)}). Manage or cancel it in Studywise: ${appUrl}` };
+}
+export function inactiveWarningEmail({ name, appUrl = '' }) {
+  const html = shell('Studywise account', 'We\'ll delete your account in 30 days', `${hello(name)}${p('Nobody has signed in to your Studywise account for 2 years. To protect your family\'s data, we\'ll delete the account and your children\'s learning records in 30 days.')}${p('Want to keep it? Just sign in before then.')}${btn(appUrl, 'Sign in to keep my account')}`);
+  return { subject: 'Your Studywise account will be deleted in 30 days', html: withFooter(html), text: `Nobody has signed in to your Studywise account for 2 years. Sign in within 30 days to keep it: ${appUrl}` };
+}

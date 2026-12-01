@@ -93,12 +93,15 @@ r = await A('GET', '/api/houses'); ok(r.body.houses.length === 4 && r.body.house
 ok((await A('POST', '/api/mocks', { id: 'mock1', childId: 'c_maya123', exam: 'kent', correct: 20, total: 32, seconds: 1500 })).status === 200, 'mock stored');
 
 // billing
-r = await A('POST', '/api/billing/checkout', { tier: 'family', cycle: 'yearly', extraSeats: 1, addOns: ['writing', 'mocks'] });
+const PRC = await import('../assets/js/pricing.js'); for (const a of PRC.ADDONS) a.ready = a.id === 'writing' || a.id === 'mocks'; // as if these two services were live
+r = await A('POST', '/api/billing/checkout', { tier: 'family', cycle: 'yearly', extraSeats: 1, addOns: ['writing', 'mocks', 'tutor'] });
 ok(r.status === 200 && r.body.url.startsWith('https://checkout.stripe.com/'), 'checkout returns a Stripe Checkout URL');
 const co = calls.find(c => c.path === '/v1/checkout/sessions' && c.method === 'POST').params;
 ok(co.get('mode') === 'subscription' && co.get('line_items[0][price]') === 'price_studywise_family_yearly', 'plan price line item');
 ok(co.get('line_items[1][price]') === 'price_studywise_sibling_yearly' && co.get('line_items[1][quantity]') === '1', 'sibling line item with quantity');
 ok(co.get('line_items[2][price]') === 'price_studywise_addon_writing_yearly' && co.get('line_items[3][price]') === 'price_studywise_addon_mocks', 'recurring and one-off add-ons');
+ok(![...co.values()].some(v => v.includes('addon_tutor')), 'a coming-soon add-on is never charged');
+ok(![...co.values()].some(v => v.includes('addon_tutor')), 'a "coming soon" add-on is never charged');
 ok(+co.get('subscription_data[trial_period_days]') >= 1 && +co.get('subscription_data[trial_period_days]') <= 3, 'remaining days of the 3-day trial carried into Stripe');
 ok(calls.every(c => c.auth === 'Bearer sk_test_fake'), 'secret key sent only as Bearer auth');
 const sid = r.body.id;
@@ -143,10 +146,39 @@ ok((await client()('POST', '/api/ai/hint', { prompt: 'x' })).status === 401, 'AI
 
 // monthly reports + email
 r = await A('POST', '/api/reports/generate', { childId: 'c_maya123' }); ok(r.status === 200 && r.body.report.child.name === 'Maya' && Array.isArray(r.body.report.positives) && Array.isArray(r.body.report.concerns), 'monthly report generated (highlights, areas to work on, focus)');
+ok((await A('GET', '/api/me')).body.user.emailVerified === false, 'new accounts start with an unconfirmed email');
+r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === false && r.body.reason === 'unverified', "a child's report is never emailed to an unconfirmed address");
+D.q("UPDATE users SET email_verified_at = ? WHERE email IN ('ann@example.com', 'bo@example.com')").run(Date.now()); // the emailed-link flow itself is tested below
 r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === false && r.body.reason === 'not-configured', 'without an email provider the report is saved but not sent');
 const mails = []; const mailSrv = http.createServer(async (req, res) => { let b = ''; for await (const ch of req) b += ch; mails.push({ auth: req.headers.authorization, body: JSON.parse(b) }); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id: 'em_1' })); });
 await new Promise(rs => mailSrv.listen(0, rs)); process.env.RESEND_API_KEY = 're_test'; process.env.RESEND_API_BASE = 'http://127.0.0.1:' + mailSrv.address().port;
-r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === true && mails[0].body.to[0] === 'ann@example.com' && /Maya.s Studywise report/.test(mails[0].body.subject) && mails[0].body.html.includes('What went well'), 'report emailed to the parent with subject and HTML');
+/* ---------- account basics: confirm email, forgot/reset/change password ---------- */
+{ const C = client(); const linkIn = (m, kind) => (m.body.html.match(new RegExp('#/' + kind + '/([A-Za-z0-9_-]+)')) || [])[1];
+  r = await C('POST', '/api/signup', { name: 'Cy Parent', email: 'cy@example.com', password: 'correct-horse' }); await new Promise(rs => setTimeout(rs, 150));
+  const wel = mails.find(m => m.body.to[0] === 'cy@example.com' && /Welcome/.test(m.body.subject)); const vt = wel && linkIn(wel, 'verify');
+  ok(vt && wel.body.html.includes('http://localhost:9999/app.html#/verify/'), 'the welcome email carries a confirm-your-email link');
+  ok(!JSON.stringify(D.q('SELECT * FROM auth_tokens').all()).includes(vt), 'only a hash of the link token is stored');
+  ok((await client()('POST', '/api/email/verify', { token: 'nope' })).status === 400, 'a made-up link is rejected');
+  r = await client()('POST', '/api/email/verify', { token: vt }); ok(r.status === 200 && r.body.email === 'cy@example.com', 'opening the link confirms the email (works without being logged in)');
+  ok((await C('GET', '/api/me')).body.user.emailVerified === true, 'me shows the email as confirmed');
+  ok((await client()('POST', '/api/email/verify', { token: vt })).status === 400, 'a link can only be used once');
+  const before = mails.length; r = await client()('POST', '/api/password/forgot', { email: 'nobody@example.com' });
+  ok(r.status === 200 && r.body.ok && mails.length === before, 'forgot password: same answer for unknown emails, and nothing is sent');
+  r = await client()('POST', '/api/password/forgot', { email: 'CY@example.com ' }); const rm = mails.at(-1); const rt = linkIn(rm, 'reset');
+  ok(r.body.ok && rm.body.to[0] === 'cy@example.com' && /Reset your Studywise password/.test(rm.body.subject) && rt, 'forgot password emails a one-hour reset link');
+  ok((await client()('POST', '/api/password/reset', { token: rt, password: 'short' })).status === 400, 'reset: short passwords rejected (link not used up)');
+  const R2 = client(); r = await R2('POST', '/api/password/reset', { token: rt, password: 'new-password-1' });
+  ok(r.status === 200 && r.body.user.email === 'cy@example.com', 'reset sets the new password and signs in');
+  ok((await C('GET', '/api/me')).status === 401, 'resetting the password signs out every other device');
+  ok((await client()('POST', '/api/login', { email: 'cy@example.com', password: 'correct-horse' })).status === 401 && (await C('POST', '/api/login', { email: 'cy@example.com', password: 'new-password-1' })).status === 200, 'old password stops working; the new one works');
+  ok((await client()('POST', '/api/password/reset', { token: rt, password: 'another-pass' })).status === 400, 'a reset link can only be used once');
+  ok(mails.some(m => m.body.to[0] === 'cy@example.com' && /password was changed/.test(m.body.subject)), 'a "your password was changed" email is sent');
+  ok((await C('POST', '/api/password/change', { current: 'wrong', password: 'brand-new-pass' })).status === 401, 'change password needs the current password');
+  r = await C('POST', '/api/password/change', { current: 'new-password-1', password: 'brand-new-pass' }); ok(r.status === 200 && (await C('GET', '/api/me')).status === 200, 'change password works and keeps this device signed in');
+  ok((await R2('GET', '/api/me')).status === 401, 'changing the password signs out the other devices');
+  globalThis.CY = C;
+}
+r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === true && mails.at(-1).body.to[0] === 'ann@example.com' && /Maya.s Studywise report/.test(mails.at(-1).body.subject) && mails.at(-1).body.html.includes('What went well'), 'report emailed to the parent with subject and HTML');
 r = await A('GET', '/api/reports?childId=c_maya123'); ok(r.body.reports.length === 1 && r.body.reports[0].emailedAt, 'report saved with emailed date');
 ok((await B('GET', '/api/reports?childId=c_maya123')).status === 404, 'another family cannot read the report');
 await A('PUT', '/api/family', { emailReports: false }); ok((await A('GET', '/api/me')).body.family.emailReports === false, 'parent can switch monthly emails off');
@@ -173,6 +205,8 @@ const cara = D.q("SELECT f.* FROM families f JOIN users u ON u.family_id = f.id 
 const tStart = cara.trial_ends - 3 * 864e5; const now1 = tStart + 20 * 3600e3; // 8pm on day 1
 const caraKid = { ...childDoc('c_cara1', 'Cleo', ['kent'], 5), dailyMins: 40, log: Array.from({ length: 30 }, (_, i) => ({ d: tStart + 17 * 3600e3 + i * 4e4, topic: i % 2 ? 'm-fractions' : 'm-area', c: i % 3 ? 1 : 0, s: 40 })) };
 ok((await Cc('PUT', '/api/children/c_cara1', { doc: caraKid })).status === 200, 'trial child added');
+ok((await (await import('../server/app.js')).handlerLifecycle(now1)).day1 === 0, 'no child reports go to an email address that has not been confirmed');
+ok((await client()('POST', '/api/email/verify', { token: welcome.body.html.match(/#\/verify\/([A-Za-z0-9_-]+)/)[1] })).status === 200, 'Cara confirms her email from the welcome email');
 const { handlerLifecycle } = await import('../server/app.js'); mails.length = 0;
 let lr = await handlerLifecycle(tStart + 15 * 3600e3); ok(lr.day1 === 0, 'no day-1 email before 7pm');
 lr = await handlerLifecycle(now1); const d1 = mails.find(m => m.body.to[0] === 'cara@example.com');
@@ -206,7 +240,6 @@ r = await A('GET', '/api/admin/emails'); ok(r.body.emails.some(e => e.kind === '
   doc.dates = { [ev.id]: { done: true } }; D.q("UPDATE children SET doc = ? WHERE id = 'c_maya123'").run(JSON.stringify(doc));
   const t3 = new Date(ev.date - 2 * 864e5); t3.setHours(10, 0, 0, 0); mails.length = 0; await handlerLifecycle(t3.getTime()); ok(!mails.some(m => m.body.subject.includes(ev.title)), 'no reminder once the parent ticks it off'); }
 delete process.env.ADMIN_EMAILS;
-mailSrv.close();
 
 // whiteboards: boards, isolation, pictures, "Check my working"
 const wdoc = { v: 1, pages: [{ id: 'p1', bg: 'grid', w: 1600, h: 1000, items: [{ id: 's1', t: 'stroke', tool: 'pen', c: '#1B2430', w: 4, pts: [1, 2, .5, 3, 4, .5] }] }] };
@@ -255,7 +288,37 @@ ok((await B('GET', '/api/me')).body.family.access === false, 'expired trial → 
 ok((await A('GET', '/server/app.js')).status === 404 && (await A('GET', '/package.json')).status === 404, 'server source is not served');
 ok((await A('GET', '/app.html')).status === 200, 'app is served');
 ok((await A('DELETE', '/api/children/c_leo1234')).status === 200, 'child deleted');
+/* ---------- your data: export and delete ---------- */
+{ const C = globalThis.CY; ok((await C('PUT', '/api/children/c_cyk1234', { doc: childDoc('c_cyk1234', 'Kit') })).status === 200, 'third family adds a child');
+  const r1 = await fetch(BASE + '/api/account/export', { headers: { Cookie: (await (async () => { const x = await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studywise': '1' }, body: JSON.stringify({ email: 'cy@example.com', password: 'brand-new-pass' }) }); return x.headers.get('set-cookie').split(';')[0]; })()) } });
+  const ex = await r1.json(); ok(r1.headers.get('content-disposition').includes('attachment') && ex.account.email === 'cy@example.com' && Array.isArray(ex.children) && 'answers' in ex && 'whiteboards' in ex && !JSON.stringify(ex).includes('scrypt$'), 'data export: a downloadable JSON of everything we hold (never the password hash)');
+  ok(!JSON.stringify(ex).includes('Maya'), "the export holds only this family's data");
+  ok((await C('POST', '/api/account/delete', { password: 'brand-new-pass' })).status === 400, 'delete needs DELETE typed to confirm');
+  ok((await C('POST', '/api/account/delete', { password: 'wrong', confirm: 'DELETE' })).status === 401, 'delete needs the password');
+  const fid = D.q("SELECT family_id FROM users WHERE email = 'cy@example.com'").get().family_id;
+  r = await C('POST', '/api/account/delete', { password: 'brand-new-pass', confirm: 'DELETE' });
+  ok(r.status === 200 && !D.q("SELECT 1 FROM users WHERE email = 'cy@example.com'").get() && !D.q('SELECT 1 FROM families WHERE id = ?').get(fid) && !D.q('SELECT 1 FROM children WHERE family_id = ?').get(fid) && !D.q('SELECT 1 FROM email_log WHERE family_id = ?').get(fid), 'delete account removes the family, children and email log');
+  ok((await C('GET', '/api/me')).status === 401, 'and signs out'); await new Promise(rs => setTimeout(rs, 200));
+  ok(mails.some(m => m.body.to[0] === 'cy@example.com' && /has been deleted/.test(m.body.subject)) && !D.q("SELECT 1 FROM email_log WHERE to_addr = 'cy@example.com'").get(), 'a goodbye email is sent, with no record of the address kept');
+}
+/* ---------- retention rules ---------- */
+{ const C = client(); await C('POST', '/api/signup', { name: 'Old Trial', email: 'old@example.com', password: 'correct-horse' }); const ofid = D.q("SELECT family_id FROM users WHERE email = 'old@example.com'").get().family_id;
+  await C('POST', '/api/signup', { name: 'Gone Quiet', email: 'quiet@example.com', password: 'correct-horse' }); const qfid = D.q("SELECT family_id FROM users WHERE email = 'quiet@example.com'").get().family_id;
+  const { handlerLifecycle: hl } = await import('../server/app.js'); const t0 = Date.now();
+  D.q("UPDATE families SET plan_status = 'active', stripe_subscription_id = 'sub_quiet' WHERE id = ?").run(qfid);
+  await hl(t0); ok(D.q('SELECT 1 FROM families WHERE id = ?').get(ofid), 'a fresh trial is kept');
+  await hl(t0 + 370 * 864e5); ok(!D.q('SELECT 1 FROM families WHERE id = ?').get(ofid), 'a trial that never subscribed is deleted 12 months after it ended');
+  ok(D.q('SELECT 1 FROM families WHERE id = ?').get(qfid), 'paying families are never removed by the retention rules');
+  D.q("UPDATE families SET plan_status = 'cancelled', stripe_subscription_id = NULL, trial_ends = ? WHERE id = ?").run(t0 + 1000 * 864e5, qfid); D.q("UPDATE users SET last_seen_at = ? WHERE email = 'quiet@example.com'").run(t0 - 731 * 864e5);
+  await hl(t0); ok(D.q("SELECT 1 FROM email_log WHERE kind = 'inactive-warn' AND family_id = ?").get(qfid) && D.q('SELECT 1 FROM families WHERE id = ?').get(qfid), 'unused for 2 years: warned first, not deleted');
+  await hl(t0 + 10 * 864e5); ok(D.q('SELECT 1 FROM families WHERE id = ?').get(qfid), 'still kept during the 30-day notice');
+  await hl(t0 + 31 * 864e5); ok(!D.q('SELECT 1 FROM families WHERE id = ?').get(qfid), 'deleted 30 days after the warning');
+}
+/* ---------- error monitoring ---------- */
+r = await client()('POST', '/api/errors', { message: 'TypeError: x is undefined', detail: 'at kid.js:12', url: '/app.html#/kid' }); ok(r.status === 200 && D.q("SELECT 1 FROM errors WHERE source = 'browser' AND message LIKE 'TypeError%'").get(), 'browser errors are recorded');
+process.env.ADMIN_EMAILS = 'ann@example.com'; const NB = client(); await NB('POST', '/api/signup', { name: 'Not Admin', email: 'na@example.com', password: 'correct-horse' }); r = await NB('GET', '/api/admin/errors'); ok(r.status === 403, 'only admins can read the error log');
+process.env.ADMIN_EMAILS = 'ann@example.com'; r = await A('GET', '/api/admin/errors'); ok(r.status === 200 && r.body.errors[0].message.startsWith('TypeError'), 'admins see recent errors');
 ok((await A('POST', '/api/logout')).status === 200 && (await A('GET', '/api/me')).status === 401, 'logout ends the session');
 
 console.log(`\n${passed} API checks passed`);
-app.close(); stripeSrv.close(); aiSrv.close(); D.close();
+app.close(); stripeSrv.close(); aiSrv.close(); mailSrv.close(); D.close();

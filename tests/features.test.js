@@ -42,4 +42,11 @@ ok(months.every(m => m.picks.length === 2 && m.news && m.words.examples.length =
 ok(new Set(months.flatMap(m => m.picks.map(p => p.title))).size >= 12, 'books of the month rotate through the list');
 ok(B.booksOfMonth('y6', new Date(2026, 11, 1)).picks.some(p => p.title === 'A Christmas Carol'), 'December special for Year 6');
 ok(B.bandOf(2) === 'y23' && B.bandOf(5) === 'y45' && B.bandOf(6) === 'y6', 'year groups map to reading bands');
+// --- honest predictions: always a range, wider when there is little evidence
+{ const L = await import('../assets/js/learner.js'); const S = L.SCALES.elevenplus;
+  const [a, b] = L.scoreRange(110, S, 'low'), [c, d] = L.scoreRange(110, S, 'good');
+  ok(a < 110 && b > 110 && (b - a) > (d - c), 'estimated scores are ranges, wider with little evidence');
+  ok(L.scoreRange(140, S, 'low')[1] === 141 && L.scoreRange(70, S, 'low')[0] === 69, 'ranges stay inside the scale');
+  ok(L.evidenceOf({ model: { topics: { a: { n: 40 } } } }).level === 'low' && L.evidenceOf({ model: { topics: { a: { n: 500 } } }, mocks: [{}, {}, {}, {}, {}] }).level === 'good', 'confidence grows with answers and mocks');
+  ok(L.rangeText([104, 118]) === '104–118', 'range text'); }
 console.log(`\n${passed} feature checks passed`);

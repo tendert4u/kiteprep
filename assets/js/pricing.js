@@ -6,14 +6,17 @@ export const PLANS = {
   family: { name: 'Family', seats: 2, monthly: 34.99, yearly: 279, blurb: 'Two children, plus add more siblings' }
 };
 export const SIBLING = { monthly: 9.99, yearly: 79, max: 6 };
+// `ready: false` = shown as "coming soon" and can't be bought. Only switch an add-on on once the service is staffed
+// and you can deliver exactly what its description says (selling a service you can't provide breaks consumer law).
 export const ADDONS = [
-  { id: 'tutor', name: 'Live 1:1 tutor sessions', price: 119, per: 'month', detail: '4 × 45-minute online sessions a month with a qualified 11+ tutor, booked around your diary.' },
-  { id: 'writing', name: 'Creative writing marking', price: 19.99, per: 'month', detail: '4 pieces of writing marked each month by an English specialist, with detailed feedback within 72 hours.' },
-  { id: 'mocks', name: 'School-specific mock exam pack', price: 14.99, per: 'one-off', detail: '6 full-length timed mocks in your target school\'s exact format, with national ranking.' },
-  { id: 'interview', name: 'Interview & scholarship prep', price: 29.99, per: 'month', detail: 'Independent-school interview practice, scholarship stretch papers and a mock interview video call.' },
-  { id: 'books', name: 'Printed workbook bundle', price: 24.99, per: 'one-off', detail: 'Four printed practice books (one per subject) posted to your door for offline practice.' },
-  { id: 'coach', name: 'Parent strategy call', price: 39, per: 'one-off', detail: '30-minute call with an 11+ consultant: school choices, timeline and a personal study plan.' }
+  { id: 'tutor', ready: false, name: 'Live 1:1 tutor sessions', price: 119, per: 'month', detail: '4 × 45-minute online sessions a month with a qualified 11+ tutor, booked around your diary.' },
+  { id: 'writing', ready: false, name: 'Creative writing marking', price: 19.99, per: 'month', detail: '4 pieces of writing marked each month by an English specialist, with detailed feedback within 72 hours.' },
+  { id: 'mocks', ready: false, name: 'School-specific mock exam pack', price: 14.99, per: 'one-off', detail: '6 full-length timed mocks in your target exam\'s format, with a detailed marked report.' },
+  { id: 'interview', ready: false, name: 'Interview & scholarship prep', price: 29.99, per: 'month', detail: 'Independent-school interview practice, scholarship stretch papers and a mock interview video call.' },
+  { id: 'books', ready: false, name: 'Printed workbook bundle', price: 24.99, per: 'one-off', detail: 'Four printed practice books (one per subject) posted to your door for offline practice.' },
+  { id: 'coach', ready: false, name: 'Parent strategy call', price: 39, per: 'one-off', detail: '30-minute call with an 11+ consultant: school choices, timeline and a personal study plan.' }
 ];
+export const readyAddOns = (ids = []) => ids.filter(id => ADDONS.find(a => a.id === id)?.ready);
 export const PAY_METHODS = [
   { id: 'card', name: 'Debit / credit card', icons: 'Visa · Mastercard · Amex' },
   { id: 'apple', name: 'Apple Pay', icons: '' }, { id: 'google', name: 'Google Pay', icons: '' },

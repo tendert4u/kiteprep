@@ -44,7 +44,7 @@ function pricing(cycle) {
 }
 pricing('monthly');
 document.querySelectorAll('input[name=lcycle]').forEach(i => i.onchange = () => pricing(i.value));
-$('#addons').innerHTML = ADDONS.map(a => `<div class="addon static"><span><b>${a.name}</b> <em>${money(a.price)}${a.per === 'month' ? '/mo' : ' one-off'}</em><small>${a.detail}</small></span></div>`).join('');
+$('#addons').innerHTML = ADDONS.map(a => `<div class="addon static${a.ready ? '' : ' soon'}"><span><b>${a.name}</b> <em>${a.ready ? `${money(a.price)}${a.per === 'month' ? '/mo' : ' one-off'}` : 'Coming soon'}</em><small>${a.detail}</small></span></div>`).join('');
 $('#paymethods').innerHTML = PAY_METHODS.map(p => `<span class="paychip">${p.name}</span>`).join('');
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-demo-video]'); if (b) { const t = TOPICS[b.dataset.demoVideo]; const q = question(t.id, 1); q.visualHtml = q.visual || ''; if (q.pics) q.answerLabel = 'the figure shown'; playVideo(lessonVideo(t, q), { title: `${t.title} — sample lesson` }); }

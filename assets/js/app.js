@@ -10,6 +10,7 @@ import { adminPage } from './adminpage.js';
 import { kidReading } from './reading.js';
 import { kidTables } from './mtc.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
+import { forgotPage, resetPage, verifyPage, accountPage } from './account.js';
 
 const app = $('#app');
 
@@ -28,7 +29,7 @@ function authPage(mode = 'login') {
     <button class="btn video" data-demo>✨ Explore the demo family</button></section>
     <section class="card auth-card"><div class="tabs small"><a href="#/login" class="${mode === 'login' ? 'on' : ''}">Log in</a><a href="#/signup" class="${mode === 'signup' ? 'on' : ''}">Start free trial</a></div>
     <form class="form" data-auth>${mode === 'signup' ? '<label>Your name<input name="name" autocomplete="name" required></label>' : ''}<label>Email<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" minlength="${mode === 'signup' ? 8 : 1}" required></label>
-    ${mode === 'signup' ? '<label class="chk"><input type="checkbox" required> I agree to the terms and privacy policy. My child\'s data is never sold or shown to other families.</label>' : ''}<p class="err" hidden></p><button class="btn primary big-btn">${mode === 'signup' ? 'Create parent account' : 'Log in'}</button></form>
+    ${mode === 'signup' ? '<label class="chk"><input type="checkbox" required> I agree to the <a class="link" href="terms.html" target="_blank" rel="noopener">terms</a> and <a class="link" href="privacy.html" target="_blank" rel="noopener">privacy policy</a>. My child\'s data is never sold or shown to other families.</label>' : ''}<p class="err" hidden></p><button class="btn primary big-btn">${mode === 'signup' ? 'Create parent account' : 'Log in'}</button>${mode === 'login' ? '<p class="sm center"><a class="link" href="#/forgot">Forgotten your password?</a></p>' : ''}</form>
     <p class="muted sm">Children sign in through the parent account, with an optional PIN, so there are no child emails or passwords to remember.</p></section></main>`;
   bindTop();
   $('[data-demo]').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Loading the demo…'; try { await st.seedDemo(); } catch (x) { e.target.disabled = false; e.target.textContent = '✨ Explore the demo family'; return toast(x.message, 'bad'); } toast('👋 Welcome to the demo family: Maya (Kent Test) and Leo (All-Rounder)'); go('#/parent'); };
@@ -59,6 +60,8 @@ async function route() {
   document.querySelectorAll('.modal, .vmodal').forEach(m => m.remove()); document.body.classList.remove('noscroll');
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   const s = st.state().session; window.scrollTo(0, 0);
+  // Links from emails work whether or not someone is signed in.
+  if (a === 'forgot' || a === 'reset' || a === 'verify') { app.innerHTML = `${topbar()}<main class="wrap auth-narrow" id="main"></main>`; bindTop(); const m = $('#main'); return a === 'forgot' ? forgotPage(m) : a === 'reset' ? resetPage(m, b) : verifyPage(m, b); }
   if (!s || !st.family()) { return authPage(a === 'signup' ? 'signup' : 'login'); }
   const kid = st.activeChild();
   if (a === 'kid') {
@@ -91,6 +94,7 @@ async function route() {
   if (a === 'parent' && b === 'child') { await st.loadCohort(st.child(c)); return childReport(m, c, d || 'overview'); }
   if (a === 'parent' && b === 'add') return addChildPage(m);
   if (a === 'parent' && b === 'billing') return billing(m, params);
+  if (a === 'parent' && b === 'account') return accountPage(m);
   if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return adminPage(m); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');
   await Promise.all(st.kids().map(k => st.loadCohort(k)));
@@ -107,6 +111,9 @@ window.addEventListener('studywise:sync', e => {
   if (d.type === 'error' && Date.now() - lastSyncErr > 60e3) { lastSyncErr = Date.now(); toast(d.offline ? '📴 Offline: your work is saved and will sync later.' : 'Couldn\'t save to the server. Retrying…', 'bad'); }
 });
 initTips();
+// Error monitoring: unexpected errors are sent to the server log (admins see them on the dashboard).
+window.addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) st.reportError(e.message, e.error?.stack || `${e.filename}:${e.lineno}`); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && !r.offline && !r.status) st.reportError(String(r.message || r), r.stack); });
 window.addEventListener('hashchange', route);
 st.init().then(route).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>Studywise couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
