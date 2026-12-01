@@ -21,6 +21,7 @@ export function parentHome(root) {
   const f = st.family(); const kids = st.kids(); const p = f.plan; const trialLeft = Math.ceil((p.trialEnds - Date.now()) / st.DAYMS);
   root.innerHTML = `${nav('home')}${verifyBanner()}
   ${p.status === 'trial' && f.access !== false ? `<div class="banner"><div><b>🎁 Free trial: day ${st.trialInfo().day || 1} of 3</b> (ends ${date(p.trialEnds, { weekday: 'long', day: 'numeric', month: 'short' })}). No card needed until you choose a plan.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
+  ${thisWeek(kids)}
   ${trialCard(f, kids)}
   ${satsSwitch(kids)}
   ${comingUp(kids)}
@@ -35,6 +36,26 @@ export function parentHome(root) {
   $$('[data-tosats]', root).forEach(b => b.onclick = () => { const c = st.child(b.dataset.tosats); st.updateChild(c.id, { exams: ['sats'], planSettings: { ...(c.planSettings || {}), examDate: null, target: 100 } }); c.today = null; c.plan = null; toast(`📘 ${esc(c.name)} is now on the KS2 SATs plan`, 'gold'); parentHome(root); });
   $$('[data-tprev]', root).forEach(b => b.onclick = async () => { const v = b.dataset.tprev; st.setTrialPreview(v === 'ended' ? 'ended' : +v); if (v === 'ended') for (const k of st.kids()) await st.ensureTrialReport(k); parentHome(root); });
 }
+/* ---------- This week: how are they doing, what to do next, are they on track? ---------- */
+function thisWeek(kids) {
+  if (!kids.length) return '';
+  const row = c => {
+    const a = st.activity(c, 14); const wk = a.slice(7), prev = a.slice(0, 7); const sum = (l, k) => l.reduce((x, d) => x + d[k], 0);
+    const n = sum(wk, 'n'), mins = sum(wk, 'mins'), acc = n ? Math.round(sum(wk, 'ok') / n * 100) : null, pn = sum(prev, 'n'), pacc = pn ? Math.round(sum(prev, 'ok') / pn * 100) : null;
+    const days = wk.filter(d => d.n).length; const goal = c.dailyMins || 20;
+    const doing = !n ? `<b>No practice yet this week.</b> Aim for ${goal} minutes a day.` : `<b>${n} questions</b> on ${days} day${days === 1 ? '' : 's'} (${mins} min)${acc != null ? `, <b>${acc}% correct</b>${pacc != null ? ` (${acc > pacc ? '▲ up' : acc < pacc ? '▼ down' : 'same as'} ${acc === pacc ? 'last week' : `from ${pacc}%`})` : ''}` : ''}.`;
+    const g = st.L.gaps(c, { limit: 2 }); const hw = c.homework.filter(h => h.status !== 'done').sort((x, y) => x.due - y.due)[0];
+    const next = [hw ? `Homework: <b>${esc(hw.title)}</b> (${st.hwStatus(hw) === 'Overdue' ? '<span class="bad">overdue</span>' : 'due ' + date(hw.due, { weekday: 'short' })})` : '', ...g.map(x => `Practise <b>${esc(TOPICS[x.topic].title)}${x.name ? `: ${esc(x.name)}` : ''}</b>`)].filter(Boolean).slice(0, 3);
+    const r = st.L.readinessModel(c);
+    const track = r.onTrack === true ? `<span class="chip c-good">On track</span> estimated ${r.rangeText} by the exam (target ${r.target})` : r.onTrack === false ? `<span class="chip c-warn">Needs a push</span> at this pace, about ${r.projectedRange || r.rangeText} by the exam (target ${r.target})` : `<span class="chip c-new">Too early to tell</span> estimated ${r.rangeText} now: we need about two weeks of practice to project ahead`;
+    return `<div class="tw-row"><div class="tw-who"><span class="kav xs">${c.avatar}</span><b>${esc(c.name)}</b></div>
+      <div><small class="muted">How are they doing?</small><p>${doing}</p></div>
+      <div><small class="muted">What next?</small>${next.length ? `<ul>${next.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p>Keep going with the daily timetable: no gaps found yet.</p>'}</div>
+      <div><small class="muted">On track?</small><p>${track}</p></div></div>`;
+  };
+  return `<section class="card thisweek"><div class="row-between"><h3>📋 This week</h3><span class="muted sm">The three things that matter most</span></div>${kids.map(row).join('')}</section>`;
+}
+
 /* ---------- key dates: deadlines, test days, results ---------- */
 function comingUp(kids) {
   const rows = kids.flatMap(c => KD.keyDates(c).filter(e => !e.done && !e.past && e.days <= 365).map(e => ({ c, e }))).sort((a, b) => a.e.date - b.e.date).slice(0, 6);
@@ -234,12 +255,15 @@ function planTab(T, c, pr) {
 }
 const PHASES_LABEL = k => (st.L.PHASES[k] || {}).label || k;
 
+// The pages parents use most are always visible; the rest sit under "More".
+const MAIN_TABS = ['insights', 'plan', 'homework', 'mocks', 'reports', 'trial'];
 export function childReport(root, id, tab = 'insights') {
   const c = st.child(id); if (!c) return go('#/parent');
   const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['trial', 'Readiness report'], ['reading', 'Reading'], ['dates', 'Key dates'], ['boards', 'Whiteboards'], ['settings', 'Settings']];
   root.innerHTML = `${nav('')}<p class="crumb"><a class="link" href="#/parent">← Family</a></p>
   <section class="topic-h"><div class="hello-l"><span class="kav">${c.avatar}</span><div><p class="yearline"><span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span><span class="eyebrow">${esc(pr.name)}</span></p><h1>${esc(c.name)}'s report</h1><p class="muted sm">${c.schools.length ? 'Target schools: ' + c.schools.map(esc).join(', ') : 'No schools chosen yet: following the All-Rounder plan'}</p></div></div><span${tip(X.readiness(c), 'readiness', c.id)}>${ring(st.readiness(c), { size: 84 })}</span></section>
-  <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}</div><div data-tab></div>`;
+  <div class="tabs" role="tablist">${tabs.filter(([k]) => MAIN_TABS.includes(k) || k === tab).map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}<label class="more-tabs"><span class="sr-only">More</span><select data-moretab aria-label="More pages"><option value="">More ▾</option>${tabs.filter(([k]) => !MAIN_TABS.includes(k) && k !== tab).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div><div data-tab></div>`;
+  $('[data-moretab]', root).onchange = e => { if (e.target.value) go(`#/parent/child/${id}/${e.target.value}`); };
   const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings, boards: parentBoards, trial: trialTab, reading: parentReading, dates: datesTab })[tab] || insights)(T, c, pr);
 }
 function overview(T, c, pr) {

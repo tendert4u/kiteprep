@@ -1,5 +1,6 @@
 // Studywise HTTP API + static file server (no framework, no dependencies).
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { brotliCompressSync, gzipSync, constants as ZC } from 'node:zlib';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from 'node:crypto';
@@ -554,16 +555,23 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   };
   const compiled = Object.entries(routes).map(([k, fn]) => { const [method, path] = k.split(' '); return { method, re: new RegExp('^' + path.replace(/:[a-z]+/g, '([^/]+)') + '$'), fn }; });
 
+  const zcache = new Map();
   async function serveStatic(req, res, url) {
     let p = decodeURIComponent(url.pathname); if (p.endsWith('/')) p += 'index.html';
     if (STATIC_DENY.test(p)) { res.writeHead(404); return res.end('Not found'); }
     const file = normalize(join(ROOT, p)); if (!file.startsWith(ROOT + sep)) { res.writeHead(403); return res.end(); }
     try {
       const data = await readFile(file);
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': extname(file) === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=300',
+      // Compress text files (brotli or gzip): the app's JavaScript and CSS shrink to about a quarter. Cached in memory until the file changes.
+      let body = data, enc = null; const ae = String(req.headers['accept-encoding'] || '');
+      if (/\.(js|css|html|svg|json|webmanifest)$/.test(file) && data.length > 1024 && /\b(br|gzip)\b/.test(ae)) {
+        const m = (await stat(file)).mtimeMs; let c = zcache.get(file); if (!c || c.m !== m) zcache.set(file, c = { m });
+        if (/\bbr\b/.test(ae)) { c.br ||= brotliCompressSync(data, { params: { [ZC.BROTLI_PARAM_QUALITY]: 9 } }); body = c.br; enc = 'br'; } else { c.gz ||= gzipSync(data, { level: 9 }); body = c.gz; enc = 'gzip'; }
+      }
+      res.writeHead(200, { ...(enc ? { 'Content-Encoding': enc } : {}), Vary: 'Accept-Encoding', 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': extname(file) === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=300',
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
         'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com" });
-      res.end(data);
+      res.end(body);
     } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); }
   }
 

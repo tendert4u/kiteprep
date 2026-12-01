@@ -314,6 +314,15 @@ ok((await A('DELETE', '/api/children/c_leo1234')).status === 200, 'child deleted
   await hl(t0 + 10 * 864e5); ok(D.q('SELECT 1 FROM families WHERE id = ?').get(qfid), 'still kept during the 30-day notice');
   await hl(t0 + 31 * 864e5); ok(!D.q('SELECT 1 FROM families WHERE id = ?').get(qfid), 'deleted 30 days after the warning');
 }
+/* ---------- compression and backups ---------- */
+{ const r1 = await fetch(BASE + '/assets/js/store.js', { headers: { 'Accept-Encoding': 'br, gzip' } }); const body = await r1.text();
+  ok(r1.headers.get('content-encoding') === 'br' && body.includes('export function'), 'JavaScript is served brotli-compressed (the browser unpacks it)');
+  const { backupNow, pruneBackups, backedUpToday } = await import('../server/backup.js'); const { mkdtempSync, readdirSync, utimesSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'swb-')); const f = backupNow(D, { dir });
+  const { openDb: od } = await import('../server/db.js'); const copy = od(f); ok(copy.q('SELECT COUNT(*) n FROM families').get().n === D.q('SELECT COUNT(*) n FROM families').get().n, 'a backup is a complete, readable copy of the database'); copy.close();
+  ok(backedUpToday({ dir }), 'the nightly job knows a backup was made today');
+  const old = new Date(Date.now() - 20 * 864e5); const f2 = backupNow(D, { dir, now: old }); utimesSync(f2, old, old);
+  ok(pruneBackups({ dir }) === 1 && readdirSync(dir).length === 1, 'backups older than 14 days are removed'); }
 /* ---------- error monitoring ---------- */
 r = await client()('POST', '/api/errors', { message: 'TypeError: x is undefined', detail: 'at kid.js:12', url: '/app.html#/kid' }); ok(r.status === 200 && D.q("SELECT 1 FROM errors WHERE source = 'browser' AND message LIKE 'TypeError%'").get(), 'browser errors are recorded');
 process.env.ADMIN_EMAILS = 'ann@example.com'; const NB = client(); await NB('POST', '/api/signup', { name: 'Not Admin', email: 'na@example.com', password: 'correct-horse' }); r = await NB('GET', '/api/admin/errors'); ok(r.status === 403, 'only admins can read the error log');

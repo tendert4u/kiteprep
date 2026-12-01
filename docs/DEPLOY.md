@@ -68,13 +68,24 @@ Without a key, reports are still built and shown on the dashboard, and marked "e
 
 ## 5. Back up the database
 
-The whole database is one file. Back it up daily, for example:
+The server makes a backup every night from 2am (UK time) into `data/backups` (set `BACKUP_DIR` to change it), and deletes copies older than 14 days (`BACKUP_KEEP`), as the privacy policy promises. `npm run backup` makes one straight away.
+
+A backup on the same disk doesn't survive the disk failing, so **copy the backups folder off the server every night**. For example, with [rclone](https://rclone.org) and any S3-compatible storage in the UK:
 
 ```bash
-node --no-warnings -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync(process.env.DATABASE_FILE).exec(\"VACUUM INTO '/data/backup-$(date +%F).db'\")"
+# crontab -e   (03:00 every night, after the 2am backup)
+0 3 * * * rclone sync /srv/studywise/data/backups remote:studywise-backups --max-age 15d
 ```
 
+Restore by stopping the server and copying a backup over `DATABASE_FILE`. Test a restore once before launch.
+
 When you outgrow a single server (thousands of concurrent families), move to Postgres. All SQL lives in `server/app.js` and `server/db.js`.
+
+## 5b. Monitoring
+
+- **Errors:** browser errors from the app and server errors are recorded and shown on the admin dashboard (`#/admin`, "Errors").
+- **Uptime:** add a free uptime check (for example UptimeRobot or Better Stack) on `https://your-domain/api/health`, alerting your phone.
+- **Emails:** the admin dashboard's email log shows every email and whether it was delivered.
 
 ## 6. Go live checklist
 
@@ -82,9 +93,10 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 - [ ] `npm run stripe:setup` run with the **live** key
 - [ ] Live webhook endpoint created; live `STRIPE_WEBHOOK_SECRET` set
 - [ ] `PUBLIC_URL` is your https domain
-- [ ] Privacy policy, terms and a children's data (UK GDPR / Age Appropriate Design Code) review done
-- [ ] Daily database backups scheduled
-- [ ] Privacy notice mentions that pupils' whiteboard working can be checked by an AI service (Anthropic), with no names attached
+- [ ] Company details filled in `LEGAL` in `assets/js/brand.js` (the privacy policy and terms show a "draft" notice until they are)
+- [ ] Privacy policy and terms (`privacy.html`, `terms.html`) reviewed by a solicitor; ICO registration done; DPIA written
+- [ ] Off-server backup copy running, and one restore tested
+- [ ] Uptime check on `/api/health`
 - [ ] PDF uploads load PDF.js from `cdnjs.cloudflare.com` (allowed in the CSP). To avoid the CDN, copy `pdfjs-dist@3.11.174/build/pdf.min.js` and `pdf.worker.min.js` into `assets/vendor/` and change `BASE` in `assets/js/whiteboard/pdf.js`
 - [ ] `ADMIN_EMAILS` set; the welcome email and 8am admin summary arrive
 - [ ] Social accounts created (see `docs/SOCIAL.md`) and marked `live: true` in `assets/js/brand.js`

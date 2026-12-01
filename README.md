@@ -98,8 +98,12 @@ sw.js, manifest.webmanifest offline PWA
 |---|---|
 | Accounts & database | **Done.** SQLite on the server; scrypt passwords; HttpOnly session cookies; CSRF header check; login throttling; families can only see their own children. |
 | Payments | **Done.** Stripe Checkout (subscriptions, trials, siblings, add-ons, one-off extras), plan changes with proration, cancel/resume, customer portal, signed webhooks, invoices. Tested against Stripe test mode. |
-| Cohort comparison | **Live** from real answers once a topic has 20+ pupils in the same year and exam; estimated until then (the parent dashboard says which). Demo accounts are excluded. |
+| Cohort comparison | **Live** from real answers once a topic has 20+ pupils in the same year and exam. Until then the live service shows no comparison rather than made-up figures (the demo shows modelled data, labelled). |
+| Predictions | Shown as **ranges** with a confidence level, never one exact score, until they can be checked against real exam results. |
 | Whiteboard | **Phase 1 done** (see [`docs/WHITEBOARD.md`](docs/WHITEBOARD.md)). Planned: MathLive/KaTeX equations, real-time collaboration, live tutoring and video, tutor accounts and classrooms, and tldraw (needs a commercial licence). Handwriting checking needs `ANTHROPIC_API_KEY`; without it a practice checker marks the typed answer. |
 | Pip's voice | Uses the device's text-to-speech. For a consistent child voice, record or license one and pre-render lesson audio. |
 | App stores | Installs as a PWA today. For App Store / Google Play, wrap with Capacitor. |
-| Legal | Privacy policy, terms and a UK GDPR / Age Appropriate Design Code review are still needed before launch. |
+| Accounts & your data | **Done.** Email confirmation (child reports only go to a confirmed address), forgotten-password reset links, change password, download-my-data, delete account, automatic retention rules. |
+| Legal | **Drafted.** `privacy.html` and `terms.html` (with refunds), linked at sign-up and in the footer. Needs company details in `brand.js` and a solicitor's review. |
+| Operations | Nightly database backups, compressed static files, an error log on the admin dashboard, and CI (`.github/workflows/ci.yml`). |
+| Launch plan | See [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md). |
