@@ -9,6 +9,17 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 
 if (!process.env.ANTHROPIC_API_KEY) { console.error('✗ ANTHROPIC_API_KEY is not set.\n  Create a key at console.anthropic.com → Settings → API keys, then run:\n  ANTHROPIC_API_KEY=sk-ant-... npm run ai-check'); process.exit(1); }
+// Check the key's shape first (without printing it), then ask Anthropic directly, so a bad key gets a clear message.
+{ const raw = process.env.ANTHROPIC_API_KEY; const k = raw.trim().replace(/^["']|["']$/g, ''); if (k !== raw) { process.env.ANTHROPIC_API_KEY = k; console.log('ℹ Removed spaces or quote marks around the key.'); }
+  const odd = [...k].filter(c => !/[A-Za-z0-9_-]/.test(c)); console.log(`ℹ Key: starts "${k.slice(0, 13)}", ${k.length} characters${odd.length ? `, unexpected characters: ${JSON.stringify([...new Set(odd)])}` : ''}`);
+  const problems = []; if (!k.startsWith('sk-ant-')) problems.push('It should start with "sk-ant-". Create one at console.anthropic.com → Settings → API keys.');
+  if (odd.includes('.') || k.length < 60) problems.push('It looks like the shortened preview from the key list (it has dots, or is too short). The full key is shown only once, right after "Create key": make a new one and copy it from that pop-up.');
+  if (odd.some(c => c !== '.')) problems.push('It contains characters a key never has (quote marks, spaces or changed dashes). Copy it straight from the Console, not through a notes app.');
+  try { const r = await fetch('https://api.anthropic.com/v1/models', { headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01' } });
+    if (r.status === 401) problems.push('Anthropic says this key is not valid (401). Check it hasn\'t been deleted or disabled in the Console, or make a new one.');
+    else if (r.ok) console.log('✓ Anthropic accepts the key');
+    else console.log(`ℹ Anthropic replied ${r.status} to the key check`); } catch (e) { console.log(`ℹ Couldn't reach api.anthropic.com to check the key (${e.message}). Check your internet connection.`); }
+  if (problems.length) { console.error('\n✗ The API key needs fixing:\n  - ' + problems.join('\n  - ')); process.exit(1); } }
 delete process.env.RESEND_API_KEY; delete process.env.STRIPE_SECRET_KEY;
 const { openDb } = await import('../server/db.js'); const { createApp } = await import('../server/app.js');
 const D = openDb(':memory:'); const srv = http.createServer(createApp(D)); await new Promise(r => srv.listen(0, r)); const BASE = `http://127.0.0.1:${srv.address().port}`;
