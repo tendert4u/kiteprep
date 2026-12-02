@@ -7,6 +7,7 @@ import * as api from './api.js';
 import { adminMetrics } from './admin.js';
 import { READINESS_LEVELS } from './trial.js';
 import { date, rel, toast } from './ui.js';
+import { adminTabs } from './librarypage.js';
 
 const money = v => '£' + (Math.round(v * 100) / 100).toLocaleString('en-GB', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const tile = (v, l, sub = '') => `<div class="atile"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -33,7 +34,7 @@ export async function adminPage(root) {
   try { if (local) m = adminMetrics(localInput()); else { m = await api.call('GET', 'api/admin/overview'); emails = (await api.call('GET', 'api/admin/emails')).emails; errs = await api.call('GET', 'api/admin/errors').catch(() => errs); } }
   catch (e) { root.innerHTML = `<div class="card"><h2>Admin dashboard</h2><p class="bad">${esc(e.message)}</p><p class="muted">The admin dashboard is for the email addresses listed in <code>ADMIN_EMAILS</code> on the server.</p></div>`; return; }
   const k = m.kpis; const lvl = l => READINESS_LEVELS.find(x => x.lvl === l);
-  root.innerHTML = `<div class="page-h"><p class="eyebrow">Admin</p><h1>Studywise dashboard</h1><p class="muted">${local ? '<b>Local preview:</b> computed from the families stored in this browser (demo families are included here, but excluded on the live server). On the server this shows every family.' : `Live data · updated ${new Date(m.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. A summary is emailed to admins at 8am, and each new sign-up sends an alert.`}</p></div>
+  root.innerHTML = `${adminTabs('')}<div class="page-h"><p class="eyebrow">Admin</p><h1>Studywise dashboard</h1><p class="muted">${local ? '<b>Local preview:</b> computed from the families stored in this browser (demo families are included here, but excluded on the live server). On the server this shows every family.' : `Live data · updated ${new Date(m.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. A summary is emailed to admins at 8am, and each new sign-up sends an alert.`}</p></div>
   <section class="atiles">${tile(k.signupsToday, 'Sign-ups today', `${k.signups7} this week · ${k.signups30} in 30 days`)}${tile(k.trialsActive, 'In free trial', `${k.trialsEndedUnpaid} ended without paying`)}${tile(k.paying, 'Paying families', k.conversion == null ? 'conversion: not enough data' : `${k.conversion}% of trials convert`)}${tile(money(k.mrr), 'Monthly recurring revenue', `${money(k.revenue30)} paid in 30 days`)}
     ${tile(k.pupils, 'Pupils', `${k.activeToday} learned today`)}${tile(k.active7, 'Active pupils (7 days)', `${k.minsPerActivePupil7} min each on average`)}${tile(m.ai.ai7, 'AI checks (7 days)', `about $${m.ai.estCostUsd7}`)}${tile(m.email.sent7, 'Emails sent (7 days)', m.email.failed7 ? `<span class="bad">${m.email.failed7} failed</span>` : 'none failed')}</section>
   <div class="two">

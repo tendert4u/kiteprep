@@ -106,4 +106,5 @@ sw.js, manifest.webmanifest offline PWA
 | Accounts & your data | **Done.** Email confirmation (child reports only go to a confirmed address), forgotten-password reset links, change password, download-my-data, delete account, automatic retention rules. |
 | Legal | **Drafted.** `privacy.html` and `terms.html` (with refunds), linked at sign-up and in the footer. Needs company details in `brand.js` and a solicitor's review. |
 | Operations | Nightly database backups, compressed static files, an error log on the admin dashboard, and CI (`.github/workflows/ci.yml`). |
+| Question library | **Done.** Admin → Question library (`#/admin/library`): browse every topic's questions with worked solutions; add, edit, copy, retire or delete your own; import and export as a spreadsheet (CSV, with a template). Live questions are mixed into pupils' practice for their topic and level and count in the learner model like any other question. |
 | Launch plan | See [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md). |

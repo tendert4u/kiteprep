@@ -64,7 +64,11 @@ const SCHEMA = [
   // Error monitoring: browser errors reported by the app, and server errors. Shown on the admin dashboard.
   `CREATE TABLE IF NOT EXISTS errors (
     id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, message TEXT NOT NULL, detail TEXT, url TEXT, agent TEXT, user_id TEXT, created_at INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS errors_time ON errors(created_at)`
+  `CREATE INDEX IF NOT EXISTS errors_time ON errors(created_at)`,
+  // Question library: questions written by admins (the question itself is JSON in `data`; see assets/js/library.js).
+  `CREATE TABLE IF NOT EXISTS library_questions (
+    id TEXT PRIMARY KEY, topic TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL, author TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS library_status ON library_questions(status, topic)`
 ];
 
 export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') {

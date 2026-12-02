@@ -15,6 +15,9 @@ import { trialEndFrom, renderTrialReportHTML, trialReportSubject, buildTrialRepo
 import { welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter, verifyEmail, resetEmail, passwordChangedEmail, accountDeletedEmail, renewalReminderEmail, inactiveWarningEmail } from '../assets/js/emails.js';
 import { dueReminders } from '../assets/js/dates.js';
 import { adminMetrics } from '../assets/js/admin.js';
+import { validateQuestion } from '../assets/js/library.js';
+import { TOPICS } from '../assets/js/data/syllabus.js';
+import { SUBTOPICS } from '../assets/js/data/skills.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
 const scrypt = promisify(_scrypt);
@@ -168,6 +171,15 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   async function sendVerify(req, u) { const t = newToken(u.id, 'verify', 7 * DAY); return mail('verify', { to: u.email, ...verifyEmail({ name: u.name, url: linkFor(req, '/verify/' + t) }), familyId: u.family_id }); }
   // Reports about a child only go to a confirmed email address (a typo must never send a child's data to a stranger).
   const verified = u => !!u.email_verified_at;
+  /* ---------- question library ---------- */
+  const libRow = r => ({ ...JSON.parse(r.data), id: r.id, status: r.status, author: r.author, created: r.created_at, updated: r.updated_at });
+  const libCheck = q => { try { return validateQuestion(q, { topics: TOPICS, subtopics: SUBTOPICS }); } catch (e) { bad(e.message); } };
+  function libSave(q, author, id = null) {
+    const now = Date.now(); const { status, ...data } = q;
+    if (id && D.q('SELECT 1 FROM library_questions WHERE id = ?').get(id)) { D.q('UPDATE library_questions SET topic = ?, status = ?, data = ?, updated_at = ? WHERE id = ?').run(q.topic, status, JSON.stringify(data), now, id); return id; }
+    const nid = id && /^lq_[A-Za-z0-9_-]{6,30}$/.test(id) ? id : 'lq_' + randomBytes(9).toString('base64url');
+    D.q('INSERT INTO library_questions (id, topic, status, data, author, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(nid, q.topic, status, JSON.stringify(data), author, now, now); return nid;
+  }
   /* ---------- error monitoring ---------- */
   const errHits = new Map();
   function logError(source, message, { detail = '', url = '', agent = '', userId = null } = {}) {
@@ -435,6 +447,19 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       D.tx(() => { D.q('DELETE FROM email_log WHERE family_id = ?').run(f.id); D.q('UPDATE errors SET user_id = NULL WHERE user_id = ?').run(u.id); D.q('DELETE FROM families WHERE id = ?').run(f.id); });
       if (verified(u)) sendEmail({ to: u.email, ...accountDeletedEmail({ name: u.name }) }).catch(() => {}); // not logged: we keep no record of the address
       send(res, 200, { ok: true, deleted: true }, { 'Set-Cookie': cookie(req, '', 0) });
+    },
+    // Live library questions, for every signed-in family (pupils practise them alongside the built-in questions).
+    'GET /api/questions': req => { need(req); return { questions: D.q("SELECT * FROM library_questions WHERE status = 'live' ORDER BY created_at").all().map(libRow).map(({ author, ...q }) => q) }; },
+    'GET /api/admin/questions': req => { needAdmin(req); return { questions: D.q('SELECT * FROM library_questions ORDER BY updated_at DESC').all().map(libRow) }; },
+    'POST /api/admin/questions': async req => { const u = needAdmin(req); const id = libSave(libCheck(await json(req)), u.email); return { question: libRow(D.q('SELECT * FROM library_questions WHERE id = ?').get(id)) }; },
+    'PUT /api/admin/questions/:id': async (req, res, [qid]) => { const u = needAdmin(req); if (!D.q('SELECT 1 FROM library_questions WHERE id = ?').get(qid)) bad('Question not found', 404); libSave(libCheck(await json(req)), u.email, qid); return { question: libRow(D.q('SELECT * FROM library_questions WHERE id = ?').get(qid)) }; },
+    'DELETE /api/admin/questions/:id': (req, res, [qid]) => { needAdmin(req); D.q('DELETE FROM library_questions WHERE id = ?').run(qid); return { ok: true }; },
+    // Spreadsheet import: each row is checked on its own; good rows are saved (or update the row with the same id), bad rows are reported.
+    'POST /api/admin/questions/import': async req => {
+      const u = needAdmin(req); const b = JSON.parse(await rawBody(req, 8e6) || '{}'); const rows = Array.isArray(b.questions) ? b.questions.slice(0, 3000) : bad('No questions to import.');
+      let added = 0, updated = 0; const errors = [];
+      D.tx(() => { for (const [i, r] of rows.entries()) { try { const q = validateQuestion(r, { topics: TOPICS, subtopics: SUBTOPICS }); const exists = r.id && D.q('SELECT 1 FROM library_questions WHERE id = ?').get(r.id); libSave(q, u.email, r.id || null); exists ? updated++ : added++; } catch (e) { errors.push({ row: r.row || i + 2, message: e.message }); } } });
+      return { added, updated, errors };
     },
     'POST /api/errors': async req => {
       const ip = req.socket.remoteAddress; const now = Date.now(); const h = (errHits.get(ip) || []).filter(t => now - t < 3600e3); if (h.length >= 30) return { ok: true, dropped: true }; h.push(now); errHits.set(ip, h);

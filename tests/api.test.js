@@ -327,6 +327,22 @@ ok((await A('DELETE', '/api/children/c_leo1234')).status === 200, 'child deleted
 r = await client()('POST', '/api/errors', { message: 'TypeError: x is undefined', detail: 'at kid.js:12', url: '/app.html#/kid' }); ok(r.status === 200 && D.q("SELECT 1 FROM errors WHERE source = 'browser' AND message LIKE 'TypeError%'").get(), 'browser errors are recorded');
 process.env.ADMIN_EMAILS = 'ann@example.com'; const NB = client(); await NB('POST', '/api/signup', { name: 'Not Admin', email: 'na@example.com', password: 'correct-horse' }); r = await NB('GET', '/api/admin/errors'); ok(r.status === 403, 'only admins can read the error log');
 process.env.ADMIN_EMAILS = 'ann@example.com'; r = await A('GET', '/api/admin/errors'); ok(r.status === 200 && r.body.errors[0].message.startsWith('TypeError'), 'admins see recent errors');
+/* ---------- question library ---------- */
+{ const Q = { topic: 'm-fractions', sub: 'of', level: 2, type: 'mc', prompt: 'What is **3/4** of 36?', answer: '27', wrong: [{ text: '9', why: 'Finds 1/4 only' }, { text: '12' }, { text: '48' }], explain: ['Divide by 4: 9.', 'Multiply by 3: 27.'], status: 'draft' };
+  const NB2 = client(); await NB2('POST', '/api/signup', { name: 'Not Admin 2', email: 'na2@example.com', password: 'correct-horse' });
+  ok((await NB2('POST', '/api/admin/questions', Q)).status === 403 && (await NB2('GET', '/api/admin/questions')).status === 403, 'only admins can add or list library questions');
+  ok((await client()('GET', '/api/questions')).status === 401, 'library questions need a signed-in family');
+  r = await A('POST', '/api/admin/questions', Q); const qid = r.body.question?.id;
+  ok(r.status === 200 && /^lq_/.test(qid) && r.body.question.author === 'ann@example.com', 'an admin adds a question (draft)');
+  ok((await A('POST', '/api/admin/questions', { ...Q, wrong: [{ text: '9' }] })).status === 400, 'a badly formed question is rejected with a reason');
+  ok((await NB2('GET', '/api/questions')).body.questions.length === 0, 'drafts are not served to families');
+  r = await A('PUT', `/api/admin/questions/${qid}`, { ...Q, status: 'live' }); ok(r.body.question.status === 'live', 'made live');
+  const served = (await NB2('GET', '/api/questions')).body.questions; ok(served.length === 1 && served[0].id === qid && !('author' in served[0]), 'live questions are served to every family (without the author)');
+  const csvRows = [{ row: 2, id: qid, ...Q, prompt: 'What is 3/4 of 40?', answer: '30', wrong: [{ text: '10' }, { text: '12' }], status: 'live' }, { row: 3, ...Q, topic: 'v-analogies', sub: 'core', type: 'input', wrong: [], prompt: 'Hand : glove :: foot : ____', answer: 'sock', status: 'draft' }, { row: 4, ...Q, answer: '' }];
+  r = await A('POST', '/api/admin/questions/import', { questions: csvRows });
+  ok(r.body.added === 1 && r.body.updated === 1 && r.body.errors.length === 1 && r.body.errors[0].row === 4, 'spreadsheet import: adds new rows, updates rows by id, reports bad rows by row number');
+  ok((await A('GET', '/api/admin/questions')).body.questions.length === 2 && (await NB2('GET', '/api/questions')).body.questions[0].answer === '30', 'the update reaches families');
+  ok((await A('DELETE', `/api/admin/questions/${qid}`)).status === 200 && (await NB2('GET', '/api/questions')).body.questions.length === 0, 'deleting a question removes it from practice'); }
 ok((await A('POST', '/api/logout')).status === 200 && (await A('GET', '/api/me')).status === 401, 'logout ends the session');
 
 console.log(`\n${passed} API checks passed`);

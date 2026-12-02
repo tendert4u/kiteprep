@@ -7,6 +7,7 @@ import { renderDetail } from './detail.js';
 import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav } from './kid.js';
 import { kidBoards, kidChallenge } from './boards.js';
 import { adminPage } from './adminpage.js';
+import { libraryPage } from './librarypage.js';
 import { kidReading } from './reading.js';
 import { kidTables } from './mtc.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
@@ -95,7 +96,7 @@ async function route() {
   if (a === 'parent' && b === 'add') return addChildPage(m);
   if (a === 'parent' && b === 'billing') return billing(m, params);
   if (a === 'parent' && b === 'account') return accountPage(m);
-  if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return adminPage(m); }
+  if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');
   await Promise.all(st.kids().map(k => st.loadCohort(k)));
   if (location.hash.replace(/\?.*/, '') !== '#/parent') return;

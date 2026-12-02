@@ -11,6 +11,7 @@ import { TOPICS, SYLLABUS } from './data/syllabus.js';
 import { EXAMS, profileFor } from './data/exams.js';
 import { SUBTOPICS } from './data/skills.js';
 import * as T from './trial.js';
+import * as LIB from './library.js';
 
 const KEY = 'studywise:v1';
 const DAY = 864e5;
@@ -25,11 +26,12 @@ const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } cat
 
 /** Decide the mode and load the signed-in family (server) or the local copy. Call once before rendering. */
 export async function init() {
-  SERVER = await api.probe(); if (!SERVER) { MODE = 'local'; S = load(); return MODE; }
+  SERVER = await api.probe(); if (!SERVER) { MODE = 'local'; S = load(); LIB.setLibrary(ls.get(LIB_KEY) || []); return MODE; }
   MODE = 'server'; S = blank();
   try { hydrate(await api.call('GET', 'api/me')); } catch (e) { if (e.status !== 401) throw e; }
   const r = ls.get('studywise:role'); if (S.session && r && r.email === S.session.email && r.role === 'child' && S.children[r.childId]) { S.session.role = 'child'; S.session.childId = r.childId; }
   outbox = ls.get('studywise:outbox') || { answers: [], mocks: [] }; flushSoon();
+  await loadLibrary();
   return MODE;
 }
 const synced = { children: {}, family: '' };
@@ -79,7 +81,7 @@ async function hash(pw) {
   catch (e) { let h = 0; for (const c of pw) h = Math.imul(h ^ c.charCodeAt(0), 2654435761); return 'f' + (h >>> 0).toString(16); }
 }
 export async function signup({ name, email, password }) {
-  if (MODE === 'server') { hydrate(await api.call('POST', 'api/signup', { name, email, password })); persist(); return family(); }
+  if (MODE === 'server') { hydrate(await api.call('POST', 'api/signup', { name, email, password })); persist(); await loadLibrary(); return family(); }
   email = email.trim().toLowerCase();
   if (S.users[email]) throw new Error('An account with that email already exists. Try logging in.');
   if (password.length < 8) throw new Error('Please use a password of at least 8 characters.');
@@ -90,7 +92,7 @@ export async function signup({ name, email, password }) {
   S.session = { email, role: 'parent' }; persist(); return S.families[fid];
 }
 export async function login(email, password) {
-  if (MODE === 'server') { await flush(); hydrate(await api.call('POST', 'api/login', { email, password })); persist(); return; }
+  if (MODE === 'server') { await flush(); hydrate(await api.call('POST', 'api/login', { email, password })); persist(); await loadLibrary(); return; }
   const u = S.users[email.trim().toLowerCase()];
   if (!u || u.hash !== await hash(password)) throw new Error('That email and password don\'t match an account.');
   S.session = { email: u.email, role: 'parent' }; persist();
@@ -102,6 +104,25 @@ export async function verifyParent(password) {
   const u = me(); if (!u || u.hash !== await hash(password)) throw new Error('That password isn\'t right.'); return true;
 }
 export const me = () => S.session && S.users[S.session.email];
+/* ---------------- question library (written in the admin dashboard) ---------------- */
+const LIB_KEY = 'studywise:library';
+/** Load the live library questions so they are mixed into practice (server: every family; preview: this browser's). */
+export async function loadLibrary() { if (MODE !== 'server' || !S.session) return; try { LIB.setLibrary((await api.call('GET', 'api/questions')).questions); } catch (e) { /* practice works without them */ } }
+const libLocal = () => ls.get(LIB_KEY) || [];
+const libStoreLocal = list => { ls.set(LIB_KEY, list); LIB.setLibrary(list); };
+const libCheck = q => LIB.validateQuestion(q, { topics: TOPICS, subtopics: SUBTOPICS });
+export async function libraryAll() { if (MODE === 'server') return (await api.call('GET', 'api/admin/questions')).questions; return libLocal(); }
+export async function librarySave(q, id = null) {
+  if (MODE === 'server') { const r = id ? await api.call('PUT', `api/admin/questions/${encodeURIComponent(id)}`, q) : await api.call('POST', 'api/admin/questions', q); await loadLibrary(); return r.question; }
+  const c = libCheck(q); const list = libLocal(); const now = Date.now(); const i = id ? list.findIndex(x => x.id === id) : -1;
+  const row = { ...c, id: i > -1 ? id : uid('lq_'), author: me()?.email || '', created: i > -1 ? list[i].created : now, updated: now }; if (i > -1) list[i] = row; else list.unshift(row); libStoreLocal(list); return row;
+}
+export async function libraryDelete(id) { if (MODE === 'server') { await api.call('DELETE', `api/admin/questions/${encodeURIComponent(id)}`); await loadLibrary(); return; } libStoreLocal(libLocal().filter(x => x.id !== id)); }
+export async function libraryImport(rows) {
+  if (MODE === 'server') { const r = await api.call('POST', 'api/admin/questions/import', { questions: rows }); await loadLibrary(); return r; }
+  let added = 0, updated = 0; const errors = []; for (const r of rows) { try { const had = r.id && libLocal().some(x => x.id === r.id); await librarySave(r, had ? r.id : null); had ? updated++ : added++; } catch (e) { errors.push({ row: r.row, message: e.message }); } }
+  return { added, updated, errors };
+}
 /* ---------------- account: confirm email, passwords, your data ---------------- */
 const needServer = what => { if (MODE !== 'server') throw new Error(`${what} needs the Studywise server. In this preview, accounts live only in this browser.`); };
 export const emailVerified = () => MODE !== 'server' || me()?.emailVerified !== false;

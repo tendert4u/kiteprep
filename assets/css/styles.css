@@ -562,3 +562,19 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .thisweek .tw-who { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 860px) { .thisweek .tw-row { grid-template-columns: 1fr; gap: 6px; } }
 .more-tabs select { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 10px; font: inherit; font-weight: 700; }
+
+/* admin: question library */
+.admintabs { margin-bottom: 12px; }
+.lib-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 10px 0; } .lib-filters label { display: grid; gap: 4px; font-weight: 700; font-size: .9rem; } .lib-filters .grow { flex: 1 1 220px; }
+.lib-filters select, .lib-filters input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+.lib-table td { vertical-align: top; } .nowrap { white-space: nowrap; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 10px; }
+.lib-q { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--paper); min-width: 0; } .lib-q .prompt { font-weight: 700; margin: 4px 0 8px; }
+.lib-choices { margin: 6px 0; padding-left: 22px; } .lib-choices li.right { color: var(--good); font-weight: 800; }
+.lib-sol summary, .lib-passage summary { cursor: pointer; font-weight: 800; color: var(--brand); } .lib-passage div { max-height: 220px; overflow: auto; font-size: .92rem; }
+.lib-form textarea { font: inherit; } .lib-form fieldset.seg { border: 0; padding: 0; display: flex; gap: 16px; flex-wrap: wrap; } .lib-form fieldset.seg legend { font-weight: 700; margin-bottom: 4px; }
+.lib-preview { margin-bottom: 8px; }
+@media (max-width: 480px) { .lib-grid { grid-template-columns: 1fr; } }
+.lib-q .prompt { font-size: 1.02rem; line-height: 1.45; font-family: inherit; } .lib-q .method, .lib-q .method.has-dgm { display: block; } .lib-q .m-dgm { max-width: 260px; margin-bottom: 8px; }
+.lib-form fieldset.seg .chk { color: var(--ink); }
+.lib-form label[hidden] { display: none; }
