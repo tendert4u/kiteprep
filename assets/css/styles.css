@@ -37,7 +37,7 @@ p { margin: .5rem 0; } a { color: inherit; } button { font: inherit; color: inhe
 .top { position: sticky; top: 0; z-index: 30; background: var(--card); border-bottom: 1px solid var(--line); }
 .top-in { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 16px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; font-family: var(--display); font-weight: 600; font-size: 1.35rem; }
-.logo { width: 30px; height: 30px; } .lg1 { fill: var(--english); } .lg2 { fill: var(--sun); } .lg3 { fill: var(--maths); }
+.logo { width: 30px; height: 30px; } .k1 { fill: var(--maths); } .k2 { fill: var(--sun); } .k3 { fill: var(--english); } .k4 { fill: var(--vr); }
 .mode { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); background: var(--soft); padding: 2px 8px; border-radius: 99px; }
 .mode:empty { display: none; }
 .top-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

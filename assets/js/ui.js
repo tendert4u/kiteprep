@@ -86,7 +86,7 @@ export function showCert(cert) {
   const m = modal(`<div class="cert-wrap">${certificateHTML(cert, { id: true })}</div>${window.self === window.top ? '<div class="cta center"><button class="btn primary" data-print>🖨 Print or save as PDF</button></div>' : ''}`, { wide: true });
   const pb = m.el.querySelector('[data-print]'); if (pb) pb.onclick = () => { document.body.classList.add('printing-cert'); m.el.classList.add('print-me'); window.print(); setTimeout(() => { document.body.classList.remove('printing-cert'); m.el.classList.remove('print-me'); }, 500); };
 }
-export const LOGO = `<svg viewBox="0 0 40 40" class="logo" aria-hidden="true"><rect x="3" y="24" width="10" height="13" rx="3" class="lg1"/><rect x="15" y="15" width="10" height="22" rx="3" class="lg2"/><rect x="27" y="5" width="10" height="32" rx="3" class="lg3"/></svg>`;
+export const LOGO = `<svg viewBox="0 0 40 40" class="logo" aria-hidden="true"><g transform="rotate(12 21 15)"><path d="M8.84 11Q8.94 10.37 9.6 9.8Q19.7 1.2 21 1.2V11Z" class="k1"/><path d="M21 1.2Q22.3 1.2 32.4 9.8Q33.06 10.37 33.16 11L21 11Z" class="k2"/><path d="M21 29.3Q20.3 29.3 19.6 28.3L9.3 12.5Q8.72 11.71 8.84 11H21Z" class="k3"/><path d="M33.16 11Q33.28 11.71 32.7 12.5L22.4 28.3Q21.7 29.3 21 29.3V11Z" class="k4"/><path d="M21 2V28.6M9 11H33" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path d="M21 30C20 33 17 33.2 16.4 35.8S13.6 38.8 11.8 39.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" class="kt"/><path d="M19.1 32.9l-1.9-1.4v2.6zM19.1 32.9l1.6 1.6.7-2.5z" class="k1"/><path d="M15.4 37.3l-1.9-1.4v2.6zM15.4 37.3l1.6 1.6.7-2.5z" class="k3"/></g></svg>`;
 
 /** Accessible bar chart of daily activity (correct vs. incorrect). */
 export function activityChart(days) {
