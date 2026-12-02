@@ -1,7 +1,7 @@
 // 11+ Maths syllabus — question generators with worked explanations.
 // Every generator returns { prompt, choices?, answer, accept?, explain[], visual?, target }
 import { R, pick, shuffle, fmt, gcd, mc } from '../util.js';
-import { WORD_PROBLEMS, WORD_SHARE } from './maths-words.js';
+import { WORD_PROBLEMS, WORD_SHARE, WORD_MIN } from './maths-words.js';
 
 // SUB carries the subtopic of the question being built (set with S() inside each generator).
 let SUB = 'core'; const S = s => (SUB = s);
@@ -21,7 +21,7 @@ export const MATHS = [
     gen(level = 2) {
       const t = S(level === 1 ? pick(['value', 'round']) : pick(['value', 'round', 'decimal']));
       if (t === 'value') {
-        const n = R(level === 1 ? 1000 : 100000, level === 1 ? 99999 : 9999999);
+        const n = level === 1 ? R(100, 9999) : level === 2 ? R(10000, 999999) : R(100000, 9999999); // Years 3–4 work with numbers to 10,000
         const s = String(n); const i = R(0, s.length - 2); const d = s[i];
         if (d === '0') return this.gen(level);
         const place = s.length - 1 - i; const val = +d * 10 ** place;
@@ -30,7 +30,7 @@ export const MATHS = [
           explain: [`Count the columns from the right: ones, tens, hundreds, thousands…`, `The ${d} is in the <b>${NAMES[place]}</b> column.`, `So it is worth ${d} × ${fmt(10 ** place)} = <b>${fmt(val)}</b>.`], target: 30 });
       }
       if (t === 'round') {
-        const to = pick([10, 100, 1000, 10000]); let n = R(10000, 999999); if (n % to === 0) n += R(1, to - 1); // never a number that is already rounded
+        const to = pick(level === 1 ? [10, 100] : level === 2 ? [10, 100, 1000] : [100, 1000, 10000]); let n = level === 1 ? R(100, 9999) : level === 2 ? R(1000, 99999) : R(10000, 999999); if (n % to === 0) n += R(1, to - 1); // never a number that is already rounded
         const ans = Math.round(n / to) * to; const down = Math.floor(n / to) * to;
         const nb = Math.floor(n % to / (to / 10));
         return Q({ diagram: { type: 'nl-round', v: n, lo: down, hi: down + to, ans, vl: fmt(n), lol: fmt(down), hil: fmt(down + to) }, prompt: `Round <b>${fmt(n)}</b> to the nearest <b>${fmt(to)}</b>.`,
@@ -91,9 +91,9 @@ export const MATHS = [
       ideas: ['Equivalent fractions: multiply or divide the top and bottom by the same number.', 'To find a fraction of an amount: divide by the denominator, multiply by the numerator.', 'To add fractions, first make the denominators the same.'],
       tip: '"Divide by the bottom, times by the top" — that finds any fraction of an amount.'
     },
-    gen() {
-      const t = S(pick(['of', 'simplify', 'add']));
-      if (t === 'of') { const d = R(3, 9), n = R(1, d - 1), k = R(3, 15), amt = d * k; return Q({ diagram: { type: 'fbar', n, d, amt }, prompt: `What is ${frac(n, d)} of <b>${amt}</b>?`, type: 'input', answer: String(n * k), explain: [`Divide by the bottom number: ${amt} ÷ ${d} = ${k}. That is one ${d}th.`, `Multiply by the top number: ${k} × ${n} = <b>${n * k}</b>.`], target: 35 }); }
+    gen(level = 2) {
+      const t = S(level === 1 ? 'of' : pick(['of', 'simplify', 'add'])); // Years 3–4: fractions of amounts only
+      if (t === 'of') { const d = level === 1 ? pick([2, 3, 4, 5, 10]) : R(3, 9), n = level === 1 ? (Math.random() < .6 ? 1 : R(1, d - 1)) : R(1, d - 1), k = level === 1 ? R(2, 10) : R(3, 15), amt = d * k; return Q({ diagram: { type: 'fbar', n, d, amt }, prompt: `What is ${frac(n, d)} of <b>${amt}</b>?`, type: 'input', answer: String(n * k), explain: [`Divide by the bottom number: ${amt} ÷ ${d} = ${k}. That is one ${d}th.`, `Multiply by the top number: ${k} × ${n} = <b>${n * k}</b>.`], target: 35 }); }
       if (t === 'simplify') { const a = R(1, 7), b = R(a + 1, 9); if (gcd(a, b) !== 1) return this.gen(); const k = R(2, 8); return Q({ diagram: { type: 'fbar-eq', a, b, k }, prompt: `Write ${frac(a * k, b * k)} in its <b>simplest form</b>.`, mis: { [`${b}/${a}`]: 'Flips the numerator and denominator', [`${a * 2}/${b * 2}`]: 'Stops simplifying too early' }, ...mc(`${a}/${b}`, [`${a * k / gcd(a * k, 2) }/${b * k / gcd(a * k, 2)}`, `${b}/${a}`, `${a + 1}/${b}`, `${a}/${b + 1}`, `${a * 2}/${b * 2}`]), explain: [`Find the highest common factor of ${a * k} and ${b * k}: it is ${k}.`, `Divide top and bottom by ${k}: ${a * k} ÷ ${k} = ${a}, ${b * k} ÷ ${k} = ${b}.`, `Simplest form: <b>${a}/${b}</b>.`], target: 40 }); }
       const d1 = pick([2, 3, 4, 5, 6]), d2 = pick([3, 4, 6, 8, 10, 12].filter(x => x !== d1)); const n1 = R(1, d1 - 1), n2 = R(1, d2 - 1);
       const L = d1 * d2 / gcd(d1, d2); const top = n1 * L / d1 + n2 * L / d2; const g = gcd(top, L);
@@ -278,7 +278,8 @@ function triSvg(a, b) {
 for (const t of MATHS) {
   const W = WORD_PROBLEMS[t.id]; if (!W) continue; const base = t.gen;
   t.gen = function (level = 2) {
-    if (Math.random() < WORD_SHARE[t.id]) for (let i = 0; i < 8; i++) { const q = pick(W)(level); if (q) { S(q.sub); return Q(q); } }
+    const ok = W.filter((g, i) => (WORD_MIN[t.id]?.[i] || 1) <= level); // only word problems suited to this level
+    if (ok.length && Math.random() < WORD_SHARE[t.id]) for (let i = 0; i < 8; i++) { const q = pick(ok)(level); if (q) { S(q.sub); return Q(q); } }
     return base.call(this, level);
   };
 }

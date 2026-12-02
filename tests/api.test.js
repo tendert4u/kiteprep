@@ -343,6 +343,19 @@ process.env.ADMIN_EMAILS = 'ann@example.com'; r = await A('GET', '/api/admin/err
   ok(r.body.added === 1 && r.body.updated === 1 && r.body.errors.length === 1 && r.body.errors[0].row === 4, 'spreadsheet import: adds new rows, updates rows by id, reports bad rows by row number');
   ok((await A('GET', '/api/admin/questions')).body.questions.length === 2 && (await NB2('GET', '/api/questions')).body.questions[0].answer === '30', 'the update reaches families');
   ok((await A('DELETE', `/api/admin/questions/${qid}`)).status === 200 && (await NB2('GET', '/api/questions')).body.questions.length === 0, 'deleting a question removes it from practice'); }
+/* ---------- free readiness check: email the report ---------- */
+{ const P = client(); const res = { year: 5, exam: 'kent', subjects: [{ subject: 'maths', correct: 2, total: 3, score: 80, missed: ['m-ratio'] }, { subject: 'english', correct: 1, total: 3, score: 30, missed: ['e-cloze'] }, { subject: 'vr', correct: 3, total: 3, score: 120 }, { subject: 'nvr', correct: 2, total: 3, score: 70 }] };
+  ok((await P('POST', '/api/leads', { email: 'nope', consent: true, result: res })).status === 400, 'readiness report: a valid email is required');
+  ok((await P('POST', '/api/leads', { email: 'pam@example.com', result: res })).status === 400, 'readiness report: the parent must tick to agree to the email');
+  ok((await P('POST', '/api/leads', { email: 'pam@example.com', consent: true, result: { year: 9 } })).status === 400, 'readiness report: impossible results are rejected');
+  const before = mails.length; r = await P('POST', '/api/leads', { email: 'Pam@Example.com', consent: true, tips: true, result: { ...res, overallLabel: 'HACKED' } });
+  await new Promise(rs => setTimeout(rs, 100)); const m = mails.slice(before).find(x => x.body.to[0] === 'pam@example.com');
+  ok(r.status === 200 && m && /readiness check/.test(m.body.subject) && m.body.html.includes('Ratio') && m.body.html.includes('/check.html') && !m.body.html.includes('HACKED'), 'the report is emailed, with topics to work on, and nothing the browser sent is shown as-is');
+  const unsub = m.body.html.match(/api\/leads\/unsubscribe\?t=([A-Za-z0-9_-]+)/)[1]; const row = D.q("SELECT * FROM leads WHERE email = 'pam@example.com'").get();
+  ok(row.tips === 1 && row.year === 5 && !JSON.stringify(row).includes(unsub), 'stored: email, results summary and tips choice (only a hash of the unsubscribe link)');
+  const u = await fetch(BASE + '/api/leads/unsubscribe?t=' + unsub); ok(u.status === 200 && (await u.text()).includes("won't hear from us") && D.q("SELECT tips FROM leads WHERE email = 'pam@example.com'").get().tips === 0, 'one click unsubscribes');
+  ok((await P('GET', '/api/admin/leads')).status === 401, 'the list of parents is admin-only');
+  r = await A('GET', '/api/admin/leads'); ok(r.status === 200 && r.body.total === 1 && r.body.recent[0].email === 'pam@example.com', 'admins see how many reports were emailed'); }
 ok((await A('POST', '/api/logout')).status === 200 && (await A('GET', '/api/me')).status === 401, 'logout ends the session');
 
 console.log(`\n${passed} API checks passed`);

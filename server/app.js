@@ -12,10 +12,11 @@ import { aiEnabled, aiHint, aiInsights, checkWorking, mockCheck, Anthropic } fro
 import { validateDoc, docBytes, LIMITS, createDoc } from '../assets/js/whiteboard/model.js';
 import { sendEmail, emailEnabled } from './email.js';
 import { trialEndFrom, renderTrialReportHTML, trialReportSubject, buildTrialReport, buildDaySummary, renderDaySummaryHTML, daySummarySubject, TRIAL_DAYS } from '../assets/js/trial.js';
-import { welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter, verifyEmail, resetEmail, passwordChangedEmail, accountDeletedEmail, renewalReminderEmail, inactiveWarningEmail } from '../assets/js/emails.js';
+import { welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter, verifyEmail, resetEmail, passwordChangedEmail, accountDeletedEmail, renewalReminderEmail, inactiveWarningEmail, checkReportEmail } from '../assets/js/emails.js';
 import { dueReminders } from '../assets/js/dates.js';
 import { adminMetrics } from '../assets/js/admin.js';
 import { validateQuestion } from '../assets/js/library.js';
+import { resultFromSummary, nextSteps } from '../assets/js/freecheck.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
 import { SUBTOPICS } from '../assets/js/data/skills.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
@@ -130,6 +131,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       if (!warned) { await mail('inactive-warn', { to: f.email, ...inactiveWarningEmail({ name: f.name, appUrl: appLink('/login') }), familyId: f.id, at: now }); continue; }
       if (now - warned.created_at >= 30 * DAY) { gone(f.id); out.deleted = (out.deleted || 0) + 1; }
     }
+    D.q('DELETE FROM leads WHERE created_at < ?').run(now - 365 * DAY); // readiness-check emails: kept 12 months (privacy policy)
     // Admins' daily summary at 8am
     const today = dayStart(now);
     if (new Date(now).getHours() >= 8 && adminEmails().length && !D.q("SELECT 1 FROM email_log WHERE kind = 'admin-daily' AND created_at >= ? AND created_at < ?").get(today, today + DAY)) {
@@ -461,6 +463,27 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       D.tx(() => { for (const [i, r] of rows.entries()) { try { const q = validateQuestion(r, { topics: TOPICS, subtopics: SUBTOPICS }); const exists = r.id && D.q('SELECT 1 FROM library_questions WHERE id = ?').get(r.id); libSave(q, u.email, r.id || null); exists ? updated++ : added++; } catch (e) { errors.push({ row: r.row || i + 2, message: e.message }); } } });
       return { added, updated, errors };
     },
+    // Free readiness check: email the report to a parent who asked for it. The score is recomputed from the answers on
+    // the server, so the email never contains text sent by the browser.
+    'POST /api/leads': async req => {
+      const b = await json(req); throttle(req.socket.remoteAddress, 'lead');
+      const email = String(b.email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) bad('Please enter a valid email address.');
+      if (b.consent !== true) bad('Please tick the box to say we can email you the report.');
+      const r = resultFromSummary(b.result, Object.keys(TOPICS)); if (!r) bad('Missing results.');
+      const recent = D.q('SELECT COUNT(*) n FROM leads WHERE email = ? AND created_at > ?').get(email, Date.now() - DAY).n; if (recent >= 3) bad('We\'ve already sent a few reports to this address today. Please try again tomorrow.', 429);
+      const token = randomBytes(18).toString('base64url'); const lid = 'ld_' + randomBytes(9).toString('base64url');
+      D.q('INSERT INTO leads (id, email, tips, year, exam, overall, result, unsub_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(lid, email, b.tips === true ? 1 : 0, r.year, r.exam, r.overall, JSON.stringify(r), sha(token), Date.now());
+      const focus = [...new Set(r.subjects.flatMap(x => x.missed))].filter(t => TOPICS[t]).slice(0, 5).map(t => ({ title: TOPICS[t].title, tip: TOPICS[t].lesson.tip }));
+      const e = checkReportEmail(r, { steps: nextSteps(r), focus, appUrl: `${origin(req)}/app.html#/signup`, checkUrl: `${origin(req)}/check.html`, unsubUrl: `${origin(req)}/api/leads/unsubscribe?t=${token}` });
+      const out = await mail('check-report', { to: email, ...e }); return { ok: true, sent: !!out.sent };
+    },
+    'GET /api/leads/unsubscribe': (req, res, _, url) => {
+      const t = String(url.searchParams.get('t') || ''); const hit = t && D.q('SELECT id, email FROM leads WHERE unsub_hash = ?').get(sha(t));
+      if (hit) D.q('UPDATE leads SET tips = 0, unsubscribed_at = ? WHERE email = ?').run(Date.now(), hit.email);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unsubscribed · Studywise</title><body style="font-family:system-ui,sans-serif;max-width:520px;margin:60px auto;padding:0 16px;line-height:1.5"><h1>${hit ? 'You won\'t hear from us again' : 'This link has expired'}</h1><p>${hit ? 'We won\'t send any more emails to this address about the readiness check.' : 'If you keep receiving emails, write to hello@studywise.app.'}</p><p><a href="/">Back to Studywise</a></p></body>`);
+    },
+    'GET /api/admin/leads': req => { needAdmin(req); const since = Date.now() - 30 * DAY; return { total: D.q('SELECT COUNT(*) n FROM leads').get().n, last30: D.q('SELECT COUNT(*) n FROM leads WHERE created_at > ?').get(since).n, tips: D.q('SELECT COUNT(*) n FROM leads WHERE tips = 1').get().n, signedUp: D.q('SELECT COUNT(DISTINCT l.email) n FROM leads l JOIN users u ON u.email = l.email').get().n, recent: D.q('SELECT email, year, exam, overall, tips, created_at FROM leads ORDER BY created_at DESC LIMIT 50').all() }; },
     'POST /api/errors': async req => {
       const ip = req.socket.remoteAddress; const now = Date.now(); const h = (errHits.get(ip) || []).filter(t => now - t < 3600e3); if (h.length >= 30) return { ok: true, dropped: true }; h.push(now); errHits.set(ip, h);
       const b = JSON.parse(await rawBody(req, 16e3) || '{}'); logError('browser', b.message || 'Unknown error', { detail: b.detail, url: b.url, agent: req.headers['user-agent'], userId: auth(req)?.id || null }); return { ok: true };

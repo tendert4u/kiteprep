@@ -578,3 +578,27 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .lib-q .prompt { font-size: 1.02rem; line-height: 1.45; font-family: inherit; } .lib-q .method, .lib-q .method.has-dgm { display: block; } .lib-q .m-dgm { max-width: 260px; margin-bottom: 8px; }
 .lib-form fieldset.seg .chk { color: var(--ink); }
 .lib-form label[hidden] { display: none; }
+
+/* ===== Question player for public pages (quiz.js) ===== */
+.qz-top { display: flex; justify-content: space-between; gap: 10px; font-weight: 800; color: var(--muted); margin-bottom: 6px; } .qz-t { color: var(--sc); }
+.qz-bar { height: 6px; background: var(--soft); border-radius: 99px; overflow: hidden; margin-bottom: 14px; } .qz-bar i { display: block; height: 100%; background: var(--sc, var(--brand)); border-radius: 99px; }
+.qz-fb { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 10px; } .qz-verdict { font-weight: 800; font-size: 1.05rem; margin: 0; } .qz-fb.ok .qz-verdict { color: var(--good); } .qz-fb.no .qz-verdict { color: var(--bad); }
+.qz-fb .btn[data-next] { justify-self: start; } .qz-sol summary { cursor: pointer; font-weight: 800; color: var(--brand); }
+.qz-review { list-style: none; padding: 0; display: grid; gap: 12px; } .qz-review > li { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--good); border-radius: 14px; padding: 14px 16px; min-width: 0; } .qz-review > li.no { border-left-color: var(--bad); }
+.qz-rh { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; } .sm-prompt { font-size: 1rem; font-weight: 700; } .qz-pics { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; }
+/* ===== Vocabulary builder (vocab.js) ===== */
+.vb-band { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.vb-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; border-bottom: 2px solid var(--line); } .vb-tabs button { flex: 0 0 auto; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 800; padding: 8px 12px; border-radius: 10px 10px 0 0; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -8px; }
+.vb-tabs button.on { color: var(--ink); border-bottom-color: var(--brand); } .vb-tabs button:hover { background: var(--soft); }
+.vw { background: var(--soft); border-radius: 16px; padding: 16px 18px; } .vw-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .vw-word { font-family: var(--display); font-size: 1.6rem; font-weight: 600; }
+.vw-def { font-size: 1.08rem; font-weight: 700; margin: 6px 0; } .vw-ex { font-style: italic; margin: 6px 0; color: var(--ink); }
+.vw-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; } .vw-list .vw-word { font-size: 1.25rem; }
+.vb-search { display: grid; gap: 4px; font-weight: 800; max-width: 360px; } .vb-search input { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.fc-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-weight: 700; font-size: .9rem; margin-bottom: 10px; flex-wrap: wrap; }
+.fc-boxes { display: inline-flex; gap: 4px; } .fc-boxes i { font-style: normal; min-width: 26px; text-align: center; padding: 2px 6px; border-radius: 8px; background: var(--soft); font-size: .8rem; }
+.fc { width: 100%; min-height: 180px; border: 2px dashed var(--line); border-radius: 20px; background: var(--card); color: var(--ink); cursor: pointer; font: inherit; display: grid; place-items: center; padding: 20px; } .fc:hover { border-color: var(--brand); }
+.fc-front { display: grid; gap: 8px; text-align: center; } .fc-front b { font-family: var(--display); font-size: clamp(1.8rem, 6vw, 2.6rem); } .fc-front small { color: var(--muted); }
+.fc-act { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+.vg-q { font-size: 1.15rem; display: grid; gap: 6px; } .vg-gap { font-size: 1.2rem; line-height: 1.6; } .vg-gap b { letter-spacing: .12em; color: var(--brand); }
+.vg-opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; } @media (max-width: 480px) { .vg-opts { grid-template-columns: 1fr; } }
+.vg-end { text-align: center; padding: 20px 10px; } .vg-end h3 { font-size: 1.5rem; margin: 0 0 6px; }

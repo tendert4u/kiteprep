@@ -17,7 +17,7 @@ import { NVR_DEFS } from './gen/nvr.js';
 import { renderDiagram } from './diagrams.js';
 
 // Shape questions get their picture up front (stage 0 shows only what the question gives you).
-const Q_PICTURE = new Set(['rect', 'tri-area', 'cuboid', 'lshape', 'line-angles', 'iso', 'polygon']);
+export const Q_PICTURE = new Set(['rect', 'tri-area', 'cuboid', 'lshape', 'line-angles', 'iso', 'polygon']);
 /** Written method: the full diagram beside the numbered steps. */
 export const methodHTML = q => `<div class="method${q.diagram ? ' has-dgm' : ''}">${q.diagram ? `<div class="m-dgm">${renderDiagram(q.diagram, 99)}</div>` : ''}<ol class="steps">${q.explain.map(s => `<li>${s}</li>`).join('')}</ol></div>`;
 

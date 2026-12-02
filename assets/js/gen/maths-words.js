@@ -66,8 +66,8 @@ export const WORD_PROBLEMS = {
         explain: [`Full price: ${n} × £${p} = £${full}.`, `${off}% of £${full} = £${full * off / 100}.`, `They pay £${full} − £${full * off / 100} = <b>£${pay}</b>.`], target: 75 }; }
   ],
   'm-fractions': [
-    () => { const d0 = pick([3, 4, 5, 6, 8, 10]), a0 = R(1, d0 - 1), g = gcd(a0, d0), d = d0 / g, a = a0 / g, k = R(2, 9), n = d * k; const who = pick([['girls', 'boys'], ['children who walk to school', 'children who do not walk'], ['red counters', 'counters that are not red']]);
-      return { sub: 'of', prompt: `There are <b>${n}</b> ${who[0] === 'red counters' ? 'counters in a bag' : 'children in a class'}. <b>${simp(a, d)}</b> of them are ${who[0]}. How many are ${who[1]}?`, type: 'input', answer: String(n - n * a / d), mis: { [String(n * a / d)]: 'Finds the fraction asked about, not the rest' },
+    () => { const d0 = pick([3, 4, 5, 6, 8, 10]), a0 = R(1, d0 - 1), g = gcd(a0, d0), d = d0 / g, a = a0 / g, k = R(2, 9), n = d * k; const who = pick([['children in a class', 'are girls', 'are boys'], ['children in a class', 'walk to school', "don't walk to school"], ['counters in a bag', 'are red', 'are not red'], ['books on a shelf', 'are fiction', 'are not fiction']]);
+      return { sub: 'of', prompt: `There are <b>${n}</b> ${who[0]}. <b>${a}/${d}</b> of them ${who[1]}. How many ${who[2]}?`, type: 'input', answer: String(n - n * a / d), mis: { [String(n * a / d)]: 'Finds the fraction asked about, not the rest' },
         explain: [`${a}/${d} of ${n}: ${n} ÷ ${d} = ${k}, then × ${a} = ${k * a}.`, `The rest: ${n} − ${k * a} = <b>${n - k * a}</b>.`], target: 60 }; },
     () => { const d = pick([6, 8, 10, 12]), a = R(1, d / 2 - 1), b = R(1, d - a - 1); const n = pick(NAMES), m = pick(NAMES.filter(x => x !== n)); const left = d - a - b;
       return { sub: 'add', prompt: `${n} eats <b>${simp(a, d)}</b> of a pizza and ${m} eats <b>${simp(b, d)}</b> of it. What fraction of the pizza is left? Give your answer in its simplest form.`, type: 'input', answer: simp(left, d), accept: [simp(left, d), `${left}/${d}`],
@@ -113,3 +113,8 @@ export const WORD_PROBLEMS = {
 };
 /** How often each topic uses a word problem instead of its usual question. */
 export const WORD_SHARE = { 'm-problem-solving': 0.8, 'm-fractions': 0.4, 'm-fdp': 0.4, 'm-ratio': 0.4, 'm-factors': 0.35 };
+/** The lowest level (1 = Years 3–4, 2 = Year 5, 3 = Year 6) each word problem suits, in the order listed above. */
+export const WORD_MIN = {
+  'm-problem-solving': [1, 1, 1, 2, 2, 2, 2, 1, 1, 2, 1, 2], // change, timetable, recipe, fractions of what's left, speed, consecutive, better value, fencing, saving, sum & difference, dates, discounts
+  'm-fractions': [1, 2, 2], 'm-fdp': [2, 2, 2], 'm-ratio': [2, 2], 'm-factors': [2, 2, 2]
+};

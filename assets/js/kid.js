@@ -19,7 +19,7 @@ const house = c => st.HOUSES.find(h => h.id === c.house);
 const mins = s => Math.max(1, Math.round(s / 60));
 
 export function kidNav(active) {
-  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['boards', '✏️', 'Whiteboard'], ['reading', '📖', 'Reading'], ['tables', '✖️', 'Times tables'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
+  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['boards', '✏️', 'Whiteboard'], ['reading', '📖', 'Reading'], ['words', '🔤', 'Word games'], ['tables', '✖️', 'Times tables'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
   return `<nav class="kidnav" aria-label="Pupil menu">${items.map(([id, ic, l]) => `<a href="#/kid/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 }
 const L_LVL = (c, id) => { const mn = st.L.minLevel(c, id), E = st.L.expectedLevel(c); return `<span class="chip ${mn < E ? 'c-warn' : 'c-new'}"${tip(mn < E ? `<b>Catching up</b><br>The check-up placed this topic below the Year ${c.year} standard, so questions start at ${st.L.levelName(mn)}. It steps up to the ${st.L.levelName(E)} once answers there are reliable (70%+ of the last 6).` : `<b>${st.L.levelName(E)} and above</b><br>Questions start at your year's standard and get harder as you answer well.`)}>${mn < E ? '⬆ Catching up: ' + st.L.LEVELS[mn].short : '🎒 ' + st.L.LEVELS[E].short + ' level+'}</span>`; };

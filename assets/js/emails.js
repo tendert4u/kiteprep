@@ -93,3 +93,17 @@ export function inactiveWarningEmail({ name, appUrl = '' }) {
   const html = shell('Studywise account', 'We\'ll delete your account in 30 days', `${hello(name)}${p('Nobody has signed in to your Studywise account for 2 years. To protect your family\'s data, we\'ll delete the account and your children\'s learning records in 30 days.')}${p('Want to keep it? Just sign in before then.')}${btn(appUrl, 'Sign in to keep my account')}`);
   return { subject: 'Your Studywise account will be deleted in 30 days', html: withFooter(html), text: `Nobody has signed in to your Studywise account for 2 years. Sign in within 30 days to keep it: ${appUrl}` };
 }
+
+/* ---------- free readiness check report ---------- */
+export function checkReportEmail(r, { steps = [], focus = [], appUrl = '', checkUrl = '', unsubUrl = '' } = {}) {
+  const row = x => `<tr><td style="padding:8px 10px 8px 0;font-weight:800">${esc(x.name)}</td><td style="padding:8px 0;font-size:14px">${esc(x.label)}<br><span style="color:${C.muted}">${x.correct} of ${x.total} correct</span></td></tr>`;
+  const html = shell(`Free readiness check · Year ${r.year}`, `${esc(r.overallLabel)} for Year ${r.year}`, `
+    ${p(`Here are the results of the readiness check: <b>${r.correct} of ${r.total}</b> questions correct, with each answer compared with what's expected in Year ${r.year} (${esc(r.examName)}).`)}
+    <table role="presentation" style="width:100%;border-collapse:collapse;border-top:1px solid ${C.line}">${r.subjects.map(row).join('')}</table>
+    <h2 style="font-size:17px;margin:20px 0 6px">What to do next</h2><ul style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    ${focus.length ? `<h2 style="font-size:17px;margin:20px 0 6px">Topics to work on</h2><ul style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0">${focus.map(f => `<li><b>${esc(f.title)}</b>: ${esc(f.tip)}</li>`).join('')}</ul>` : ''}
+    ${p(`<span style="color:${C.muted}">This was a 12-question snapshot, so treat it as a guide. The check-up in the Studywise free trial covers every topic and ends with a full readiness report and study plan.</span>`)}
+    ${btn(appUrl, 'Start the 3-day free trial')}${checkUrl ? p(`<a href="${esc(checkUrl)}" style="color:${C.brand}">Take the check again</a>`) : ''}`);
+  const foot = `<div style="max-width:640px;margin:12px auto 0;font-family:Nunito,Segoe UI,Arial,sans-serif;font-size:12px;color:${C.muted};text-align:center;line-height:1.6">You asked for this report on the Studywise website. ${unsubUrl ? `<a href="${esc(unsubUrl)}" style="color:${C.muted}">Don't email me again</a>` : ''}<br>${BRAND.name} · ${BRAND.support}</div>`;
+  return { subject: `Your child's 11+ readiness check: ${r.overallLabel.toLowerCase()} for Year ${r.year}`, html: html + foot, text: `Readiness check, Year ${r.year}: ${r.overallLabel}. ${r.correct} of ${r.total} correct.\n\n${r.subjects.map(x => `${x.name}: ${x.label} (${x.correct}/${x.total})`).join('\n')}\n\nNext steps:\n- ${steps.join('\n- ')}\n\nStart the free trial: ${appUrl}${unsubUrl ? `\nDon't email me again: ${unsubUrl}` : ''}` };
+}

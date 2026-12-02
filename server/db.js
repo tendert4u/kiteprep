@@ -68,7 +68,12 @@ const SCHEMA = [
   // Question library: questions written by admins (the question itself is JSON in `data`; see assets/js/library.js).
   `CREATE TABLE IF NOT EXISTS library_questions (
     id TEXT PRIMARY KEY, topic TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL, author TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS library_status ON library_questions(status, topic)`
+  `CREATE INDEX IF NOT EXISTS library_status ON library_questions(status, topic)`,
+  // Free readiness check: parents who asked for the report by email (and whether they want tips). Deleted after 12 months.
+  `CREATE TABLE IF NOT EXISTS leads (
+    id TEXT PRIMARY KEY, email TEXT NOT NULL, tips INTEGER NOT NULL DEFAULT 0, year INTEGER, exam TEXT, overall TEXT, result TEXT NOT NULL,
+    unsub_hash TEXT NOT NULL, unsubscribed_at INTEGER, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS leads_email ON leads(email, created_at)`
 ];
 
 export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') {

@@ -6,9 +6,10 @@
   "description": "Studywise - online 11+ school for English, maths, verbal and non-verbal reasoning",
   "scripts": {
     "start": "node --no-warnings server/server.js",
-    "test": "node tests/generators.test.js && node tests/content.test.js && node tests/library.test.js && node tests/diagrams.test.js && node tests/learner.test.js && node tests/whiteboard.test.js && node tests/trial.test.js && node tests/features.test.js && node --no-warnings tests/api.test.js",
+    "test": "node tests/generators.test.js && node tests/content.test.js && node tests/library.test.js && node tests/freetools.test.js && node tests/diagrams.test.js && node tests/learner.test.js && node tests/whiteboard.test.js && node tests/trial.test.js && node tests/features.test.js && node --no-warnings tests/api.test.js",
     "stripe:setup": "node --no-warnings scripts/stripe-setup.js",
-    "backup": "node --no-warnings scripts/backup.js"
+    "backup": "node --no-warnings scripts/backup.js",
+    "pages": "node scripts/build-pages.mjs"
   },
   "engines": {
     "node": ">=22.13"
