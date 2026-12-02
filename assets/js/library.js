@@ -1,4 +1,4 @@
-// Question library: questions written by Studywise staff (in the admin dashboard), alongside the built-in generators.
+// Question library: questions written by WisePip staff (in the admin dashboard), alongside the built-in generators.
 // Used by the browser (to show and serve questions) and by the server (to check them before saving).
 //
 // A library question is tagged with a topic, a subtopic and a level (1 = Years 3–4, 2 = Year 5, 3 = Year 6 / stretch),

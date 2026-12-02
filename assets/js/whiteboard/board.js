@@ -1,5 +1,5 @@
 // The whiteboard component. mountWhiteboard(container, options) → controller.
-// Independent of the rest of Studywise: it gets a board record, a storage adapter, a mode and a role.
+// Independent of the rest of WisePip: it gets a board record, a storage adapter, a mode and a role.
 import { History, newPage, newId, delOp, delPageOp, pick, eraseHits, simplify, bounds, BACKGROUNDS, validateDoc } from './model.js';
 import { drawPage, drawItem, FONT } from './render.js';
 import { pageCanvas, toBlob, download, exportPdf } from './export.js';

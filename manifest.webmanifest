@@ -1,6 +1,6 @@
 {
-  "name": "Studywise — Online 11+ School",
-  "short_name": "Studywise",
+  "name": "WisePip — Online 11+ School",
+  "short_name": "WisePip",
   "description": "English, maths, verbal and non-verbal reasoning for the 11+, with animated lessons, homework, mocks and a parent dashboard.",
   "start_url": "app.html",
   "scope": "./",

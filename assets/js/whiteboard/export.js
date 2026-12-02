@@ -14,7 +14,7 @@ export function download(blob, name) { const a = document.createElement('a'); a.
  * Build a PDF from JPEG pages. pages: [{ jpeg: Uint8Array, w, h }] (w/h in pixels; each page keeps its aspect ratio).
  * Returns Uint8Array. Uses DCTDecode so the JPEG bytes are embedded unchanged.
  */
-export function buildPdf(pages, { title = 'Studywise whiteboard' } = {}) {
+export function buildPdf(pages, { title = 'WisePip whiteboard' } = {}) {
   const enc = new TextEncoder(); const chunks = []; let len = 0; const offsets = [];
   const push = d => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); len += b.length; };
   const obj = (n, body) => { offsets[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
@@ -29,13 +29,13 @@ export function buildPdf(pages, { title = 'Studywise whiteboard' } = {}) {
     obj(n + 1, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
     obj(n + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`); push(p.jpeg); push('\nendstream'); });
   });
-  const info = 3 + N * 3; obj(info, () => push(`<< /Title (${title.replace(/[()\\]/g, '')}) /Producer (Studywise) >>`));
+  const info = 3 + N * 3; obj(info, () => push(`<< /Title (${title.replace(/[()\\]/g, '')}) /Producer (WisePip) >>`));
   const xref = len; const count = info + 1;
   push(`xref\n0 ${count}\n0000000000 65535 f \n`); for (let n = 1; n < count; n++) push(`${String(offsets[n]).padStart(10, '0')} 00000 n \n`);
   push(`trailer\n<< /Size ${count} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out = new Uint8Array(len); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } return out;
 }
-export async function exportPdf(doc, loadImage, name = 'studywise-whiteboard.pdf') {
+export async function exportPdf(doc, loadImage, name = 'wisepip-whiteboard.pdf') {
   const pages = [];
   for (const pg of doc.pages) { const cv = await pageCanvas(pg, loadImage, 1); pages.push({ jpeg: new Uint8Array(await (await toBlob(cv, 'image/jpeg', .9)).arrayBuffer()), w: cv.width, h: cv.height }); }
   download(new Blob([buildPdf(pages)], { type: 'application/pdf' }), name);

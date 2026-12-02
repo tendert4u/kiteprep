@@ -40,7 +40,7 @@ function page({ title, desc, body, depth = 0, active = '', scripts = [], bodyCla
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="top-in"><a class="brand" href="${p}index.html">${LOGO}<span>Studywise</span></a>
+<header class="top"><div class="top-in"><a class="brand" href="${p}index.html">${LOGO}<span>WisePip</span></a>
 <nav class="lnav" aria-label="Site">${nav.map(([h, l, k]) => `<a href="${p}${h}"${k === active ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
 <div class="top-r"><a class="btn sm ghost" href="${p}app.html#/login">Log in</a><a class="btn sm primary" href="${p}app.html#/signup">Free trial</a>
 <details class="mnav"><summary aria-label="Menu">☰</summary><nav aria-label="Site menu">${nav.map(([h, l]) => `<a href="${p}${h}">${l}</a>`).join('')}<a href="${p}app.html#/login">Log in</a></nav></details></div></div></header>
@@ -48,11 +48,11 @@ function page({ title, desc, body, depth = 0, active = '', scripts = [], bodyCla
 ${body}
 </main>
 <footer class="sitefoot"><div class="wrap sf-grid">
-  <div><a class="brand" href="${p}index.html">${LOGO}<span>Studywise</span></a><p class="muted sm">The online 11+ and SATs school for Years 3–6. Short lessons, adaptive practice and clear reports for parents.</p></div>
+  <div><a class="brand" href="${p}index.html">${LOGO}<span>WisePip</span></a><p class="muted sm">The online 11+ and SATs school for Years 3–6. Short lessons, adaptive practice and clear reports for parents.</p></div>
   <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}app.html#/login">Demo family</a></div>
   <div><h4>11+ guides</h4>${GUIDES.slice(0, 6).map(([s, t]) => `<a href="${p}guides/${s}.html">${t}</a>`).join('')}</div>
-  <div><h4>Studywise</h4><a href="${p}index.html#pricing">Pricing</a><a href="${p}privacy.html">Privacy policy</a><a href="${p}terms.html">Terms and refunds</a><a href="mailto:hello@studywise.app">Contact us</a></div>
-</div><p class="wrap muted sm sf-legal">© ${new Date().getFullYear()} Studywise. Exam information is checked regularly, but formats and dates change: always confirm with the school or local authority.</p></footer>
+  <div><h4>WisePip</h4><a href="${p}index.html#pricing">Pricing</a><a href="${p}privacy.html">Privacy policy</a><a href="${p}terms.html">Terms and refunds</a><a href="mailto:hello@wisepip.co.uk">Contact us</a></div>
+</div><p class="wrap muted sm sf-legal">© ${new Date().getFullYear()} WisePip. Exam information is checked regularly, but formats and dates change: always confirm with the school or local authority.</p></footer>
 ${scripts.map(s => `<script type="module" src="${p}${s}"></script>`).join('\n')}
 </body>
 </html>
@@ -109,7 +109,7 @@ G['11-plus-by-year'] = guideShell('11-plus-by-year', 'The 11+ year by year', 'A 
 const subjectNames = s => s.map(x => SUBJECTS[x].name).join(', ');
 G['exams'] = guideShell('exams', '11+ exams explained', 'Each area and school chooses its own test. These are the main formats, what each one covers, and how the questions are answered.', [
   ...Object.entries(EXAMS).filter(([k]) => k !== 'universal' && k !== 'sats').map(([k, e]) => [e.name, `<p class="muted sm">${esc(e.board)} · ${esc(e.type)}</p><p>${esc(e.summary)}</p>${table(['Subjects', 'How answers are given'], [[esc(subjectNames(e.subjects)), esc(e.answerFormat || 'Varies by school')]])}${SCHOOL_NOTES[k] ? `<p class="muted sm">${esc(SCHOOL_NOTES[k])}</p>` : ''}`]),
-  ['Not sure yet?', `<p>If you haven't chosen schools, prepare broadly: all four subjects, a mix of multiple-choice and written answers, and timed practice. Studywise's All-Rounder plan does exactly this, and you can switch to a specific test later without losing progress.</p>`]
+  ['Not sure yet?', `<p>If you haven't chosen schools, prepare broadly: all four subjects, a mix of multiple-choice and written answers, and timed practice. WisePip's All-Rounder plan does exactly this, and you can switch to a specific test later without losing progress.</p>`]
 ], { faq: [['Which test does my local grammar school use?', 'Check the school\'s admissions page or your local authority\'s 11+ page; the test provider can change between years. Our <a href="schools.html">schools guide</a> lists the test used by a selection of schools.'], ['Are CEM tests still used?', 'Some schools that used CEM-style tests have moved to other providers. If a school\'s page mentions CEM, check that it is current for your child\'s year of entry.']] });
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -118,7 +118,7 @@ const dateRows = ex => KEY_DATES.filter(d => d.exams !== '*' && ex.some(e => d.e
 G['key-dates'] = guideShell('key-dates', '11+ key dates', 'The usual pattern of registration, test and results dates. Exact dates are published by each local authority or school, usually in the spring, so always check the official date.', [
   ['For every child', table(['What', 'When', 'Usually'], KEY_DATES.filter(d => d.exams === '*').map(d => [esc(d.title), `Year ${d.year}`, esc(d.usual || MONTHS[d.month])]))],
   ...groups.map(([name, ex]) => [name, table(['What', 'When', 'Usually'], dateRows(ex))]),
-  ['Never miss a deadline', `<p>Studywise families get these dates for their child's target test, with email reminders three weeks and three days before each deadline. You can enter the confirmed date once it's published, and add any date to your calendar.</p>`]
+  ['Never miss a deadline', `<p>WisePip families get these dates for their child's target test, with email reminders three weeks and three days before each deadline. You can enter the confirmed date once it's published, and add any date to your calendar.</p>`]
 ], { faq: [['What happens if we miss the registration deadline?', 'Late registrations are sometimes accepted for a good reason, but often not. Contact the local authority or school straight away. Missing registration usually means the child can\'t sit the main test with their year group.']] });
 
 const byExam = Object.keys(EXAMS).map(k => [k, SCHOOLS.filter(s => s.exam === k && s.phone)]).filter(([, l]) => l.length);
@@ -155,17 +155,17 @@ G['index'] = `<div class="wrap guide"><nav class="crumbs" aria-label="Breadcrumb
 
 /* ---------- write ---------- */
 mkdirSync(ROOT + 'guides', { recursive: true });
-for (const [slug, title, desc] of GUIDES) writeFileSync(`${ROOT}guides/${slug}.html`, page({ title: `${title} | Studywise`, desc, body: G[slug], depth: 1, active: 'guides' }));
-writeFileSync(`${ROOT}guides/index.html`, page({ title: '11+ and SATs guides for parents | Studywise', desc: 'Free, practical guides to the 11+ and KS2 SATs: how the tests work, exam formats, key dates, grammar schools and helping at home.', body: G.index, depth: 1, active: 'guides' }));
+for (const [slug, title, desc] of GUIDES) writeFileSync(`${ROOT}guides/${slug}.html`, page({ title: `${title} | WisePip`, desc, body: G[slug], depth: 1, active: 'guides' }));
+writeFileSync(`${ROOT}guides/index.html`, page({ title: '11+ and SATs guides for parents | WisePip', desc: 'Free, practical guides to the 11+ and KS2 SATs: how the tests work, exam formats, key dates, grammar schools and helping at home.', body: G.index, depth: 1, active: 'guides' }));
 
-writeFileSync(`${ROOT}check.html`, page({ title: 'Free 11+ readiness check | Studywise', desc: 'A free 8-minute 11+ readiness check matched to your child\'s year group, with a clear summary and next steps. No account needed.', active: 'check', scripts: ['assets/js/check-page.js'], body: `<div class="wrap tool" id="check-app">
+writeFileSync(`${ROOT}check.html`, page({ title: 'Free 11+ readiness check | WisePip', desc: 'A free 8-minute 11+ readiness check matched to your child\'s year group, with a clear summary and next steps. No account needed.', active: 'check', scripts: ['assets/js/check-page.js'], body: `<div class="wrap tool" id="check-app">
   <section class="tool-intro"><p class="eyebrow">Free · no account needed</p><h1>11+ readiness check</h1><p class="lede">Twelve questions matched to your child's year group and target test. Each one adapts to how they're doing. At the end you'll see how they're getting on in each subject, with the answers, worked solutions and clear next steps.</p>
     <ul class="tool-facts"><li><b>About 8 minutes</b><span>Best done in one sitting</span></li><li><b>Year 3 to Year 6</b><span>Judged against their own year</span></li><li><b>Nothing to install</b><span>Phone, tablet or computer</span></li></ul></section>
   <section class="card tool-card" data-setup><noscript><p>The check needs JavaScript switched on.</p></noscript></section>
 </div>` }));
 
-writeFileSync(`${ROOT}try.html`, page({ title: 'Try Studywise free: 11+ practice, lessons and word games', desc: 'Try Studywise without signing up: 11+ practice questions with worked solutions, a lesson from Pip and vocabulary games, all matched to your child\'s year group.', active: 'try', scripts: ['assets/js/try-page.js'], body: `<div class="wrap tool" id="try-app">
-  <section class="tool-intro"><p class="eyebrow">Free · no account needed</p><h1>Try Studywise</h1><p class="lede">Everything here is the real thing, taken from inside Studywise. Choose your child's year group, and the questions, lessons and words are pitched at the right level.</p>
+writeFileSync(`${ROOT}try.html`, page({ title: 'Try WisePip free: 11+ practice, lessons and word games', desc: 'Try WisePip without signing up: 11+ practice questions with worked solutions, a lesson from Pip and vocabulary games, all matched to your child\'s year group.', active: 'try', scripts: ['assets/js/try-page.js'], body: `<div class="wrap tool" id="try-app">
+  <section class="tool-intro"><p class="eyebrow">Free · no account needed</p><h1>Try WisePip</h1><p class="lede">Everything here is the real thing, taken from inside WisePip. Choose your child's year group, and the questions, lessons and words are pitched at the right level.</p>
     <div class="yr-pick" role="radiogroup" aria-label="Year group" data-years></div></section>
   <section class="card tool-card" id="practise"><div class="tc-h"><div><h2>Practice questions</h2><p class="muted">Five questions with instant marking and a worked solution after each one.</p></div></div><div data-practice></div></section>
   <section class="card tool-card" id="lesson"><div class="tc-h"><div><h2>A lesson from Pip</h2><p class="muted">Short animated lessons teach each topic before practice. Pip reads them aloud (turn your sound on).</p></div></div><div data-lesson></div></section>

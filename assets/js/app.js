@@ -1,4 +1,4 @@
-// Studywise app shell + router
+// WisePip app shell + router
 import { esc } from './util.js';
 import * as st from './store.js';
 import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
@@ -23,7 +23,7 @@ function topbar() {
   if (c) right = `<span class="who"${tip(X.pupil(c), 'year', c.id)}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c), 'rewards', c.id)}>🪙 ${c.coins}</span><button class="btn sm ghost" data-parent>👤 Parent</button>`;
   else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div><button class="btn sm ghost" data-logout>Log out</button>`;
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
-  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>Studywise</span></a><span class="mode">${c ? 'Pupil' : s ? 'Parent' : ''}</span><div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
+  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>WisePip</span></a><span class="mode">${c ? 'Pupil' : s ? 'Parent' : ''}</span><div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
 }
 
 function authPage(mode = 'login') {
@@ -120,5 +120,5 @@ initTips();
 window.addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) st.reportError(e.message, e.error?.stack || `${e.filename}:${e.lineno}`); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && !r.offline && !r.status) st.reportError(String(r.message || r), r.stack); });
 window.addEventListener('hashchange', route);
-st.init().then(route).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>Studywise couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
+st.init().then(route).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>WisePip couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

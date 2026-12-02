@@ -1,4 +1,4 @@
-# Studywise 11+ syllabus
+# WisePip 11+ syllabus
 
 Generated from `assets/js/data/`, the same data the app uses.
 
@@ -15,7 +15,7 @@ Measured by:
 
 ### LO2: Reason confidently under real exam conditions
 
-The child will solve unfamiliar verbal and non-verbal reasoning problems, and complete full timed mock papers in their target exam's format, using systematic strategies. They should reach their target standardised score and be in the top quartile of the Studywise cohort for their exam.
+The child will solve unfamiliar verbal and non-verbal reasoning problems, and complete full timed mock papers in their target exam's format, using systematic strategies. They should reach their target standardised score and be in the top quartile of the WisePip cohort for their exam.
 
 Measured by:
 - All VR & NVR topics ticked as complete
@@ -91,7 +91,7 @@ A topic is **ticked complete** when the pupil has answered at least 12 questions
 | Exam | Provider | Subjects | Weighting | Format | Mock |
 |---|---|---|---|---|---|
 | KS2 SATs (Year 6) | Standards and Testing Agency | Maths, English | Maths 50%, English 50% | Written answers; papers: Arithmetic, Reasoning, Reading, Grammar/punctuation/spelling | 36 Q / 44 min; scaled score 80–120 (100 = expected standard) |
-| All-Rounder (not decided yet) | Studywise blended | Maths, English, VR, NVR | Maths 30%, English 30%, VR 20%, NVR 20% | Mixed: multiple choice and written answers | 30 Q / 27 min |
+| All-Rounder (not decided yet) | WisePip blended | Maths, English, VR, NVR | Maths 30%, English 30%, VR 20%, NVR 20% | Mixed: multiple choice and written answers | 30 Q / 27 min |
 | Kent Test | GL Assessment (for Kent County Council) | English, Maths, VR, NVR | English 25%, Maths 25%, VR 25%, NVR 25% | Multiple choice (separate answer sheet) | 32 Q / 28 min |
 | Buckinghamshire Secondary Transfer Test | GL Assessment (for The Buckinghamshire Grammar Schools) | VR, English, Maths, NVR | VR 35%, English 15%, Maths 25%, NVR 25% | Multiple choice | 32 Q / 28 min |
 | GL Assessment 11+ (other areas) | GL Assessment | English, Maths, VR, NVR | English 25%, Maths 25%, VR 25%, NVR 25% | Multiple choice or standard format | 30 Q / 27 min |

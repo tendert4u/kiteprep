@@ -1,5 +1,5 @@
 // Comprehension passages, second set (December 2026). All original. Drafts for the tutor's review
-// (docs/review/Studywise-content-review.xlsx). Same format as PASSAGES in bank-english.js.
+// (docs/review/WisePip-content-review.xlsx). Same format as PASSAGES in bank-english.js.
 // "Classic-style" passages are original writing in the style of 19th-century novels, for older-vocabulary practice:
 // they are not extracts from real books.
 export const PASSAGES2 = [

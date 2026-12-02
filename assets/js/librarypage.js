@@ -50,8 +50,8 @@ function render(root) {
   $('[data-new]', root).onclick = () => editor(null, reload);
   $$('[data-edit]', root).forEach(b => b.onclick = () => editor(L.find(x => x.id === b.dataset.edit), reload));
   $$('[data-copy]', root).forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.copy); editor({ ...x, id: null, status: 'draft' }, reload); });
-  $('[data-export]', root).onclick = () => download(`studywise-questions-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(L));
-  $('[data-template]', root).onclick = () => download('studywise-questions-template.csv', toCSV(CSV_EXAMPLES));
+  $('[data-export]', root).onclick = () => download(`wisepip-questions-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(L));
+  $('[data-template]', root).onclick = () => download('wisepip-questions-template.csv', toCSV(CSV_EXAMPLES));
   $('[data-import]', root).onclick = () => importer(reload);
   $('[data-bgen]', root).onclick = () => {
     const topic = $('[data-btopic]', root).value; if (!topic) return toast('Choose a topic first.', 'bad'); const lv = +$('[data-blevel]', root).value;

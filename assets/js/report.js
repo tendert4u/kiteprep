@@ -62,7 +62,7 @@ export function buildMonthlyReport(c, key = prevMonthKey()) {
 
   // ---------- concerns (flagged honestly, framed constructively) ----------
   const concerns = [];
-  if (!log.length) concerns.push({ text: 'No learning recorded this month.', action: 'Agree a regular time for Studywise (even 30 minutes on 4–5 days a week makes a big difference).' });
+  if (!log.length) concerns.push({ text: 'No learning recorded this month.', action: 'Agree a regular time for WisePip (even 30 minutes on 4–5 days a week makes a big difference).' });
   else if (days.size < Math.min(8, expectedDays)) concerns.push({ text: `Only ${plural(days.size, 'active day')} this month.`, action: `A short daily routine works better than long, occasional sessions. The plan is set for ${c.planSettings?.daysPerWeek || 5} days a week.` });
   if (log.length >= 20 && acc < 60) concerns.push({ text: `Accuracy was ${acc}%, so questions may feel hard at the moment.`, action: 'Encourage watching Pip\'s lesson before practising and using the step-by-step hints. Guided practice is already on the path.' });
   if (rStart != null && rEnd < rStart - 2) concerns.push({ text: `Exam readiness dipped from ${rStart}% to ${rEnd}%.`, action: 'This usually follows a quieter spell or new, harder topics. The plan has added reviews of recently mastered topics.' });
@@ -93,7 +93,7 @@ export function renderReportHTML(rep, { appUrl = '', parentName = '' } = {}) {
   const subj = rep.subjects.map(x => `<tr><td style="padding:6px 0;font-size:14px;color:${C.ink}">${esc(x.name)}</td><td style="padding:6px 0;font-size:14px;color:${C.muted};text-align:right">${x.n} questions${x.acc != null ? ` · ${x.acc}% correct` : ''}</td><td style="padding:6px 0 6px 12px;width:40%"><div style="background:${C.line};border-radius:99px;height:10px"><div style="background:${C.brand};border-radius:99px;height:10px;width:${Math.max(3, x.mastery)}%"></div></div></td><td style="padding:6px 0 6px 8px;font-size:13px;font-weight:800;color:${C.ink};text-align:right">${x.mastery}%</td></tr>`).join('');
   const change = s.readinessStart != null ? `${s.readinessStart}% → ${s.readinessEnd}%` : `${s.readinessEnd}%`;
   return `<div style="font-family:Nunito,Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;color:${C.ink};border:1px solid ${C.line};border-radius:16px;overflow:hidden">
-  <div style="background:${C.brand};color:#ffffff;padding:20px 24px"><div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85">Studywise monthly report${rep.partial ? ' · month so far' : ''}</div><div style="font-size:24px;font-weight:800;margin-top:4px">${esc(rep.child.name)} · ${esc(rep.month)}</div><div style="font-size:14px;opacity:.9">Year ${rep.child.year} · ${esc(rep.child.exam)}</div></div>
+  <div style="background:${C.brand};color:#ffffff;padding:20px 24px"><div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85">WisePip monthly report${rep.partial ? ' · month so far' : ''}</div><div style="font-size:24px;font-weight:800;margin-top:4px">${esc(rep.child.name)} · ${esc(rep.month)}</div><div style="font-size:14px;opacity:.9">Year ${rep.child.year} · ${esc(rep.child.exam)}</div></div>
   <div style="padding:20px 24px">
     ${parentName ? `<p style="font-size:15px;margin:0 0 12px">Dear ${esc(parentName.split(' ')[0])},</p>` : ''}
     <p style="font-size:15px;margin:0 0 14px;color:${C.ink}">Here's how ${esc(rep.child.name)} got on in ${esc(rep.month)}: what went well, what to keep an eye on, and the focus for next month.</p>
@@ -106,9 +106,9 @@ export function renderReportHTML(rep, { appUrl = '', parentName = '' } = {}) {
     <p style="font-size:14px;margin:18px 0 0;color:${C.muted}">Goal: 11+ ready by ${esc(s.goal)}${s.daysLeft > 0 ? ` (${s.daysLeft} days to go)` : ''}. ${s.onTrack === true ? 'On track ✓' : s.onTrack === false ? 'Needs a push: see the areas above.' : ''}</p>
     ${appUrl ? `<p style="margin:20px 0 0"><a href="${esc(appUrl)}" style="background:${C.brand};color:#ffffff;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:99px;display:inline-block">Open the full report</a></p>` : ''}
   </div>
-  <div style="background:${C.soft};padding:12px 24px;font-size:12px;color:${C.muted}">Figures are Studywise estimates from ${esc(rep.child.name)}'s answers. You receive this on the 1st of each month; change it in Plan &amp; billing → Email settings.</div></div>`;
+  <div style="background:${C.soft};padding:12px 24px;font-size:12px;color:${C.muted}">Figures are WisePip estimates from ${esc(rep.child.name)}'s answers. You receive this on the 1st of each month; change it in Plan &amp; billing → Email settings.</div></div>`;
 }
-export const reportSubject = rep => `${rep.child.name}'s Studywise report for ${rep.month}`;
+export const reportSubject = rep => `${rep.child.name}'s WisePip report for ${rep.month}`;
 export function reportText(rep) {
   return [`${rep.child.name}: ${rep.month}`, `Questions ${rep.stats.questions}, accuracy ${rep.stats.accuracy}%, active days ${rep.stats.activeDays}, topics mastered ${rep.stats.mastered}.`, '', 'What went well:', ...rep.positives.map(x => '- ' + x), '', 'Areas to work on:', ...rep.concerns.map(x => `- ${x.text} What helps: ${x.action}`), '', 'Focus for next month:', ...rep.focus.map(f => `- ${f.title}: ${f.why}`)].join('\n');
 }

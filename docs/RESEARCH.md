@@ -2,9 +2,9 @@
 
 We read public reviews (Trustpilot, Common Sense Media, Mumsnet, App Store and third-party review blogs) in November 2026 to find what frustrates parents and children. These are individual users' experiences, are often self-selected, and were not independently verified. We used them as design input, not as claims about the companies.
 
-## What reviewers like (and Studywise keeps)
+## What reviewers like (and WisePip keeps)
 
-| Platform | Praised for | Studywise equivalent |
+| Platform | Praised for | WisePip equivalent |
 |---|---|---|
 | Atom Learning | Matching practice to target school formats; adaptive questions; parent reporting (Trustpilot ≈ 4.5/5 across ~1,250 reviews) | Exam profiles per school, three adaptive levels, detailed parent report |
 | IXL | Clear worked explanations when they work; huge question bank | Step-by-step explanation on every question; unlimited generated questions |
@@ -12,7 +12,7 @@ We read public reviews (Trustpilot, Common Sense Media, Mumsnet, App Store and t
 
 ## Pain points and our design response
 
-| # | Pain point | Seen in | Studywise response | Where in code |
+| # | Pain point | Seen in | WisePip response | Where in code |
 |---|---|---|---|---|
 | 1 | Score drops sharply after one wrong answer, which causes anxiety and tears | IXL (Trustpilot, Common Sense Media) | Recency-weighted mastery over the last 15 answers. One slip moves the score a few points, never wipes progress. | `topicStats()` in `store.js` |
 | 2 | Unclear explanations, repetitive questions, long homework | IXL | Written explanation **and** animated Pip video for every wrong answer; fresh generated questions; homework capped by a time limit | `session.js`, `tutor.js` |

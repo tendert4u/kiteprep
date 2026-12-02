@@ -1,4 +1,4 @@
-// Studywise pricing — the single source of truth for the website, the app and the server.
+// WisePip pricing — the single source of truth for the website, the app and the server.
 // Stripe prices are created from this file by scripts/stripe-setup.js (matched by lookup key).
 
 export const PLANS = {

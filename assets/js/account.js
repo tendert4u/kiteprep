@@ -18,7 +18,7 @@ export function forgotPage(m) {
   const f = $('[data-forgot]', m);
   f.onsubmit = async e => { e.preventDefault(); const b = $('button', f); busy(b, true, 'Sending…');
     try { await st.forgotPassword(new FormData(f).get('email'));
-      m.innerHTML = `<section class="card auth-card"><h1>📬 Check your inbox</h1><p>If there's a Studywise account for that address, we've sent a link to reset your password. It works for 1 hour.</p><p class="muted sm">Nothing arrived after a few minutes? Check your spam folder, or write to <a class="link" href="mailto:${BRAND.support}">${BRAND.support}</a>.</p><p><a class="btn" href="#/login">Back to log in</a></p></section>`; }
+      m.innerHTML = `<section class="card auth-card"><h1>📬 Check your inbox</h1><p>If there's a WisePip account for that address, we've sent a link to reset your password. It works for 1 hour.</p><p class="muted sm">Nothing arrived after a few minutes? Check your spam folder, or write to <a class="link" href="mailto:${BRAND.support}">${BRAND.support}</a>.</p><p><a class="btn" href="#/login">Back to log in</a></p></section>`; }
     catch (x) { busy(b, false, 'Email me a reset link'); formErr(f, x.message); } };
 }
 
@@ -68,7 +68,7 @@ export function accountPage(root) {
     const b = $('button', cf); busy(b, true, 'Saving…'); try { await st.changePassword(d.get('cur'), d.get('pw')); cf.reset(); formErr(cf, ''); toast('🔑 Password changed'); } catch (x) { formErr(cf, x.message); } busy(b, false, 'Change password'); };
   // export
   $('[data-export]', root).onclick = async e => { const b = e.currentTarget; busy(b, true, 'Preparing…');
-    try { const blob = await st.exportData(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `studywise-data-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('📦 Your data is downloading'); }
+    try { const blob = await st.exportData(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `wisepip-data-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('📦 Your data is downloading'); }
     catch (x) { toast(x.message, 'bad'); } busy(b, false, '⬇️ Download my data'); };
   // delete
   const del = $('[data-del]', root); if (del) del.onclick = () => {
@@ -77,7 +77,7 @@ export function accountPage(root) {
     const df = md.el.querySelector('[data-delf]');
     df.onsubmit = async e => { e.preventDefault(); const d = new FormData(df); if (String(d.get('confirm')).trim() !== 'DELETE') return formErr(df, 'Please type DELETE in capitals.');
       const b = $('button', df); busy(b, true, 'Deleting…');
-      try { await st.deleteAccount(d.get('pw')); md.close(); toast('Your account has been deleted. Goodbye, and thank you for trying Studywise.'); go('#/login'); }
+      try { await st.deleteAccount(d.get('pw')); md.close(); toast('Your account has been deleted. Goodbye, and thank you for trying WisePip.'); go('#/login'); }
       catch (x) { busy(b, false, 'Delete everything'); formErr(df, x.message); } };
   };
 }

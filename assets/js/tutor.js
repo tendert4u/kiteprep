@@ -27,7 +27,7 @@ export const speakable = h => SPOKEN.reduce((s, [a, b]) => s.replace(a, b), stri
 const POPS = ['⭐', '🌟', '✨', '💡', '🎉', '🧠', '🚀', '👏'];
 export function lessonVideo(topic, example, { challenge = null } = {}) {
   const sc = [];
-  sc.push({ mood: 'wave', title: topic.title, show: `<div class="v-title"><small>${esc(topic.strand || '')}</small><h2>${esc(topic.title)}</h2></div>`, say: `Hi! I'm Pip, your Studywise buddy! Today we're learning ${topic.title}. Let's go!`, pop: '👋' });
+  sc.push({ mood: 'wave', title: topic.title, show: `<div class="v-title"><small>${esc(topic.strand || '')}</small><h2>${esc(topic.title)}</h2></div>`, say: `Hi! I'm Pip, your learning buddy! Today we're learning ${topic.title}. Let's go!`, pop: '👋' });
   topic.lesson.ideas.forEach((idea, i) => sc.push({ mood: i % 2 ? 'think' : 'happy', title: `Big idea ${i + 1}`, show: withDgm(`<div class="v-idea"><span class="v-num">${i + 1}</span><p>${idea}</p></div>`, CONCEPT[topic.id]?.[i], 99, 'all'), say: speakable(idea), pop: POPS[i % POPS.length] }));
   if (example) {
     sc.push({ mood: 'think', title: 'Let\'s try one together', show: withDgm(`<div class="v-q">${example.diagram ? '' : example.visualHtml || ''}<div class="v-qp">${example.prompt}</div></div>`, example.diagram, 0), say: `Let's try one together. ${speakable(example.prompt)}`, pop: '🤔' });

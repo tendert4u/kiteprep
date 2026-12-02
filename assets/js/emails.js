@@ -21,7 +21,7 @@ export const withFooter = html => html + footer();
 export function welcomeEmail({ parentName, trialEnds, appUrl = '', verifyUrl = '' }) {
   const first = esc(String(parentName || '').split(' ')[0] || 'there');
   const rows = [1, 2, 3].map(d => `<tr><td style="padding:8px 10px 8px 0;vertical-align:top;font-weight:800;color:${C.brand};white-space:nowrap">Day ${d}</td><td style="padding:8px 0;font-size:14px"><b>${esc(DAY_PLAN[d].title.split(': ')[1])}</b><br><span style="color:${C.muted}">${esc(DAY_PLAN[d].parent)}</span></td></tr>`).join('');
-  const html = shell('Welcome to Studywise', `Welcome, ${first}! 👋`, `
+  const html = shell('Welcome to WisePip', `Welcome, ${first}! 👋`, `
     ${verifyUrl ? `${p('<b>First, please confirm your email address.</b> We only send your child\'s progress reports to a confirmed address.')}${btn(verifyUrl, 'Confirm my email')}` : ''}
     ${p(`Thank you for starting your <b>${TRIAL_DAYS}-day free trial</b>. No card is needed. Your trial runs until <b>${fmt(trialEnds - 1)}</b> at midnight.`)}
     <h2 style="font-size:17px;margin:20px 0 6px">Get started in 3 steps</h2>
@@ -33,8 +33,8 @@ export function welcomeEmail({ parentName, trialEnds, appUrl = '', verifyUrl = '
     <h2 style="font-size:17px;margin:20px 0 6px">What you'll receive</h2>
     <ul style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0"><li>This evening: <b>how your child got on</b>, with their check-up results and the first gaps we find.</li><li>After the day-3 test: the <b>readiness report</b>, with their level, the effort needed and a plan to the exam.</li><li>Every month: a progress report.</li></ul>
     ${btn(appUrl, 'Add your child')}
-    ${p(`Any questions? Just reply to this email.`)}<p style="font-size:15px;margin:8px 0">The Studywise team</p>`);
-  return { subject: 'Welcome to Studywise: your 3-day free trial has started', html: withFooter(html), text: `Welcome to Studywise, ${parentName}! Your ${TRIAL_DAYS}-day free trial runs until ${fmt(trialEnds - 1)}. Add your child, set a PIN, and let them start the check-up with Pip.${appUrl ? `\n\n${appUrl}` : ''}` };
+    ${p(`Any questions? Just reply to this email.`)}<p style="font-size:15px;margin:8px 0">The WisePip team</p>`);
+  return { subject: 'Welcome to WisePip: your 3-day free trial has started', html: withFooter(html), text: `Welcome to WisePip, ${parentName}! Your ${TRIAL_DAYS}-day free trial runs until ${fmt(trialEnds - 1)}. Add your child, set a PIN, and let them start the check-up with Pip.${appUrl ? `\n\n${appUrl}` : ''}` };
 }
 
 /* ---------- key-date reminders ---------- */
@@ -50,48 +50,48 @@ export function dateReminderEmail({ parentName, childName, event: e, appUrl = ''
 
 /* ---------- admin ---------- */
 export function adminSignupEmail({ parentName, email, at, totalFamilies }) {
-  const html = shell('Studywise admin', 'New sign-up 🎉', `${p(`<b>${esc(parentName)}</b> (${esc(email)}) started a free trial at ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`)}${p(`That's family number <b>${totalFamilies}</b>.`)}`);
-  return { subject: `New Studywise sign-up: ${parentName}`, html, text: `${parentName} (${email}) started a free trial. Family number ${totalFamilies}.` };
+  const html = shell('WisePip admin', 'New sign-up 🎉', `${p(`<b>${esc(parentName)}</b> (${esc(email)}) started a free trial at ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`)}${p(`That's family number <b>${totalFamilies}</b>.`)}`);
+  return { subject: `New WisePip sign-up: ${parentName}`, html, text: `${parentName} (${email}) started a free trial. Family number ${totalFamilies}.` };
 }
 export function adminDailyEmail(m, { appUrl = '' } = {}) {
   const k = m.kpis; const cell = (v, l) => `<td style="padding:5px;width:25%"><div style="background:${C.soft};border-radius:12px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800">${v}</div><div style="font-size:12px;color:${C.muted};font-weight:700">${l}</div></div></td>`;
-  const html = shell('Studywise admin · daily summary', new Date(m.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), `
+  const html = shell('WisePip admin · daily summary', new Date(m.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), `
     <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${cell(k.signupsToday, 'Sign-ups today')}${cell(k.trialsActive, 'In trial')}${cell(k.paying, 'Paying families')}${cell('£' + k.mrr.toFixed(0), 'Monthly revenue')}</tr>
     <tr>${cell(k.conversion == null ? '—' : k.conversion + '%', 'Trial → paid (60 days)')}${cell(k.active7, 'Pupils active (7 days)')}${cell(k.minsPerActivePupil7 + ' min', 'Per active pupil')}${cell('$' + m.ai.estCostUsd7, 'AI cost (7 days)')}</tr></table>
     <h2 style="font-size:17px;margin:18px 0 6px">Trial funnel (last 30 days)</h2><table role="presentation" style="width:100%;border-collapse:collapse">${m.funnel.map(f => `<tr><td style="padding:4px 0;font-size:14px">${esc(f.label)}</td><td style="padding:4px 0;font-size:14px;text-align:right"><b>${f.n}</b></td></tr>`).join('')}</table>
     ${m.atRisk.length ? `<h2 style="font-size:17px;margin:18px 0 6px">Families to contact</h2>${m.atRisk.slice(0, 10).map(r => p(`<b>${esc(r.family)}</b> (${esc(r.email)}): ${esc(r.why)}`)).join('')}` : ''}
     ${m.email.failed7 ? p(`⚠️ ${m.email.failed7} email${m.email.failed7 > 1 ? 's' : ''} failed this week. Check the email log on the admin dashboard.`) : ''}
     ${btn(appUrl, 'Open the admin dashboard')}`);
-  return { subject: `Studywise today: ${k.signupsToday} sign-up${k.signupsToday === 1 ? '' : 's'}, ${k.paying} paying, £${k.mrr.toFixed(0)}/month`, html, text: `Sign-ups today ${k.signupsToday}; in trial ${k.trialsActive}; paying ${k.paying}; MRR £${k.mrr.toFixed(0)}.` };
+  return { subject: `WisePip today: ${k.signupsToday} sign-up${k.signupsToday === 1 ? '' : 's'}, ${k.paying} paying, £${k.mrr.toFixed(0)}/month`, html, text: `Sign-ups today ${k.signupsToday}; in trial ${k.trialsActive}; paying ${k.paying}; MRR £${k.mrr.toFixed(0)}.` };
 }
 export const LEVEL_NAMES = Object.fromEntries(READINESS_LEVELS.map(l => [l.lvl, l.name]));
 
 /* ---------- account emails ---------- */
 const hello = n => p(`Hello ${esc(String(n || '').split(' ')[0] || 'there')},`);
 export function verifyEmail({ name, url }) {
-  const html = shell('Studywise account', 'Confirm your email address', `${hello(name)}${p('Please confirm this is your email address. We only send progress reports about your child to a confirmed address.')}${btn(url, 'Confirm my email')}${p(`<span style="color:${C.muted}">The link works for 7 days. If you didn't create a Studywise account, you can ignore this email.</span>`)}`);
-  return { subject: 'Confirm your email for Studywise', html: withFooter(html), text: `Confirm your email for Studywise: ${url}\nThe link works for 7 days. If you didn't create an account, ignore this email.` };
+  const html = shell('WisePip account', 'Confirm your email address', `${hello(name)}${p('Please confirm this is your email address. We only send progress reports about your child to a confirmed address.')}${btn(url, 'Confirm my email')}${p(`<span style="color:${C.muted}">The link works for 7 days. If you didn't create a WisePip account, you can ignore this email.</span>`)}`);
+  return { subject: 'Confirm your email for WisePip', html: withFooter(html), text: `Confirm your email for WisePip: ${url}\nThe link works for 7 days. If you didn't create an account, ignore this email.` };
 }
 export function resetEmail({ name, url }) {
-  const html = shell('Studywise account', 'Reset your password', `${hello(name)}${p('Someone (hopefully you) asked to reset the password for your Studywise account.')}${btn(url, 'Choose a new password')}${p(`<span style="color:${C.muted}">The link works for 1 hour and can be used once. If you didn't ask for this, ignore this email: your password hasn't changed.</span>`)}`);
-  return { subject: 'Reset your Studywise password', html: withFooter(html), text: `Reset your Studywise password: ${url}\nThe link works for 1 hour. If you didn't ask for this, ignore this email.` };
+  const html = shell('WisePip account', 'Reset your password', `${hello(name)}${p('Someone (hopefully you) asked to reset the password for your WisePip account.')}${btn(url, 'Choose a new password')}${p(`<span style="color:${C.muted}">The link works for 1 hour and can be used once. If you didn't ask for this, ignore this email: your password hasn't changed.</span>`)}`);
+  return { subject: 'Reset your WisePip password', html: withFooter(html), text: `Reset your WisePip password: ${url}\nThe link works for 1 hour. If you didn't ask for this, ignore this email.` };
 }
 export function passwordChangedEmail({ name }) {
-  const html = shell('Studywise account', 'Your password was changed', `${hello(name)}${p('The password for your Studywise account has just been changed, and every other device has been signed out.')}${p(`If this wasn't you, reply to this email straight away or write to <a href="mailto:${BRAND.support}">${BRAND.support}</a>.`)}`);
-  return { subject: 'Your Studywise password was changed', html: withFooter(html), text: `Your Studywise password was changed. If this wasn't you, contact ${BRAND.support} straight away.` };
+  const html = shell('WisePip account', 'Your password was changed', `${hello(name)}${p('The password for your WisePip account has just been changed, and every other device has been signed out.')}${p(`If this wasn't you, reply to this email straight away or write to <a href="mailto:${BRAND.support}">${BRAND.support}</a>.`)}`);
+  return { subject: 'Your WisePip password was changed', html: withFooter(html), text: `Your WisePip password was changed. If this wasn't you, contact ${BRAND.support} straight away.` };
 }
 export function accountDeletedEmail({ name }) {
-  const html = shell('Studywise account', 'Your account has been deleted', `${hello(name)}${p('As you asked, we have deleted your Studywise account and all your children\'s learning data: progress, answers, reports, whiteboards and reading records. Any subscription has been cancelled and you won\'t be charged again.')}${p('Payment records are kept by our payment provider, Stripe, for as long as the law requires (usually 6 years). This email is the last one we\'ll send you.')}${p('Thank you for trying Studywise.')}`);
-  return { subject: 'Your Studywise account has been deleted', html, text: 'Your Studywise account and all your children\'s data have been deleted. Any subscription has been cancelled.' };
+  const html = shell('WisePip account', 'Your account has been deleted', `${hello(name)}${p('As you asked, we have deleted your WisePip account and all your children\'s learning data: progress, answers, reports, whiteboards and reading records. Any subscription has been cancelled and you won\'t be charged again.')}${p('Payment records are kept by our payment provider, Stripe, for as long as the law requires (usually 6 years). This email is the last one we\'ll send you.')}${p('Thank you for trying WisePip.')}`);
+  return { subject: 'Your WisePip account has been deleted', html, text: 'Your WisePip account and all your children\'s data have been deleted. Any subscription has been cancelled.' };
 }
 export function renewalReminderEmail({ name, planName, amount, renews, cycle, appUrl = '' }) {
   const when = new Date(renews).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  const html = shell('Studywise · plan reminder', 'Your plan renews soon', `${hello(name)}${p(`Your <b>${esc(planName)}</b> plan renews on <b>${when}</b>, and we'll take <b>£${Number(amount).toFixed(2)}</b> (${cycle === 'yearly' ? 'yearly' : 'monthly'}).`)}${p('Nothing to do if you\'re staying with us. If you want to change or cancel your plan, you can do it in two clicks before then.')}${btn(appUrl, 'Manage my plan')}${p(`<span style="color:${C.muted}">Changed your mind after a charge? You can have a full refund within 14 days of any payment.</span>`)}`);
-  return { subject: `Your Studywise plan renews on ${new Date(renews).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, html: withFooter(html), text: `Your ${planName} plan renews on ${when} (£${Number(amount).toFixed(2)}). Manage or cancel it in Studywise: ${appUrl}` };
+  const html = shell('WisePip · plan reminder', 'Your plan renews soon', `${hello(name)}${p(`Your <b>${esc(planName)}</b> plan renews on <b>${when}</b>, and we'll take <b>£${Number(amount).toFixed(2)}</b> (${cycle === 'yearly' ? 'yearly' : 'monthly'}).`)}${p('Nothing to do if you\'re staying with us. If you want to change or cancel your plan, you can do it in two clicks before then.')}${btn(appUrl, 'Manage my plan')}${p(`<span style="color:${C.muted}">Changed your mind after a charge? You can have a full refund within 14 days of any payment.</span>`)}`);
+  return { subject: `Your WisePip plan renews on ${new Date(renews).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, html: withFooter(html), text: `Your ${planName} plan renews on ${when} (£${Number(amount).toFixed(2)}). Manage or cancel it in WisePip: ${appUrl}` };
 }
 export function inactiveWarningEmail({ name, appUrl = '' }) {
-  const html = shell('Studywise account', 'We\'ll delete your account in 30 days', `${hello(name)}${p('Nobody has signed in to your Studywise account for 2 years. To protect your family\'s data, we\'ll delete the account and your children\'s learning records in 30 days.')}${p('Want to keep it? Just sign in before then.')}${btn(appUrl, 'Sign in to keep my account')}`);
-  return { subject: 'Your Studywise account will be deleted in 30 days', html: withFooter(html), text: `Nobody has signed in to your Studywise account for 2 years. Sign in within 30 days to keep it: ${appUrl}` };
+  const html = shell('WisePip account', 'We\'ll delete your account in 30 days', `${hello(name)}${p('Nobody has signed in to your WisePip account for 2 years. To protect your family\'s data, we\'ll delete the account and your children\'s learning records in 30 days.')}${p('Want to keep it? Just sign in before then.')}${btn(appUrl, 'Sign in to keep my account')}`);
+  return { subject: 'Your WisePip account will be deleted in 30 days', html: withFooter(html), text: `Nobody has signed in to your WisePip account for 2 years. Sign in within 30 days to keep it: ${appUrl}` };
 }
 
 /* ---------- free readiness check report ---------- */
@@ -102,8 +102,8 @@ export function checkReportEmail(r, { steps = [], focus = [], appUrl = '', check
     <table role="presentation" style="width:100%;border-collapse:collapse;border-top:1px solid ${C.line}">${r.subjects.map(row).join('')}</table>
     <h2 style="font-size:17px;margin:20px 0 6px">What to do next</h2><ul style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     ${focus.length ? `<h2 style="font-size:17px;margin:20px 0 6px">Topics to work on</h2><ul style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0">${focus.map(f => `<li><b>${esc(f.title)}</b>: ${esc(f.tip)}</li>`).join('')}</ul>` : ''}
-    ${p(`<span style="color:${C.muted}">This was a 12-question snapshot, so treat it as a guide. The check-up in the Studywise free trial covers every topic and ends with a full readiness report and study plan.</span>`)}
+    ${p(`<span style="color:${C.muted}">This was a 12-question snapshot, so treat it as a guide. The check-up in the WisePip free trial covers every topic and ends with a full readiness report and study plan.</span>`)}
     ${btn(appUrl, 'Start the 3-day free trial')}${checkUrl ? p(`<a href="${esc(checkUrl)}" style="color:${C.brand}">Take the check again</a>`) : ''}`);
-  const foot = `<div style="max-width:640px;margin:12px auto 0;font-family:Nunito,Segoe UI,Arial,sans-serif;font-size:12px;color:${C.muted};text-align:center;line-height:1.6">You asked for this report on the Studywise website. ${unsubUrl ? `<a href="${esc(unsubUrl)}" style="color:${C.muted}">Don't email me again</a>` : ''}<br>${BRAND.name} · ${BRAND.support}</div>`;
+  const foot = `<div style="max-width:640px;margin:12px auto 0;font-family:Nunito,Segoe UI,Arial,sans-serif;font-size:12px;color:${C.muted};text-align:center;line-height:1.6">You asked for this report on the WisePip website. ${unsubUrl ? `<a href="${esc(unsubUrl)}" style="color:${C.muted}">Don't email me again</a>` : ''}<br>${BRAND.name} · ${BRAND.support}</div>`;
   return { subject: `Your child's 11+ readiness check: ${r.overallLabel.toLowerCase()} for Year ${r.year}`, html: html + foot, text: `Readiness check, Year ${r.year}: ${r.overallLabel}. ${r.correct} of ${r.total} correct.\n\n${r.subjects.map(x => `${x.name}: ${x.label} (${x.correct}/${x.total})`).join('\n')}\n\nNext steps:\n- ${steps.join('\n- ')}\n\nStart the free trial: ${appUrl}${unsubUrl ? `\nDon't email me again: ${unsubUrl}` : ''}` };
 }

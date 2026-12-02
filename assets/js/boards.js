@@ -1,4 +1,4 @@
-// Studywise pages around the whiteboard: the pupil's boards and lesson history, Pip's "Your turn!" challenge
+// WisePip pages around the whiteboard: the pupil's boards and lesson history, Pip's "Your turn!" challenge
 // (with "Check my working"), and the parent's read-only view. This is the glue between the independent
 // whiteboard module, the AI check endpoint and the learner model.
 import { esc, strip } from './util.js';
@@ -83,7 +83,7 @@ export async function kidChallenge(root, c, nav, topicId) {
       <aside class="chal-side"><section class="card"><h3>My answer</h3>
         ${q.choices ? `<div class="choices" role="group" aria-label="Choose your answer">${q.choices.map((ch, i) => `<button class="choice" data-ch="${i}">${esc(ch)}</button>`).join('')}</div>` : `<label class="form chal-ans"><span class="sr-only">Your answer</span><input data-ans inputmode="${/^[\d.\s/-]+$/.test(String(q.answer)) ? 'decimal' : 'text'}" autocomplete="off" placeholder="Type your answer${q.unit ? ` (${q.unit})` : ''}"></label>`}
         <div class="cta"><button class="btn primary" data-check>🔍 Check my working</button></div>
-        <p class="muted sm">${st.serverMode() ? 'Pip\'s AI helper reads your whiteboard. If it misreads a number, you can fix it.' : 'Practice checker: in this demo Pip checks your typed answer. The handwriting reader needs the Studywise server.'}</p></section>
+        <p class="muted sm">${st.serverMode() ? 'Pip\'s AI helper reads your whiteboard. If it misreads a number, you can fix it.' : 'Practice checker: in this demo Pip checks your typed answer. The handwriting reader needs the WisePip server.'}</p></section>
         <div data-res aria-live="polite"></div></aside></div>`;
   let choice = null; root.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { root.querySelectorAll('[data-ch]').forEach(x => x.classList.remove('picked')); b.classList.add('picked'); choice = q.choices[+b.dataset.ch]; });
   const answer = () => q.choices ? choice : ($('[data-ans]', root)?.value || '').trim();

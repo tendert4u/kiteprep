@@ -1,4 +1,4 @@
-# Studywise interactive whiteboard: architecture and plan
+# WisePip interactive whiteboard: architecture and plan
 
 This document covers the whiteboard before and during Phase 1: what exists in the repository today, how the whiteboard fits into it, the target architecture for later phases, and what Phase 1 delivers. Anything not built yet is marked **Planned** or **Not connected**.
 
@@ -176,7 +176,7 @@ PDFs are rendered to images **in the browser** with PDF.js, and only page images
 - **Isolation.** Every query filters by `family_id` from the session, never by an ID sent from the client alone. Board IDs are random (72 bits), and that is not relied on for access. Classroom isolation is Planned and will work through the RLS policies in §3.
 - **Role-based permissions.** Mode permissions are enforced in the component (`modes.js`) and repeated on the server where it matters: in assessment mode the server rejects `/api/whiteboard/check`. *Limitation:* today a pupil uses the parent's session after a PIN gate, so the server cannot tell parent from pupil. Pupil-scoped session tokens are Phase 2.
 - **Secure file storage.** Uploads are type-checked by magic bytes, size-limited, stored in the database (Phase 1) or a private bucket (target), and served only to the owner. SVG and HTML uploads are rejected.
-- **AI.** Keys stay on the server. Requests are rate-limited and contain no personal data. Output is checked so the answer is never revealed, and a hint that would reveal it is replaced. Images are not kept by Anthropic beyond its standard API retention. Studywise stores the board itself, but not a separate copy of the image sent for checking.
+- **AI.** Keys stay on the server. Requests are rate-limited and contain no personal data. Output is checked so the answer is never revealed, and a hint that would reveal it is replaced. Images are not kept by Anthropic beyond its standard API retention. WisePip stores the board itself, but not a separate copy of the image sent for checking.
 - **Children's data (UK GDPR and the Age Appropriate Design Code).** Boards belong to the family and are deleted with the child or family (`ON DELETE CASCADE`). Pupils' boards are not public, and there is no sharing link in Phase 1. Parents can view everything a child created. Before launch, the privacy notice must mention AI checking of handwriting.
 - **CSP.** The only new external script host is `https://cdnjs.cloudflare.com`, for the pinned PDF.js build. `worker-src blob:` is needed for its worker. Images may be `blob:` or `data:`.
 

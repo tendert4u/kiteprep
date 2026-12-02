@@ -1,4 +1,4 @@
-// Studywise learner model — the "brain" behind personalisation.
+// WisePip learner model — the "brain" behind personalisation.
 // Pure functions over a child record (no DOM, no storage) so they run in the browser, on the server and in tests.
 //
 //  • Mastery: Bayesian Knowledge Tracing per topic and per subtopic, adjusted for difficulty level, hints and speed.
@@ -241,7 +241,7 @@ export const kindInfo = k => KIND[k];
 export function recommend(c, n = 5) {
   const pr = profile(c); const maxW = Math.max(...Object.values(pr.weights)); const out = [];
   const diag = currentDiag(c);
-  if (!diag || !diag.done) out.push({ kind: 'diagnostic', score: 1000, title: diag ? 'Finish your check-up' : 'Your Studywise check-up', reason: diag ? 'Finish the remaining parts so your learning plan fits you exactly.' : 'Find your starting point in each subject. It takes about 15 minutes per part.', mins: 15 });
+  if (!diag || !diag.done) out.push({ kind: 'diagnostic', score: 1000, title: diag ? 'Finish your check-up' : 'Your WisePip check-up', reason: diag ? 'Finish the remaining parts so your learning plan fits you exactly.' : 'Find your starting point in each subject. It takes about 15 minutes per part.', mins: 15 });
   const due = reviewDue(c);
   for (const t of examTopics(c)) {
     const id = t.id; const st = stage(c, id).key; const m = c.model?.topics?.[id]; const w = (pr.weights[t.subject] || 25) / maxW; const p = m?.p ?? 0;

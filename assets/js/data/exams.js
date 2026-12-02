@@ -5,7 +5,7 @@ export const LEARNING_OUTCOMES = [
     text: 'By test day, the child will apply the Key Stage 2 English and maths curriculum, plus the Year 6–7 stretch content that selective tests reward, accurately and fluently. Every syllabus topic should reach at least 85% accuracy at or under exam pace.',
     measures: ['Every English & maths syllabus topic ticked as complete', 'Rolling accuracy ≥ 85% on each topic', 'Average time per question at or below the exam target'] },
   { code: 'LO2', title: 'Reason confidently under real exam conditions',
-    text: 'The child will solve unfamiliar verbal and non-verbal reasoning problems, and complete full timed mock papers in their target exam\'s format, using systematic strategies. They should reach their target standardised score and be in the top quartile of the Studywise cohort for their exam.',
+    text: 'The child will solve unfamiliar verbal and non-verbal reasoning problems, and complete full timed mock papers in their target exam\'s format, using systematic strategies. They should reach their target standardised score and be in the top quartile of the WisePip cohort for their exam.',
     measures: ['All VR & NVR topics ticked as complete', 'Three consecutive timed mocks at or above the target score', 'Cohort percentile ≥ 75 for the chosen exam'] }
 ];
 
@@ -19,7 +19,7 @@ export const SUBJECTS = {
 // mock: list of sections {subject, n (questions), mins}
 export const EXAMS = {
   universal: {
-    name: 'All-Rounder (not decided yet)', board: 'Studywise blended', type: 'Recommended when schools are not chosen',
+    name: 'All-Rounder (not decided yet)', board: 'WisePip blended', type: 'Recommended when schools are not chosen',
     summary: 'Covers all four subjects at the highest common standard, mixing GL-style multiple choice, CEM-style timed mixed sections and written-answer papers. A child who finishes this plan can sit any 11+ with confidence.',
     subjects: ['maths', 'english', 'vr', 'nvr'], weights: { maths: 30, english: 30, vr: 20, nvr: 20 }, answerFormat: 'Mixed: multiple choice and written answers',
     mock: [{ subject: 'english', n: 8, mins: 8 }, { subject: 'maths', n: 8, mins: 8 }, { subject: 'vr', n: 8, mins: 6 }, { subject: 'nvr', n: 6, mins: 5 }], writing: true

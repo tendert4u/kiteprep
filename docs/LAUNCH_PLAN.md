@@ -1,4 +1,4 @@
-# Studywise launch plan: 1 December 2026 → launch on 1 January 2027
+# WisePip launch plan: 1 December 2026 → launch on 1 January 2027
 
 This plan fixes every problem in the December audit. Part A is already done in the code. Part B is the four weeks of work that only you (and people you hire) can do. Part C says what to charge, and what to leave until after launch.
 
@@ -49,7 +49,7 @@ Book the solicitor and the Year 6 teacher **this week**: both get hard to find f
 | 1.4 | Send `privacy.html` and `terms.html` to a solicitor for review, with this brief: *children aged 6–11, UK only, subscriptions with a 3-day free trial, AI checking of children's work with no names sent, data held in the UK, processors Stripe, Resend and Anthropic* | Solicitor | Reviewed versions back by 15 December |
 | 1.5 | Write a short **DPIA** (Data Protection Impact Assessment) using the ICO's template: children's data plus AI makes it mandatory. Part A of this plan and the privacy policy contain most of the answers | You (solicitor checks) | Signed and filed |
 | 1.6 | **Age Appropriate Design Code self-check** against the ICO's 15 standards. Already in place: high-privacy defaults, no adverts, no public profiles, no nudges to share, parental controls, data minimisation | You | Checklist filed with the DPIA |
-| 1.7 | Stripe: activate the live account, set the business name and statement descriptor ("STUDYWISE"), turn on card, Apple Pay and Google Pay. Leave out Klarna for now (yearly only, more admin) | You | Stripe shows "Live" |
+| 1.7 | Stripe: activate the live account, set the business name and statement descriptor ("WISEPIP"), turn on card, Apple Pay and Google Pay. Leave out Klarna for now (yearly only, more admin) | You | Stripe shows "Live" |
 | 1.8 | Decide VAT: below the £90,000 threshold you needn't register. Prices are shown as final prices either way | You (accountant) | Decision noted |
 | 1.9 | Buy the domain, and create a Resend account and verify the domain (SPF and DKIM records, about 15 minutes, see `docs/DEPLOY.md` §4). **Emails won't arrive without this** | You | A test email lands in an inbox, not spam |
 
@@ -57,7 +57,7 @@ Book the solicitor and the Year 6 teacher **this week**: both get hard to find f
 
 | # | Step | Owner | Done when |
 |---|---|---|---|
-| 2.1 | **Review the content yourself** with `docs/review/Studywise-content-review.xlsx`: 841 rows across 8 tabs (every English, SATs grammar and verbal reasoning item, all 13 passages and their 86 questions, and examples of every maths pattern). Pick OK / Fix / Remove in each row and write corrections in the yellow column; the "Start here" tab tracks progress. Check NVR in the app and note issues on "General notes" | You (about 10 hours) | Every row has a verdict |
+| 2.1 | **Review the content yourself** with `docs/review/WisePip-content-review.xlsx`: 841 rows across 8 tabs (every English, SATs grammar and verbal reasoning item, all 13 passages and their 86 questions, and examples of every maths pattern). Pick OK / Fix / Remove in each row and write corrections in the yellow column; the "Start here" tab tracks progress. Check NVR in the app and note issues on "General notes" | You (about 10 hours) | Every row has a verdict |
 | 2.2 | Send the finished spreadsheet back to Claude (or a developer). Every Fix and Remove is applied, then the 585 content checks and all tests are run again | You / Claude | All flags closed, `npm test` green |
 | 2.3 | **Second opinions:** the Year 6 teacher checks the "SATs grammar" tab against the national curriculum terms; a second tutor spot-checks about 80 random rows (filter by verdict "OK") | Y6 teacher (½ day), second tutor (a few hours) | Both signed off |
 | 2.4 | **10 more comprehension passages: drafted** (P14–P23 in the review spreadsheet, `assets/js/data/bank-passages2.js`): a bus journey, a newspaper report, 2 original poems, an evacuee's diary (1939), the myth of Arachne, sleep, a persuasive letter, the Thames Barrier, and a classic-style gothic opening. Review them like the other rows, and check the facts in the Thames Barrier, sleep and 1939 pieces. Real classic extracts (e.g. *The Secret Garden*) can be added later from Project Gutenberg's exact text. Also check the lesson explanations and the readiness report wording | You (half a day) | 23 passages, 162 questions reviewed |
