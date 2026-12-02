@@ -55,15 +55,41 @@ function trim(sc) { while (estSeconds(sc) > MAX_SECONDS && sc.length > 4) sc.spl
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 /* ---------- voice ---------- */
+/* ---------- Pip's voice: the most natural British voice on this device, at a normal pitch ---------- */
+// Device voices differ (Windows/Edge has natural "Online" voices, Apple has "Premium"/"Enhanced" ones, Chrome has Google's).
+// We rank them, use the best by default, and let families choose a voice and speed (saved on this device).
+const VOICE_KEY = 'studywise:voice'; const PITCH = 1.05; // a warm young-adult voice: no artificial squeak
+const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Pipe Organ|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley|Junior|Ralph|Fred|Kathy|Princess/i;
+const GOOD = /Sonia|Libby|Ryan|Thomas|Maisie|Serena|Kate|Daniel|Arthur|Martha|Stephanie|Oliver|Google UK English/i;
+const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(VOICE_KEY)) || {}; } catch (e) { return {}; } };
+export function rankVoices() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const score = v => (v.lang.replace('_', '-') === 'en-GB' ? 40 : v.lang.startsWith('en') ? 10 : -100) + (/Natural|Neural|Online/i.test(v.name) ? 30 : 0) + (/Premium|Enhanced/i.test(v.name) ? 25 : 0) + (GOOD.test(v.name) ? 15 : 0) - (NOVELTY.test(v.name) ? 200 : 0) - (/Compact/i.test(v.name) ? 5 : 0);
+  return speechSynthesis.getVoices().map(v => ({ v, s: score(v) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.v);
+}
 let voice = null;
 function pickVoice() {
-  if (!('speechSynthesis' in window)) return null;
-  const vs = speechSynthesis.getVoices(); if (!vs.length) return null;
-  const pref = ['Google UK English Female', 'Serena', 'Kate', 'Martha', 'Libby', 'Sonia', 'Maisie', 'Samantha', 'Karen', 'Female'];
-  for (const p of pref) { const v = vs.find(v => v.name.includes(p) && v.lang.startsWith('en')); if (v) return v; }
-  return vs.find(v => v.lang === 'en-GB') || vs.find(v => v.lang.startsWith('en')) || vs[0];
+  const ranked = rankVoices(); if (!ranked.length) return null; const want = loadPrefs().name;
+  return (want && ranked.find(v => v.name === want)) || ranked[0];
 }
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) { speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); }; voice = pickVoice(); }
+export const voiceRate = () => +(loadPrefs().rate || 1);
+export function setVoice({ name, rate } = {}) { const p = { ...loadPrefs(), ...(name !== undefined ? { name } : {}), ...(rate !== undefined ? { rate } : {}) }; try { localStorage.setItem(VOICE_KEY, JSON.stringify(p)); } catch (e) { /* private mode */ } voice = pickVoice(); }
+const nice = v => v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*Online\s*\(Natural\)/i, ' (natural)').replace(/\s*-\s*English.*$/i, '').replace(/\s*\(Enhanced\)|\s*\(Premium\)/i, ' (enhanced)');
+/** A small "Pip's voice" chooser: voice, speed and a sample. Used on the Account page and the free lesson page. */
+export function voicePicker(host) {
+  const draw = () => {
+    const ranked = rankVoices().slice(0, 8); const cur = pickVoice(); const rate = voiceRate();
+    if (!soundSupported()) { host.innerHTML = '<p class="muted sm">This browser has no built-in voices, so Pip\'s lessons show captions instead.</p>'; return; }
+    host.innerHTML = `<div class="vpick"><label>Voice<select data-vname>${ranked.length ? ranked.map((v, i) => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? ' selected' : ''}>${esc(nice(v))}${i === 0 ? ' (recommended)' : ''}</option>`).join('') : '<option>Loading voices…</option>'}</select></label>
+      <label>Speed<select data-vrate>${[[0.9, 'A little slower'], [1, 'Normal'], [1.1, 'A little faster']].map(([r, l]) => `<option value="${r}"${r === rate ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <button class="btn" type="button" data-vtry>🔊 Hear Pip</button></div><p class="muted sm">Voices come from this device, so each phone, tablet or computer has its own choice. "Natural" and "enhanced" voices sound the most lifelike.</p>`;
+    host.querySelector('[data-vname]').onchange = e => setVoice({ name: e.target.value });
+    host.querySelector('[data-vrate]').onchange = e => setVoice({ rate: +e.target.value });
+    host.querySelector('[data-vtry]').onclick = () => say('Hi, I\'m Pip! Let\'s find a third of twenty-four together. Twenty-four divided by three is eight.');
+  };
+  draw(); if (soundSupported() && !speechSynthesis.getVoices().length) speechSynthesis.addEventListener('voiceschanged', draw, { once: true });
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) { speechSynthesis.addEventListener('voiceschanged', () => { voice = pickVoice(); }); voice = pickVoice(); }
 
 /** Speak with Pip's voice. Returns false when this browser has no speech support. */
 export const soundSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -71,7 +97,7 @@ export function say(text, { onstart, onend, rate = 1 } = {}) {
   if (!soundSupported()) return false;
   try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { /* ignore */ }
   const u = new SpeechSynthesisUtterance(text); voice = voice || pickVoice(); if (voice) u.voice = voice;
-  u.pitch = 1.65; u.rate = 1.02 * rate; u.lang = 'en-GB'; if (onstart) u.onstart = onstart; if (onend) { u.onend = onend; u.onerror = onend; }
+  u.pitch = PITCH; u.rate = voiceRate() * rate; u.lang = voice?.lang || 'en-GB'; if (onstart) u.onstart = onstart; if (onend) { u.onend = onend; u.onerror = onend; }
   speechSynthesis.speak(u); return true;
 }
 
@@ -111,7 +137,7 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
     if (hasTTS && $('.vvoice').checked) {
       speechSynthesis.cancel(); try { speechSynthesis.resume(); } catch (e) { /* Chrome can get stuck paused */ }
       const u = new SpeechSynthesisUtterance(s.say); voice = voice || pickVoice(); if (voice) u.voice = voice;
-      u.pitch = 1.65; u.rate = 1.02 * rate; u.lang = 'en-GB'; u.onend = done; u.onerror = done; u.onstart = () => { heard = true; $('.vnosound').hidden = true; };
+      u.pitch = PITCH; u.rate = voiceRate() * rate; u.lang = voice?.lang || 'en-GB'; u.onend = done; u.onerror = done; u.onstart = () => { heard = true; $('.vnosound').hidden = true; };
       // No sound after 2.5s? Say so clearly and turn captions on, so nothing is missed.
       if (!heard) setTimeout(() => { if (my === token && !heard && playing && $('.vvoice').checked) { $('.vnosound').hidden = false; $('.vcc').checked = true; $('.vcap').hidden = false; } }, 2500);
       // Fallback in case the browser never fires onend
