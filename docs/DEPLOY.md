@@ -28,6 +28,9 @@ HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it
 
 Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries, AI plan explanations and **whiteboard "Check my working"** (Claude reads a picture of the pupil's working, about $0.03–0.05 per check; without a key a practice checker marks the typed answer only). Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
 
+
+**Test it live (about 1 minute, a few pence):** with the key set, run `npm run ai-check`. It starts the app in memory and checks that the AI is on, that hints never give the answer away, that "Check my working" reads a correct and an incorrect piece of handwritten working (pictures in `tests/fixtures/`), and that parent summaries are written. Every line should show ✓.
+
 ## 4. Emails (Resend) and the admin dashboard
 
 ### Set up Resend (about 15 minutes, one-time)
