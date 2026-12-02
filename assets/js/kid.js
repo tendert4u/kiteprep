@@ -93,7 +93,7 @@ function greetingText(c, tt) {
 }
 function greetingCard(c, tt) {
   if (c.prefs?.greet === false) return '';
-  return `<section class="greet card"><div class="greet-pip">${PIP_SVG('mini')}</div><div class="greet-b"><p class="bubble" data-greettext>${esc(greetingText(c, tt))}</p>
+  return `<section class="greet card"><div class="greet-pip">${PIP_SVG('mini', { kite: true })}</div><div class="greet-b"><p class="bubble" data-greettext>${esc(greetingText(c, tt))}</p>
     <div class="cta">${soundSupported() ? '<button class="btn sm video" data-greet>🔊 Hear my greeting</button>' : '<span class="muted sm">🔇 Sound isn\'t available in this browser.</span>'}<button class="btn sm ghost" data-greetoff>Turn greetings off</button></div></div></section>`;
 }
 function bindGreeting(root, c, tt) {

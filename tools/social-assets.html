@@ -29,7 +29,7 @@
 <script type="module">
   import { PIP_SVG } from '../assets/js/tutor.js';
   import { LOGO } from '../assets/js/ui.js';
-  document.querySelectorAll('[data-pip]').forEach(e => { e.innerHTML = PIP_SVG(); e.querySelector('svg').style.height = '100%'; e.querySelector('svg').style.width = 'auto'; });
+  document.querySelectorAll('[data-pip]').forEach(e => { e.innerHTML = PIP_SVG('', { kite: true }); e.querySelector('svg').style.height = '100%'; e.querySelector('svg').style.width = 'auto'; });
   document.querySelectorAll('[data-logo]').forEach(e => e.insertAdjacentHTML('afterbegin', LOGO));
   window.__ready = true;
 </script>
