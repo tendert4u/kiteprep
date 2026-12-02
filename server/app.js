@@ -1,4 +1,4 @@
-// WisePip HTTP API + static file server (no framework, no dependencies).
+// KitePrep HTTP API + static file server (no framework, no dependencies).
 import { readFile, stat } from 'node:fs/promises';
 import { brotliCompressSync, gzipSync, constants as ZC } from 'node:zlib';
 import { extname, join, normalize, sep } from 'node:path';
@@ -78,7 +78,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     const row = D.q('SELECT * FROM trial_reports WHERE child_id = ?').get(k.id); if (row.emailed_at) return { sent: false, reason: 'already-sent', to: email };
     if (!isVerified) return { sent: false, reason: 'unverified', to: email };
     const r = JSON.parse(row.data);
-    const out = await mail('readiness', { to: email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen WisePip to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
+    const out = await mail('readiness', { to: email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen KitePrep to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
     if (out.sent) D.q('UPDATE trial_reports SET emailed_at = ? WHERE child_id = ?').run(Date.now(), k.id);
     return { ...out, to: email };
   }
@@ -91,7 +91,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       // End of day 1 (from 7pm, and until the end of day 2 if the server was off)
       if (f.email_verified_at && now >= t.start + 19 * 3600e3 && now < t.start + 2 * DAY && now < f.trial_ends) for (const k of kids) {
         if (mailedAlready('day1', f.id, k.id)) continue; const doc = JSON.parse(k.doc); const sum = buildDaySummary(doc, 1, { start: t.start });
-        const r = await mail('day1', { to: f.email, subject: daySummarySubject(sum), html: withFooter(renderDaySummaryHTML(sum, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${sum.child.name}: ${sum.questions} questions today. Open WisePip for the full summary.`, familyId: f.id, childId: k.id });
+        const r = await mail('day1', { to: f.email, subject: daySummarySubject(sum), html: withFooter(renderDaySummaryHTML(sum, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${sum.child.name}: ${sum.questions} questions today. Open KitePrep for the full summary.`, familyId: f.id, childId: k.id });
         if (r.sent) out.day1++;
       }
       // Trial over: every child gets a readiness report (built from the trial if the day-3 test wasn't taken)
@@ -209,7 +209,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     const inv = await stripe('GET', 'invoices', { customer: f.stripe_customer_id, limit: 24 });
     for (const i of inv.data) {
       if (i.status === 'draft') continue;
-      const desc = i.lines?.data?.map(l => l.description).filter(Boolean).join(' + ') || i.description || 'WisePip subscription';
+      const desc = i.lines?.data?.map(l => l.description).filter(Boolean).join(' + ') || i.description || 'KitePrep subscription';
       D.q(`INSERT INTO invoices (id, family_id, number, created_at, amount_pence, description, status, hosted_url, pdf_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET status = excluded.status, amount_pence = excluded.amount_pence, hosted_url = excluded.hosted_url, pdf_url = excluded.pdf_url`)
         .run(i.id, f.id, i.number, i.created * 1000, i.status === 'paid' ? i.amount_paid : i.amount_due, desc, i.status, i.hosted_invoice_url || null, i.invoice_pdf || null);
@@ -344,7 +344,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const u = need(req); const b = await json(req); const k = childOf(u, b.childId); const row = D.q('SELECT data FROM trial_reports WHERE child_id = ?').get(k.id); const r = row ? JSON.parse(row.data) : JSON.parse(k.doc).trial?.report;
       if (!r || !r.level || !r.child) bad('No readiness report yet: it is made after the day-3 readiness test.', 404);
       if (!verified(u)) return { sent: false, reason: 'unverified', to: u.email };
-      const f = fam(u); const out = await mail('readiness-resend', { to: u.email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen WisePip to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
+      const f = fam(u); const out = await mail('readiness-resend', { to: u.email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen KitePrep to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
       return { ...out, to: u.email }; },
     // Admin dashboard (ADMIN_EMAILS only)
     'GET /api/admin/overview': req => { needAdmin(req); return adminMetrics(adminInput()); },
@@ -428,7 +428,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     'GET /api/account/export': (req, res) => {
       const u = need(req); const f = fam(u); const kids = D.q('SELECT * FROM children WHERE family_id = ? ORDER BY created_at').all(f.id); const ids = kids.map(k => k.id);
       const per = (sql, map = x => x) => ids.flatMap(cid => D.q(sql).all(cid)).map(map);
-      const out = { exportedAt: new Date().toISOString(), about: 'Everything WisePip stores about your family. Payment card details are held by Stripe, not by us. Whiteboard pictures are listed here; download them from each whiteboard.',
+      const out = { exportedAt: new Date().toISOString(), about: 'Everything KitePrep stores about your family. Payment card details are held by Stripe, not by us. Whiteboard pictures are listed here; download them from each whiteboard.',
         account: { name: u.name, email: u.email, created: new Date(u.created_at).toISOString(), emailVerified: verified(u) }, family: familyDoc(D, f, u),
         children: kids.map(k => ({ id: k.id, name: k.name, year: k.year, created: new Date(k.created_at).toISOString(), learningRecord: JSON.parse(k.doc) })),
         answers: per('SELECT child_id, topic, correct, seconds, answered_at FROM answers WHERE child_id = ? ORDER BY answered_at'),
@@ -438,7 +438,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
         whiteboards: D.q('SELECT id, child_id, title, mode, created_at, updated_at, doc FROM boards WHERE family_id = ?').all(f.id).map(b => ({ ...b, doc: JSON.parse(b.doc), pictures: D.q('SELECT id, mime, bytes, created_at FROM board_assets WHERE board_id = ?').all(b.id) })),
         aiWorkingChecks: per('SELECT child_id, topic, status, misconceptions, source, corrected, created_at FROM board_checks WHERE child_id = ?', r => ({ ...r, misconceptions: JSON.parse(r.misconceptions) })),
         emailsSent: D.q('SELECT kind, subject, status, created_at FROM email_log WHERE family_id = ? ORDER BY id').all(f.id) };
-      send(res, 200, out, { 'Content-Disposition': `attachment; filename="wisepip-data-${new Date().toISOString().slice(0, 10)}.json"` });
+      send(res, 200, out, { 'Content-Disposition': `attachment; filename="kiteprep-data-${new Date().toISOString().slice(0, 10)}.json"` });
     },
     'POST /api/account/delete': async (req, res) => {
       const u = need(req); const b = await json(req); throttle(u.id, 'delete'); const f = fam(u);
@@ -481,7 +481,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const t = String(url.searchParams.get('t') || ''); const hit = t && D.q('SELECT id, email FROM leads WHERE unsub_hash = ?').get(sha(t));
       if (hit) D.q('UPDATE leads SET tips = 0, unsubscribed_at = ? WHERE email = ?').run(Date.now(), hit.email);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unsubscribed · WisePip</title><body style="font-family:system-ui,sans-serif;max-width:520px;margin:60px auto;padding:0 16px;line-height:1.5"><h1>${hit ? 'You won\'t hear from us again' : 'This link has expired'}</h1><p>${hit ? 'We won\'t send any more emails to this address about the readiness check.' : 'If you keep receiving emails, write to hello@wisepip.co.uk.'}</p><p><a href="/">Back to WisePip</a></p></body>`);
+      res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unsubscribed · KitePrep</title><body style="font-family:system-ui,sans-serif;max-width:520px;margin:60px auto;padding:0 16px;line-height:1.5"><h1>${hit ? 'You won\'t hear from us again' : 'This link has expired'}</h1><p>${hit ? 'We won\'t send any more emails to this address about the readiness check.' : 'If you keep receiving emails, write to hello@kiteprep.co.uk.'}</p><p><a href="/">Back to KitePrep</a></p></body>`);
     },
     'GET /api/admin/leads': req => { needAdmin(req); const since = Date.now() - 30 * DAY; return { total: D.q('SELECT COUNT(*) n FROM leads').get().n, last30: D.q('SELECT COUNT(*) n FROM leads WHERE created_at > ?').get(since).n, tips: D.q('SELECT COUNT(*) n FROM leads WHERE tips = 1').get().n, signedUp: D.q('SELECT COUNT(DISTINCT l.email) n FROM leads l JOIN users u ON u.email = l.email').get().n, recent: D.q('SELECT email, year, exam, overall, tips, created_at FROM leads ORDER BY created_at DESC LIMIT 50').all() }; },
     'POST /api/errors': async req => {

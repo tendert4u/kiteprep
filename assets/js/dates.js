@@ -13,7 +13,7 @@ const LINKS = {
 // when: the child's school year (2–6), month (0 = Jan), and a day number or { nth, weekday }
 const D = (id, o) => ({ id, ...o });
 export const KEY_DATES = [
-  D('mtc', { exams: '*', year: 4, month: 5, when: { nth: 1, weekday: 1 }, kind: 'test', title: 'Multiplication tables check', detail: 'Every Year 4 child takes the 25-question times tables check at school during a 3-week window from early June. There is no pass mark.', action: 'Practise with the Times tables check in WisePip', usual: 'Usually a 3-week window from the first Monday in June (Year 4)' }),
+  D('mtc', { exams: '*', year: 4, month: 5, when: { nth: 1, weekday: 1 }, kind: 'test', title: 'Multiplication tables check', detail: 'Every Year 4 child takes the 25-question times tables check at school during a 3-week window from early June. There is no pass mark.', action: 'Practise with the Times tables check in KitePrep', usual: 'Usually a 3-week window from the first Monday in June (Year 4)' }),
   // Kent
   D('kent-reg-open', { exams: ['kent'], year: 5, month: 5, day: 1, kind: 'info', title: 'Kent Test registration opens', detail: 'Register online with Kent County Council (you must live in Kent, or apply as an out-of-county parent).', action: 'Have your child\'s details ready', link: LINKS.kent, usual: 'Usually early June of Year 5' }),
   D('kent-reg-close', { exams: ['kent'], year: 5, month: 6, day: 1, kind: 'deadline', title: 'Kent Test registration closes', detail: 'Miss this and your child can\'t sit the Kent Test with their year group.', action: 'Register before the deadline', link: LINKS.kent, usual: 'Usually the start of July of Year 5' }),
@@ -70,7 +70,7 @@ export function dueReminders(c, now = Date.now()) {
 export function icsFor(e, childName) {
   const d = new Date(e.date); const ymd = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`; const next = new Date(d.getTime() + DAY);
   const clean = s => String(s || '').replace(/[,;\\]/g, m => '\\' + m).replace(/\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WisePip//Key dates//EN', 'BEGIN:VEVENT', `UID:${e.id}-${ymd(d)}@wisepip`, `DTSTAMP:${ymd(new Date())}T000000Z`, `DTSTART;VALUE=DATE:${ymd(d)}`, `DTEND;VALUE=DATE:${ymd(next)}`,
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KitePrep//Key dates//EN', 'BEGIN:VEVENT', `UID:${e.id}-${ymd(d)}@kiteprep`, `DTSTAMP:${ymd(new Date())}T000000Z`, `DTSTART;VALUE=DATE:${ymd(d)}`, `DTEND;VALUE=DATE:${ymd(next)}`,
     `SUMMARY:${clean(`${childName}: ${e.title}`)}`, `DESCRIPTION:${clean([e.detail, e.action, e.confirmed ? '' : `Estimated date. ${e.usual}. Check the official date.`, e.link?.url].filter(Boolean).join('\n'))}`,
     'BEGIN:VALARM', 'TRIGGER:-P3D', 'ACTION:DISPLAY', `DESCRIPTION:${clean(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }

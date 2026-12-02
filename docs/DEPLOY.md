@@ -1,6 +1,6 @@
-# Deploying WisePip with payments and a database
+# Deploying KitePrep with payments and a database
 
-WisePip runs as one Node server (Node 22.13 or newer, no npm packages) that serves the website and app, stores everything in a SQLite database, and takes payments through Stripe.
+KitePrep runs as one Node server (Node 22.13 or newer, no npm packages) that serves the website and app, stores everything in a SQLite database, and takes payments through Stripe.
 
 ## 1. Finish the Stripe account (one-time, in the Stripe dashboard)
 
@@ -34,12 +34,12 @@ Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip
 ## 4. Emails (Resend) and the admin dashboard
 
 ### Set up Resend (about 15 minutes, one-time)
-1. Sign up at resend.com, then **Domains → Add domain** with your domain (e.g. `wisepip.co.uk`).
+1. Sign up at resend.com, then **Domains → Add domain** with your domain (e.g. `kiteprep.co.uk`).
 2. Add the DNS records Resend shows (SPF, DKIM, and MX for the `send` subdomain) at your domain registrar, then press **Verify**. This usually takes minutes, but DNS can take up to a day.
 3. **API Keys → Create API key** with "Sending access" only. Copy it (`re_…`).
 4. On your host, set:
    - `RESEND_API_KEY=re_…`
-   - `EMAIL_FROM="WisePip <hello@your-domain>"` (any address on the verified domain)
+   - `EMAIL_FROM="KitePrep <hello@your-domain>"` (any address on the verified domain)
    - `ADMIN_EMAILS=you@your-domain` (comma separated: these people can open `#/admin` and get the admin emails)
 5. Restart, then sign up a test family with your own email: the welcome email should arrive within a minute. Every email (sent or failed) is listed in **Admin → Email log**.
 
@@ -65,7 +65,7 @@ On the 1st of each month (from 7am, server time), the server builds last month's
 
 Emails are sent through [Resend](https://resend.com):
 - Create an account, verify your sending domain, and create an API key.
-- Set `RESEND_API_KEY=re_…` and `EMAIL_FROM="WisePip <reports@your-domain>"`.
+- Set `RESEND_API_KEY=re_…` and `EMAIL_FROM="KitePrep <reports@your-domain>"`.
 
 Without a key, reports are still built and shown on the dashboard, and marked "email not configured". If the server was off on the 1st, it catches up the next time it runs, and never sends a report twice.
 
@@ -77,7 +77,7 @@ A backup on the same disk doesn't survive the disk failing, so **copy the backup
 
 ```bash
 # crontab -e   (03:00 every night, after the 2am backup)
-0 3 * * * rclone sync /srv/studywise/data/backups remote:wisepip-backups --max-age 15d
+0 3 * * * rclone sync /srv/studywise/data/backups remote:kiteprep-backups --max-age 15d
 ```
 
 Restore by stopping the server and copying a backup over `DATABASE_FILE`. Test a restore once before launch.
@@ -122,4 +122,4 @@ When you outgrow a single server (thousands of concurrent families), move to Pos
 | Readiness reports from the 3-day trial | `trial_reports` |
 | Every email sent or attempted (for once-only sending, the admin email log and support) | `email_log` |
 
-Card details never touch WisePip: they're entered on Stripe's own Checkout page.
+Card details never touch KitePrep: they're entered on Stripe's own Checkout page.

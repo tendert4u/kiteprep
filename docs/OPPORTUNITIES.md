@@ -1,4 +1,4 @@
-# Opportunities for WisePip
+# Opportunities for KitePrep
 
 Ideas beyond what has been asked for so far, ranked by value against effort. "Built on" names the existing parts of the platform each idea reuses.
 
@@ -32,9 +32,9 @@ Ideas beyond what has been asked for so far, ranked by value against effort. "Bu
 | # | Opportunity | Why it matters |
 |---|---|---|
 | 16 | **Schools licence for Year 6 SATs** (per-pupil or per-class price, teacher dashboard, class reports) | Schools are measured on SATs and buy revision tools. It's B2B revenue, and each school introduces you to its parents. The whiteboard's classroom design is the start. |
-| 17 | **Tutor marketplace / tutor accounts**: tutors use WisePip with their own pupils | Tutors run most 11+ preparation. Each tutor brings families, and the live-tutoring whiteboard is already designed. |
+| 17 | **Tutor marketplace / tutor accounts**: tutors use KitePrep with their own pupils | Tutors run most 11+ preparation. Each tutor brings families, and the live-tutoring whiteboard is already designed. |
 | 18 | **Calibrated question difficulty** using real answer data (item response theory), and retiring weak questions | Makes predictions sharper with every answer. Over time this is a data advantage competitors can't copy. |
-| 19 | **Published "WisePip readiness index"** (anonymous, by area and year) | PR and trust: press coverage of 11+ season, and proof the model works. |
+| 19 | **Published "KitePrep readiness index"** (anonymous, by area and year) | PR and trust: press coverage of 11+ season, and proof the model works. |
 | 20 | **Bursary and access programme** (free places for pupil-premium children, partnerships with charities) | Grammar-school access is a live political issue. Social impact builds the brand and wins school partnerships. |
 
 ## Things to fix before scaling (not new features)

@@ -1,35 +1,35 @@
-# WisePip social media kit
+# KitePrep social media kit
 
-Everything needed to open the WisePip accounts. Accounts must be created by a person on the business's behalf: each platform needs your login, a phone number or email to verify, and acceptance of its terms. Images are in `assets/social/` (re-render with `node tools/render-social.cjs`).
+Everything needed to open the KitePrep accounts. Accounts must be created by a person on the business's behalf: each platform needs your login, a phone number or email to verify, and acceptance of its terms. Images are in `assets/social/` (re-render with `node tools/render-social.cjs`).
 
 ## 1. The handle
 
-**Use one handle everywhere: `wisepip`.** Plain "studywise" is very likely already taken on most platforms, and adding "11plus" tells parents what you do and helps them find you in search.
+**Use one handle everywhere: `kiteprep`.** Plain "studywise" is very likely already taken on most platforms, and adding "11plus" tells parents what you do and helps them find you in search.
 
 If it's taken somewhere, use these fallbacks in this order, and keep the same fallback on every platform where possible:
-1. `wisepip.uk` (Instagram, TikTok and Threads allow dots)
-2. `wisepipuk`
-3. `wisepip_uk`
+1. `kiteprep.uk` (Instagram, TikTok and Threads allow dots)
+2. `kiteprepuk`
+3. `kiteprep_uk`
 
 **Before you start:**
 - Check the name is free on every platform at once, for example with namechk.com. Register the handle on **all** of them on the same day, even ones you won't use yet, so nobody else can take it.
-- Search the UK trademark register (gov.uk → "Search for a trade mark") for "WisePip" in classes 9, 41 and 42. Other education businesses may already use the name. Get advice before spending on the brand.
+- Search the UK trademark register (gov.uk → "Search for a trade mark") for "KitePrep" in classes 9, 41 and 42. Other education businesses may already use the name. Get advice before spending on the brand.
 - Use a shared business email (for example social@your-domain) and a password manager for every account, and turn on two-factor authentication. Never use a personal phone number as the only recovery method.
 
 ## 2. Accounts to create
 
 | Priority | Platform | Account type | Handle | Who it's for |
 |---|---|---|---|---|
-| 1 | **Instagram** | Business account | @wisepip | Parents of 7–10-year-olds; Reels and carousels |
-| 1 | **Facebook** | Page (not a personal profile) | WisePip 11+ (facebook.com/wisepip) | Parents; local 11+ groups; ads |
-| 1 | **YouTube** | Brand channel | @wisepip | Pip lesson clips and parent explainers |
-| 2 | **TikTok** | Business account | @wisepip | Short tips for parents |
-| 2 | **LinkedIn** | Company page | linkedin.com/company/wisepip | Schools, tutors, partners, hiring |
-| 3 | **X** | Business profile | @wisepip | Education news, press |
-| 3 | **Pinterest** | Business account | @wisepip | Printable worksheets and revision planners |
-| 3 | **Threads** | Created from the Instagram account | @wisepip | Comes free with Instagram |
-| Also | **Google Business Profile** | Online business | "WisePip 11+" | Shows in Google search and Maps |
-| Also | **WhatsApp Business** | Business app + Channel | WisePip 11+ | Parent updates (only for people who opt in) |
+| 1 | **Instagram** | Business account | @kiteprep | Parents of 7–10-year-olds; Reels and carousels |
+| 1 | **Facebook** | Page (not a personal profile) | KitePrep 11+ (facebook.com/kiteprep) | Parents; local 11+ groups; ads |
+| 1 | **YouTube** | Brand channel | @kiteprep | Pip lesson clips and parent explainers |
+| 2 | **TikTok** | Business account | @kiteprep | Short tips for parents |
+| 2 | **LinkedIn** | Company page | linkedin.com/company/kiteprep | Schools, tutors, partners, hiring |
+| 3 | **X** | Business profile | @kiteprep | Education news, press |
+| 3 | **Pinterest** | Business account | @kiteprep | Printable worksheets and revision planners |
+| 3 | **Threads** | Created from the Instagram account | @kiteprep | Comes free with Instagram |
+| Also | **Google Business Profile** | Online business | "KitePrep 11+" | Shows in Google search and Maps |
+| Also | **WhatsApp Business** | Business app + Channel | KitePrep 11+ | Parent updates (only for people who opt in) |
 
 ## 3. Images (in `assets/social/`)
 
@@ -51,13 +51,13 @@ If it's taken somewhere, use these fallbacks in this order, and keep the same fa
 - **X (160 characters)**
   `The online 11+ school for Years 2–6: animated lessons with Pip, a plan that adapts every day, and clear reports for parents. Kent · Bucks · GL · CSSE · ISEB.`
 - **YouTube (channel description)**
-  `WisePip is an online 11+ school. Pip, our animated tutor, explains maths, English, verbal and non-verbal reasoning in short, step-by-step lessons with diagrams. New videos every week, plus guides for parents on the 11+ in Kent, Buckinghamshire, GL areas, CSSE, Sutton and independent schools. Start a 3-day free trial at [your site].`
+  `KitePrep is an online 11+ school. Pip, our animated tutor, explains maths, English, verbal and non-verbal reasoning in short, step-by-step lessons with diagrams. New videos every week, plus guides for parents on the 11+ in Kent, Buckinghamshire, GL areas, CSSE, Sutton and independent schools. Start a 3-day free trial at [your site].`
 - **Facebook (About, 255 characters)**
-  `WisePip is your child's online 11+ school: short animated lessons with Pip, a daily plan that adapts to what they know, homework, mock exams and parent reports. Years 2–6, all major 11+ exams. Try 3 days free.`
+  `KitePrep is your child's online 11+ school: short animated lessons with Pip, a daily plan that adapts to what they know, homework, mock exams and parent reports. Years 2–6, all major 11+ exams. Try 3 days free.`
 - **LinkedIn tagline (120 characters)**
   `Adaptive 11+ learning for families across the UK: animated lessons, AI-checked working and clear parent reports.`
 - **Pinterest**
-  `Free 11+ worksheets, revision planners and tips for parents from WisePip, the online 11+ school.`
+  `Free 11+ worksheets, revision planners and tips for parents from KitePrep, the online 11+ school.`
 
 **Link in bio:** your site's home page with tracking added (for example `?utm_source=instagram&utm_medium=social`). Use a different `utm_source` for each platform so the admin dashboard and your analytics show which one brings sign-ups.
 

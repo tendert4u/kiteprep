@@ -22,7 +22,7 @@ export const localStorageAdapter = {
   assetUrl: (_boardId, src) => src
 };
 
-/* ---------- WisePip server (/api/boards) ---------- */
+/* ---------- KitePrep server (/api/boards) ---------- */
 const H = { 'X-Studywise': '1' };
 async function call(method, path, body, raw = false) {
   let r; try { r = await fetch(path, { method, credentials: 'same-origin', cache: 'no-store', headers: raw ? { ...H, 'Content-Type': body.type } : body === undefined ? H : { ...H, 'Content-Type': 'application/json' }, body: raw ? body : body === undefined ? undefined : JSON.stringify(body) }); }

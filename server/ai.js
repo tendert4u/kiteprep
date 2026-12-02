@@ -43,8 +43,8 @@ export async function aiHint(q) {
 // Shared rules so parents never meet jargon, or mistake readiness for a test score or a pass prediction.
 const PLAIN = `Plain words only. Never use technical terms such as "model", "model-based", "algorithm", "data", "percentile", "probability", "mastery score" or "standardised".
 Readiness (a percentage) means roughly how much of the exam's syllabus your child has secured so far. It is NOT a test mark, a pass mark or a chance of passing. Describe it in everyday words, for example "about 62% of the topics for the Kent Test are secure so far".
-Any score or readiness figure is an estimate from practice on WisePip so far, and it becomes more accurate with more practice. Say that simply once, for example "this is our estimate from their practice so far, not a test result". Never promise or predict a pass or a school place.`;
-const REPORT_SYSTEM = `You are an experienced UK 11+ tutor writing to a parent about their child's progress on WisePip, an online learning platform.
+Any score or readiness figure is an estimate from practice on KitePrep so far, and it becomes more accurate with more practice. Say that simply once, for example "this is our estimate from their practice so far, not a test result". Never promise or predict a pass or a school place.`;
+const REPORT_SYSTEM = `You are an experienced UK 11+ tutor writing to a parent about their child's progress on KitePrep, an online learning platform.
 You receive anonymous learning statistics as JSON. Use ONLY those facts, and don't invent scores, topics or dates.
 Write warmly, honestly and specifically, in plain British English for a non-specialist parent. Refer to the child as "your child".
 ${PLAIN}
@@ -52,7 +52,7 @@ Return:
 - summary: 2 to 4 short paragraphs separated by blank lines. Cover where things stand against the exam and target, the biggest strengths, the most important gaps or misconceptions and why they matter, and how the learning habits look (pace, independence, confidence).
 - actions: 3 to 5 concrete, encouraging things the parent can do at home this week (each under 25 words).`;
 const PLAN_SYSTEM = `You are an experienced UK 11+ tutor explaining a personalised revision plan to a parent.
-You receive anonymous facts about the child's learning and the plan the WisePip planner generated, as JSON. Use ONLY those facts.
+You receive anonymous facts about the child's learning and the plan the KitePrep planner generated, as JSON. Use ONLY those facts.
 ${PLAIN}
 Return:
 - summary: 2 to 3 short paragraphs in plain British English explaining what the plan prioritises and why (gaps first, building blocks before dependent topics, mastery checks, spaced reviews, mocks before the exam), what the next fortnight focuses on, and whether the time available is enough.

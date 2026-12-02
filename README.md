@@ -1,6 +1,6 @@
-# WisePip — the online 11+ school
+# KitePrep — the online 11+ school
 
-WisePip is a website and installable app (PWA) that works like a school, but online, for the UK 11+ entrance exams. It covers **English, maths, verbal reasoning and non-verbal reasoning** for grammar schools, independent schools and scholarships.
+KitePrep is a website and installable app (PWA) that works like a school, but online, for the UK 11+ entrance exams. It covers **English, maths, verbal reasoning and non-verbal reasoning** for grammar schools, independent schools and scholarships.
 
 - **Website:** `index.html` covers how it works, the exam boards, the syllabus, competitor comparison, pricing and FAQ.
 - **App:** `app.html` has separate **parent** and **pupil** dashboards. On phones and tablets it installs from the browser ("Add to Home Screen") and works offline.
@@ -45,7 +45,7 @@ Without the server (static hosting or the preview link), the app falls back to a
 
 ## Personalised learning engine
 
-WisePip keeps a model of what each child knows (`assets/js/learner.js`) and uses it to decide what they learn next.
+KitePrep keeps a model of what each child knows (`assets/js/learner.js`) and uses it to decide what they learn next.
 
 | Feature | How it works |
 |---|---|

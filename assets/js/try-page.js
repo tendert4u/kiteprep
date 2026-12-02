@@ -1,4 +1,4 @@
-// "Try WisePip" page (try.html): real practice questions, a lesson from Pip and the word games, all matched to the
+// "Try KitePrep" page (try.html): real practice questions, a lesson from Pip and the word games, all matched to the
 // year group the parent picks. No account; nothing is saved except flash-card boxes in this browser.
 import { esc } from './util.js';
 import { question, TOPICS } from './data/syllabus.js';
@@ -31,7 +31,7 @@ async function practise(subject) {
     const t = topics[i % topics.length]; let q = null; for (let k = 0; k < 5 && !q; k++) { try { q = question(t, lv); } catch { q = null; } }
     if (!q) continue; const r = await askQuestion(host, q, { number: i + 1, total: 5, feedback: true }); if (r.correct) score++; lv = nextLevel(lv, r.correct);
   }
-  host.innerHTML = `<div class="vg-end"><h3>${score} out of 5</h3><p>${score >= 4 ? 'Excellent work.' : score >= 2 ? 'A good start.' : 'These were tricky ones.'} In WisePip, every topic starts with a short lesson, then practice adapts to your child, and the parent dashboard shows exactly which skills need work.</p>
+  host.innerHTML = `<div class="vg-end"><h3>${score} out of 5</h3><p>${score >= 4 ? 'Excellent work.' : score >= 2 ? 'A good start.' : 'These were tricky ones.'} In KitePrep, every topic starts with a short lesson, then practice adapts to your child, and the parent dashboard shows exactly which skills need work.</p>
     <div class="cta center"><button class="btn" data-more>Try another subject</button><a class="btn primary" href="check.html">Take the free readiness check</a></div></div>`;
   host.querySelector('[data-more]').onclick = practiceIntro; host.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

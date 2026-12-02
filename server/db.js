@@ -1,4 +1,4 @@
-// WisePip database (SQLite via Node's built-in node:sqlite — no dependencies).
+// KitePrep database (SQLite via Node's built-in node:sqlite — no dependencies).
 // Accounts, billing and analytics are relational. Each child's learning record (progress, homework,
 // rewards, certificates…) is stored as one JSON document, which is what the app reads and writes.
 import { DatabaseSync } from 'node:sqlite';

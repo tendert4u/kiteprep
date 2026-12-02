@@ -29,7 +29,7 @@ const stripeSrv = http.createServer(async (req, res) => {
     }
     return send(sub);
   }
-  if (path === 'invoices') return send({ data: [{ id: 'in_1', number: 'SW-0001', created: Math.floor(Date.now() / 1000), status: 'paid', amount_paid: 2499, amount_due: 2499, hosted_invoice_url: 'https://invoice.stripe.com/i/1', invoice_pdf: null, lines: { data: [{ description: '1 × WisePip Solo plan' }] } }] });
+  if (path === 'invoices') return send({ data: [{ id: 'in_1', number: 'SW-0001', created: Math.floor(Date.now() / 1000), status: 'paid', amount_paid: 2499, amount_due: 2499, hosted_invoice_url: 'https://invoice.stripe.com/i/1', invoice_pdf: null, lines: { data: [{ description: '1 × KitePrep Solo plan' }] } }] });
   if (path === 'billing_portal/sessions') return send({ url: 'https://billing.stripe.com/p/session/test' });
   res.writeHead(404); res.end('{}');
 });
@@ -165,7 +165,7 @@ await new Promise(rs => mailSrv.listen(0, rs)); process.env.RESEND_API_KEY = 're
   const before = mails.length; r = await client()('POST', '/api/password/forgot', { email: 'nobody@example.com' });
   ok(r.status === 200 && r.body.ok && mails.length === before, 'forgot password: same answer for unknown emails, and nothing is sent');
   r = await client()('POST', '/api/password/forgot', { email: 'CY@example.com ' }); const rm = mails.at(-1); const rt = linkIn(rm, 'reset');
-  ok(r.body.ok && rm.body.to[0] === 'cy@example.com' && /Reset your WisePip password/.test(rm.body.subject) && rt, 'forgot password emails a one-hour reset link');
+  ok(r.body.ok && rm.body.to[0] === 'cy@example.com' && /Reset your KitePrep password/.test(rm.body.subject) && rt, 'forgot password emails a one-hour reset link');
   ok((await client()('POST', '/api/password/reset', { token: rt, password: 'short' })).status === 400, 'reset: short passwords rejected (link not used up)');
   const R2 = client(); r = await R2('POST', '/api/password/reset', { token: rt, password: 'new-password-1' });
   ok(r.status === 200 && r.body.user.email === 'cy@example.com', 'reset sets the new password and signs in');
@@ -178,7 +178,7 @@ await new Promise(rs => mailSrv.listen(0, rs)); process.env.RESEND_API_KEY = 're
   ok((await R2('GET', '/api/me')).status === 401, 'changing the password signs out the other devices');
   globalThis.CY = C;
 }
-r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === true && mails.at(-1).body.to[0] === 'ann@example.com' && /Maya.s WisePip report/.test(mails.at(-1).body.subject) && mails.at(-1).body.html.includes('What went well'), 'report emailed to the parent with subject and HTML');
+r = await A('POST', '/api/reports/email', { childId: 'c_maya123' }); ok(r.body.sent === true && mails.at(-1).body.to[0] === 'ann@example.com' && /Maya.s KitePrep report/.test(mails.at(-1).body.subject) && mails.at(-1).body.html.includes('What went well'), 'report emailed to the parent with subject and HTML');
 r = await A('GET', '/api/reports?childId=c_maya123'); ok(r.body.reports.length === 1 && r.body.reports[0].emailedAt, 'report saved with emailed date');
 ok((await B('GET', '/api/reports?childId=c_maya123')).status === 404, 'another family cannot read the report');
 await A('PUT', '/api/family', { emailReports: false }); ok((await A('GET', '/api/me')).body.family.emailReports === false, 'parent can switch monthly emails off');
@@ -200,7 +200,7 @@ process.env.ADMIN_EMAILS = 'boss@studywise.test, ann@example.com'; mails.length 
 const Cc = client(); r = await Cc('POST', '/api/signup', { name: 'Cara Parent', email: 'cara@example.com', password: 'correct-horse' }); await new Promise(rs => setTimeout(rs, 300));
 const welcome = mails.find(m => m.body.to[0] === 'cara@example.com');
 ok(welcome && /3-day free trial/.test(welcome.body.subject) && welcome.body.html.includes('Your 3 days') && welcome.body.html.includes('Add your child'), 'welcome email sent at sign-up');
-ok(mails.some(m => m.body.to[0] === 'boss@studywise.test' && /New WisePip sign-up: Cara Parent/.test(m.body.subject)), 'admins get a new sign-up alert');
+ok(mails.some(m => m.body.to[0] === 'boss@studywise.test' && /New KitePrep sign-up: Cara Parent/.test(m.body.subject)), 'admins get a new sign-up alert');
 const cara = D.q("SELECT f.* FROM families f JOIN users u ON u.family_id = f.id WHERE u.email = 'cara@example.com'").get();
 const tStart = cara.trial_ends - 3 * 864e5; const now1 = tStart + 20 * 3600e3; // 8pm on day 1
 const caraKid = { ...childDoc('c_cara1', 'Cleo', ['kent'], 5), dailyMins: 40, log: Array.from({ length: 30 }, (_, i) => ({ d: tStart + 17 * 3600e3 + i * 4e4, topic: i % 2 ? 'm-fractions' : 'm-area', c: i % 3 ? 1 : 0, s: 40 })) };
@@ -221,7 +221,7 @@ ok((await handlerLifecycle(cara.trial_ends + 2 * 3600e3)).reports === 0, 'readin
 r = await Cc('POST', '/api/trial/report', { childId: 'c_cara1', report: { ...JSON.parse(D.q("SELECT data FROM trial_reports WHERE child_id = 'c_cara1'").get().data), noTest: false } });
 ok(r.sent === true || r.body?.sent === true || (await Cc('GET', '/api/trial/report?childId=c_cara1')).body.report.noTest === false, 'a real test report replaces the server-built one');
 D.q("DELETE FROM email_log WHERE kind = 'admin-daily'").run(); mails.length = 0; const nine = new Date(); nine.setHours(9, 0, 0, 0); lr = await handlerLifecycle(nine.getTime());
-ok(lr.admin === 2 && mails.some(m => /WisePip today:/.test(m.body.subject) && m.body.html.includes('Trial funnel')), 'admins get the 8am daily summary');
+ok(lr.admin === 2 && mails.some(m => /KitePrep today:/.test(m.body.subject) && m.body.html.includes('Trial funnel')), 'admins get the 8am daily summary');
 ok((await handlerLifecycle(nine.getTime() + 3600e3)).admin === 0, 'daily summary sent once a day');
 ok(D.q("SELECT COUNT(*) n FROM email_log WHERE kind IN ('welcome', 'admin-signup', 'day1', 'readiness', 'admin-daily')").get().n >= 6, 'every email is logged');
 // admin dashboard

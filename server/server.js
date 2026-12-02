@@ -1,10 +1,10 @@
-// WisePip server entry point.
+// KitePrep server entry point.
 //   npm start                                   -> http://localhost:8080
 // Environment:
 //   DATABASE_FILE          SQLite file (default data/studywise.db) — put it on a persistent disk in production
 //   STRIPE_SECRET_KEY      sk_test_… / sk_live_…  (without it, payments are disabled and the app shows trial/demo billing)
 //   STRIPE_WEBHOOK_SECRET  whsec_… from the Stripe dashboard webhook endpoint (/api/stripe/webhook)
-//   PUBLIC_URL             e.g. https://wisepip.co.uk — used for Stripe return URLs and secure cookies
+//   PUBLIC_URL             e.g. https://kiteprep.co.uk — used for Stripe return URLs and secure cookies
 //   PORT                   default 8080
 //   RESEND_API_KEY, EMAIL_FROM   email delivery (see docs/DEPLOY.md)
 //   ADMIN_EMAILS           comma-separated admin addresses: #/admin, sign-up alerts, 8am summary
@@ -20,7 +20,7 @@ import { backupNow, pruneBackups, backedUpToday } from './backup.js';
 const D = openDb();
 const server = http.createServer(createApp(D));
 const PORT = process.env.PORT || 8080;
-server.listen(PORT, () => console.log(`WisePip running at http://localhost:${PORT}  · database ${process.env.DATABASE_FILE || 'data/studywise.db'} · payments ${process.env.STRIPE_SECRET_KEY ? (process.env.STRIPE_SECRET_KEY.startsWith('sk_live') ? 'LIVE' : 'Stripe') : 'not configured'}${process.env.STRIPE_WEBHOOK_SECRET ? ' + webhooks' : ''}`));
+server.listen(PORT, () => console.log(`KitePrep running at http://localhost:${PORT}  · database ${process.env.DATABASE_FILE || 'data/studywise.db'} · payments ${process.env.STRIPE_SECRET_KEY ? (process.env.STRIPE_SECRET_KEY.startsWith('sk_live') ? 'LIVE' : 'Stripe') : 'not configured'}${process.env.STRIPE_WEBHOOK_SECRET ? ' + webhooks' : ''}`));
 // Monthly reports: check every hour; each child's report is built and emailed once per month.
 const tick = () => handlerMonthly && handlerMonthly().then(r => { if (r && r.built) console.log(`Monthly reports for ${r.key}: ${r.built} built, ${r.sent} emailed`); }).catch(e => console.error('Monthly reports failed', e));
 // Trial emails (day-1 summary at 7pm, readiness reports when trials end) and the admins' 8am summary: every 15 minutes.

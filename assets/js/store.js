@@ -1,6 +1,6 @@
-// WisePip data layer.
+// KitePrep data layer.
 // Two modes, chosen automatically at start-up by init():
-//  • server mode — a WisePip server is present: accounts, children, answers, mocks and billing live in the
+//  • server mode — a KitePrep server is present: accounts, children, answers, mocks and billing live in the
 //    server database; the app keeps working copies in memory and syncs changes in the background.
 //  • local mode — static hosting / preview: everything is kept in this browser's localStorage (demo only).
 import { uid, seeded, R, pick, strip } from './util.js';
@@ -124,7 +124,7 @@ export async function libraryImport(rows) {
   return { added, updated, errors };
 }
 /* ---------------- account: confirm email, passwords, your data ---------------- */
-const needServer = what => { if (MODE !== 'server') throw new Error(`${what} needs the WisePip server. In this preview, accounts live only in this browser.`); };
+const needServer = what => { if (MODE !== 'server') throw new Error(`${what} needs the KitePrep server. In this preview, accounts live only in this browser.`); };
 export const emailVerified = () => MODE !== 'server' || me()?.emailVerified !== false;
 export async function resendVerify() { needServer('Confirming your email'); return api.call('POST', 'api/email/verify/send'); }
 export async function confirmEmail(token) { needServer('Confirming your email'); const r = await api.call('POST', 'api/email/verify', { token }); const u = me(); if (u && u.email === r.email) u.emailVerified = true; return r; }
@@ -301,7 +301,7 @@ export function activity(c, days = 14) {
 }
 
 /* ---------------- cohort comparison ---------------- */
-// In production these figures come from anonymised results of WisePip users in the same school year
+// In production these figures come from anonymised results of KitePrep users in the same school year
 // sitting the same exam. Locally we model the cohort deterministically so comparisons are stable.
 const ncdf = z => { const t = 1 / (1 + .2316419 * Math.abs(z)); const d = .3989423 * Math.exp(-z * z / 2); const p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
 const cohortCache = {};
@@ -350,7 +350,7 @@ export function ensureHomework(c) {
   const open = c.homework.filter(h => h.status !== 'done');
   if (open.length >= 2) return;
   const w = weakest(c, 6).filter(x => !open.some(h => h.topics.includes(x.t.id)));
-  for (const x of w.slice(0, 2 - open.length)) setHomework(c, { title: `${x.t.title}`, topics: [x.t.id], n: 10, dueDays: 3, mins: 15, setBy: 'auto', note: 'Set by your WisePip teacher based on your progress.' });
+  for (const x of w.slice(0, 2 - open.length)) setHomework(c, { title: `${x.t.title}`, topics: [x.t.id], n: 10, dueDays: 3, mins: 15, setBy: 'auto', note: 'Set by your KitePrep teacher based on your progress.' });
 }
 export function completeHomework(c, hwId, { correct, total, seconds, answers = [] }) {
   const h = c.homework.find(x => x.id === hwId); h.status = 'done'; h.completedAt = Date.now(); h.score = correct; h.total = total; h.seconds = Math.round(seconds); h.withinTime = seconds <= h.mins * 60;

@@ -1,4 +1,4 @@
-// The full WisePip 11+ syllabus: every topic, grouped by subject.
+// The full KitePrep 11+ syllabus: every topic, grouped by subject.
 import { MATHS } from '../gen/maths.js';
 import { ENGLISH } from '../gen/english.js';
 import { VR } from '../gen/vr.js';
