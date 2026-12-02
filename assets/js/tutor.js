@@ -1,4 +1,4 @@
-// "Pip" — the animated young-adult tutor. Builds short (< 6 min) animated video lessons from syllabus content
+// "Pip" — the animated child tutor. Builds short (< 6 min) animated video lessons from syllabus content
 // and plays them with speech (Web Speech API, child-pitched voice), captions, pop-ups and confetti.
 import { esc, strip, pick } from './util.js';
 import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
@@ -7,33 +7,61 @@ import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
 const withDgm = (html, spec, stage, anim = 'new') => { const d = spec ? renderDiagram(spec, stage, { anim }) : ''; return d ? `<div class="v-split"><div class="v-txt">${html}</div><div class="v-dgm">${d}</div></div>` : html; };
 
 const MAX_SECONDS = 6 * 60;
-// Pip, our tutor: a friendly young-adult avatar in a KitePrep hoodie (kite badge). { kite: true } adds a kite on a string, flown from the raised hand.
-export const PIP_KITE = `<g class="pip-kite"><path d="M177 134Q200 62 238 0" class="pip-string"/><g transform="translate(196 -56) scale(2)"><g transform="rotate(14 21 15)"><path d="M8.84 11Q8.94 10.37 9.6 9.8Q19.7 1.2 21 1.2V11Z" class="k1"/><path d="M21 1.2Q22.3 1.2 32.4 9.8Q33.06 10.37 33.16 11L21 11Z" class="k2"/><path d="M21 29.3Q20.3 29.3 19.6 28.3L9.3 12.5Q8.72 11.71 8.84 11H21Z" class="k3"/><path d="M33.16 11Q33.28 11.71 32.7 12.5L22.4 28.3Q21.7 29.3 21 29.3V11Z" class="k4"/><path d="M21 2V28.6M9 11H33" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path d="M15.6 7.6h3.4M17.3 5.9v3.4" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.1"/><path d="M25.3 5.4l2 3.4h-4z" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1"/><path d="M13.4 20.6l2.4-6.4 2.4 6.4M14.3 18.4h3" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/><path d="M23.6 15.4a1.9 1.9 0 1 1 2.6 1.8c-.7.3-.9.7-.9 1.4" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/><circle cx="25.3" cy="20.4" r=".75" fill="#fff"/><path d="M21 30C22 33 25 33.4 25.4 36S28 39 30.5 39.6" fill="none" class="pip-ktail"/><path d="M22.9 32.9l1.9-1.4v2.6zM22.9 32.9l-1.6 1.6-.7-2.5z" class="k1"/><path d="M26.6 37.3l1.9-1.4v2.6zM26.6 37.3l-1.6 1.6-.7-2.5z" class="k3"/></g></g></g>`;
+// Pip, our tutor: an 11-year-old in a KitePrep hoodie (kite badge). Semi-flat style, light from the top left. { kite: true } adds a kite on a string, flown from the raised hand.
+export const PIP_KITE = `<g class="pip-kite"><path d="M173 124Q198 58 238 0" class="pip-string"/><g transform="translate(196 -56) scale(2)"><g transform="rotate(14 21 15)"><path d="M8.84 11Q8.94 10.37 9.6 9.8Q19.7 1.2 21 1.2V11Z" class="k1"/><path d="M21 1.2Q22.3 1.2 32.4 9.8Q33.06 10.37 33.16 11L21 11Z" class="k2"/><path d="M21 29.3Q20.3 29.3 19.6 28.3L9.3 12.5Q8.72 11.71 8.84 11H21Z" class="k3"/><path d="M33.16 11Q33.28 11.71 32.7 12.5L22.4 28.3Q21.7 29.3 21 29.3V11Z" class="k4"/><path d="M21 2V28.6M9 11H33" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path d="M15.6 7.6h3.4M17.3 5.9v3.4" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.1"/><path d="M25.3 5.4l2 3.4h-4z" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1"/><path d="M13.4 20.6l2.4-6.4 2.4 6.4M14.3 18.4h3" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/><path d="M23.6 15.4a1.9 1.9 0 1 1 2.6 1.8c-.7.3-.9.7-.9 1.4" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/><circle cx="25.3" cy="20.4" r=".75" fill="#fff"/><path d="M21 30C22 33 25 33.4 25.4 36S28 39 30.5 39.6" fill="none" class="pip-ktail"/><path d="M22.9 32.9l1.9-1.4v2.6zM22.9 32.9l-1.6 1.6-.7-2.5z" class="k1"/><path d="M26.6 37.3l1.9-1.4v2.6zM26.6 37.3l-1.6 1.6-.7-2.5z" class="k3"/></g></g></g>`;
 export const PIP_SVG = (cls = '', { kite = false } = {}) => `
 <svg class="pip ${cls}${kite ? ' with-kite' : ''}" viewBox="${kite ? '0 -64 270 304' : '0 0 200 240'}" aria-hidden="true">${kite ? PIP_KITE : ''}
 <g class="pip-body">
- <path d="M22 240C24 204 46 184 82 177L100 184L118 177C154 184 176 204 178 240Z" class="pip-shirt"/>
- <path d="M70 182Q100 210 130 182Q124 172 100 174Q76 172 70 182Z" class="pip-hood"/>
- <path d="M89 176L100 191L111 176Z" class="pip-tee"/>
- <path d="M93 190L91 216M107 190L109 216" class="pip-cord"/>
- <g class="pip-badge" transform="translate(127 213) scale(.62) translate(-100 -193)"><path d="M100 176L87 191L100 211L113 191Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M100 176L87 191H100Z" class="k1"/><path d="M100 176L113 191H100Z" class="k2"/><path d="M87 191L100 211V191Z" class="k3"/><path d="M113 191L100 211V191Z" class="k4"/><path d="M100 177V210M88 191H112" stroke="#fff" stroke-width="1.8"/></g>
+ <path d="M30 240C31 204 50 182 84 172L100 176L116 172C150 182 169 204 170 240Z" class="pip-shirt"/>
+ <path d="M150 190C162 204 169 220 170 240H140C146 222 148 204 150 190Z" class="pip-shirt-sh"/>
+ <path d="M64 180C66 160 82 152 100 156C118 152 134 160 136 180C124 196 76 196 64 180Z" class="pip-hood"/>
+ <path d="M76 178C80 166 90 162 100 164C110 162 120 166 124 178C112 188 88 188 76 178Z" class="pip-hood-in"/>
+ <path d="M86 174C90 182 110 182 114 174V168H86Z" class="pip-neck-sh"/>
+ <path d="M92 186C92 196 90 204 89 212M108 186C108 196 110 204 111 212" class="pip-cord"/>
+ <rect x="86.6" y="210" width="4.6" height="7" rx="2" class="pip-aglet"/><rect x="108.8" y="210" width="4.6" height="7" rx="2" class="pip-aglet"/>
+ <g transform="translate(126 206) scale(.56) translate(-100 -193)"><path d="M100 176L87 191L100 211L113 191Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M100 176L87 191H100Z" class="k1"/><path d="M100 176L113 191H100Z" class="k2"/><path d="M87 191L100 211V191Z" class="k3"/><path d="M113 191L100 211V191Z" class="k4"/><path d="M100 177V210M88 191H112" stroke="#fff" stroke-width="2"/></g>
 </g>
-<g class="pip-arm"><path d="M150 196Q178 182 177 150" class="pip-limb"/><g class="pip-hand"><rect x="168" y="130" width="18" height="18" rx="7" class="pip-skin"/><rect x="168.4" y="117" width="4.6" height="17" rx="2.3" class="pip-skin" transform="rotate(-8 170.7 130)"/><rect x="173.6" y="114" width="4.6" height="19" rx="2.3" class="pip-skin"/><rect x="178.6" y="115" width="4.6" height="18" rx="2.3" class="pip-skin" transform="rotate(6 180.9 130)"/><rect x="183.2" y="119" width="4.4" height="15" rx="2.2" class="pip-skin" transform="rotate(14 185.4 132)"/><rect x="161" y="134" width="4.6" height="13" rx="2.3" class="pip-skin" transform="rotate(-48 166 140)"/></g></g>
+<g class="pip-arm">
+ <path d="M146 192C160 186 172 170 172 148" class="pip-limb"/>
+ <path d="M162 144H182L181 154H163Z" class="pip-cuff"/>
+ <g class="pip-hand">
+  <rect x="163" y="122" width="19" height="22" rx="8" class="pip-skin"/>
+  <rect x="163.2" y="110" width="5.4" height="17" rx="2.7" class="pip-skin" transform="rotate(-10 166 124)"/>
+  <rect x="169" y="106.5" width="5.6" height="19" rx="2.8" class="pip-skin"/>
+  <rect x="175" y="108" width="5.4" height="18" rx="2.7" class="pip-skin" transform="rotate(7 177.7 124)"/>
+  <rect x="180.4" y="113" width="5" height="14" rx="2.5" class="pip-skin" transform="rotate(16 183 126)"/>
+  <rect x="155.5" y="127" width="5.6" height="14" rx="2.8" class="pip-skin" transform="rotate(-50 161 136)"/>
+  <path d="M178 124C182 130 182 138 177 143" class="pip-hand-sh"/>
+ </g>
+</g>
 <g class="pip-headg">
- <path d="M90 140V175Q100 181 110 175V140Z" class="pip-skin"/>
- <path d="M90 154Q100 166 110 154V161Q100 170 90 161Z" class="pip-shade"/>
- <g transform="translate(0 9)">
- <path d="M63 106C57 66 76 44 100 44C126 44 143 64 137 106Z" class="pip-hair"/>
- <ellipse cx="66" cy="106" rx="6" ry="9" class="pip-skin"/><ellipse cx="134" cy="106" rx="6" ry="9" class="pip-skin"/>
- <path d="M67 102C67 74 82 62 100 62C118 62 133 74 133 102C133 126 121 146 100 148C79 146 67 126 67 102Z" class="pip-skin"/>
- <path d="M64 100C59 70 74 46 101 45C127 44 143 62 137 98C134 88 131 82 126 78C118 84 102 82 92 74C86 82 76 86 69 88C67 92 66 96 64 100Z" class="pip-hair"/>
- <path d="M92 74C98 62 114 56 128 62C122 58 108 56 98 60C92 63 90 68 92 74Z" class="pip-hairhi"/>
- <path d="M80 93Q87 88 94 91M106 91Q113 88 120 93" class="pip-brow"/>
- <g class="pip-eyes"><ellipse cx="87" cy="104" rx="4.3" ry="5.2" class="pip-eye"/><ellipse cx="113" cy="104" rx="4.3" ry="5.2" class="pip-eye"/><circle cx="88.6" cy="102" r="1.5" class="pip-glint"/><circle cx="114.6" cy="102" r="1.5" class="pip-glint"/></g>
- <path d="M100 110Q97.5 117 100 118.5Q101.5 119 102.5 118" class="pip-nose"/>
- <circle cx="77" cy="120" r="6" class="pip-cheek"/><circle cx="123" cy="120" r="6" class="pip-cheek"/>
- <g class="pip-mouth"><path d="M89 127Q100 140 111 127Q100 130 89 127Z" class="pip-lips"/><path d="M91.5 128Q100 131 108.5 128L107.6 130.4Q100 133 92.4 130.4Z" class="pip-teeth"/></g>
- </g></g></svg>`;
+ <path d="M90 140V168Q100 174 110 168V140Z" class="pip-skin"/>
+ <path d="M90 150Q100 160 110 150V160Q100 167 90 160Z" class="pip-skin-sh"/>
+ <g transform="translate(0 7)">
+ <path d="M56 106C50 64 72 40 101 40C131 40 152 62 145 106Z" class="pip-hair"/>
+ <ellipse cx="59" cy="106" rx="7.5" ry="10.5" class="pip-skin"/><path d="M57 101Q61 106 58 112" class="pip-ear-in"/>
+ <ellipse cx="141" cy="106" rx="7.5" ry="10.5" class="pip-skin"/><path d="M143 101Q139 106 142 112" class="pip-ear-in"/>
+ <path d="M59 100C59 70 77 55 100 55C123 55 141 70 141 100C141 128 124 147 100 147C76 147 59 128 59 100Z" class="pip-skin"/>
+ <path d="M129 70C139 82 142 102 137 121C131 138 117 147 100 147C120 140 133 124 134 103C135 91 133 80 129 70Z" class="pip-skin-sh"/>
+ <path d="M64 86C78 80 92 84 100 80C110 84 124 80 137 88C136 80 132 74 126 70H72C68 74 65 80 64 86Z" class="pip-skin-sh"/>
+ <path d="M56 99C51 64 73 41 102 41C131 41 150 62 144 98C141 88 137 81 131 77C129 86 121 90 112 88C115 83 114 78 112 75C105 84 93 88 82 86C85 82 85 78 84 75C77 84 68 90 62 93C59 95 57 97 56 99Z" class="pip-hair"/>
+ <path d="M84 75C90 60 108 52 124 58C114 56 102 58 94 64C89 68 86 71 84 75Z" class="pip-hair-hi"/>
+ <path d="M112 75C118 66 128 64 134 70C128 68 120 70 112 75Z" class="pip-hair-hi"/>
+ <path d="M75 92Q83 87 91 90M109 90Q117 87 125 92" class="pip-brow"/>
+ <g class="pip-eyes">
+  <ellipse cx="84" cy="104" rx="6.2" ry="7.4" class="pip-eye"/><ellipse cx="116" cy="104" rx="6.2" ry="7.4" class="pip-eye"/>
+  <ellipse cx="84" cy="105" rx="3.4" ry="4" class="pip-pupil"/><ellipse cx="116" cy="105" rx="3.4" ry="4" class="pip-pupil"/>
+  <circle cx="86.4" cy="101.4" r="2.3" class="pip-glint"/><circle cx="118.4" cy="101.4" r="2.3" class="pip-glint"/>
+  <circle cx="81.8" cy="107.6" r="1" class="pip-glint"/><circle cx="113.8" cy="107.6" r="1" class="pip-glint"/>
+  <path d="M77 100Q84 94 91 99M109 99Q116 94 123 100" class="pip-lash"/>
+ </g>
+ <path d="M97 115Q100 119 103.5 115.5" class="pip-nose"/>
+ <ellipse cx="72" cy="120" rx="8" ry="5" class="pip-cheek"/><ellipse cx="128" cy="120" rx="8" ry="5" class="pip-cheek"/>
+ <g class="pip-freckles"><circle cx="69" cy="116" r=".9"/><circle cx="73" cy="114.6" r=".9"/><circle cx="76" cy="117" r=".9"/><circle cx="124" cy="117" r=".9"/><circle cx="127" cy="114.6" r=".9"/><circle cx="131" cy="116" r=".9"/></g>
+ <g class="pip-mouth"><path d="M88 124Q100 140 112 124Q100 128 88 124Z" class="pip-lips"/><path d="M94 132Q100 137 106 132Q100 129 94 132Z" class="pip-tongue"/><path d="M90 124.8Q100 127.6 110 124.8L109.2 127Q100 129.6 90.8 127Z" class="pip-teeth"/></g>
+ </g>
+</g>
+</svg>`;
 
 const SPOKEN = [[/×/g, ' times '], [/÷/g, ' divided by '], [/−/g, ' minus '], [/(\d)\s*-\s*(\d)/g, '$1 minus $2'], [/=/g, ' equals '], [/°/g, ' degrees'], [/²/g, ' squared'], [/³/g, ' cubed'], [/%/g, ' percent'], [/(\d)\/(\d)/g, '$1 over $2'], [/→/g, ' becomes '], [/✓/g, ''], [/£(\d+)/g, '$1 pounds'], [/\bcm²/g, ' square centimetres'], [/\bcm³/g, ' cubic centimetres'], [/\be\.g\./g, 'for example']];
 export const speakable = h => SPOKEN.reduce((s, [a, b]) => s.replace(a, b), strip(h)).replace(/\s+/g, ' ').trim();

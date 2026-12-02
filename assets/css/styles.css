@@ -289,17 +289,23 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .vctl { display: flex; align-items: center; gap: 8px; padding: 10px 14px 14px; flex-wrap: wrap; font-size: .9rem; } .vb { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1rem; }
 .vplay { background: #FFC23D; color: #3A2600; } .vscene { opacity: .8; font-variant-numeric: tabular-nums; } .vsp { flex: 1; } .vtog { display: flex; align-items: center; gap: 4px; cursor: pointer; } .vrate { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 8px; padding: 6px; font: inherit; } .vrate option { color: #000; }
 /* Pip */
-.pip-skin { fill: #F6C9A0; } .pip-hair { fill: #5B3A29; } .pip-eye { fill: #1B1B2F; } .pip-glint { fill: #fff; } .pip-cheek { fill: #FF8FA3; opacity: .22; } .pip-lips { fill: #8E2F3B; } .pip-shirt { fill: #3B5BDB; } .pip-star { fill: #FFC23D; } .pip-limb { fill: none; stroke: #3B5BDB; stroke-width: 20; stroke-linecap: round; }
-.pip-hood { fill: #2C45B8; } .pip-tee { fill: #fff; } .pip-cord { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; } .pip-shade { fill: #C98B62; opacity: .35; } .pip-hairhi { fill: #7A523C; } .pip-brow { fill: none; stroke: #4A2F21; stroke-width: 3; stroke-linecap: round; } .pip-nose { fill: none; stroke: #C98B62; stroke-width: 1.8; stroke-linecap: round; } .pip-teeth { fill: #fff; }
-.pip .pip-eyes { transform-origin: 100px 113px; animation: blink 4s infinite; } @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-.pip .pip-mouth { transform-origin: 100px 138px; } .pip.talking .pip-mouth { animation: talk .22s infinite alternate; } @keyframes talk { from { transform: scaleY(.5); } to { transform: scaleY(1.5) scaleX(.9); } }
-.pip .pip-headg { transform-origin: 100px 176px; animation: bob 3s ease-in-out infinite; } @keyframes bob { 50% { transform: rotate(2deg) translateY(-2px); } }
-.pip .pip-arm { transform-origin: 150px 196px; } .pip[data-mood="wave"] .pip-arm { animation: wave .6s ease-in-out infinite alternate; } @keyframes wave { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
+.pip-skin { fill: #F4C6A0; } .pip-skin-sh { fill: #DE9F78; opacity: .45; } .pip-ear-in { fill: none; stroke: #D08E66; stroke-width: 1.6; stroke-linecap: round; }
+.pip-hair { fill: #4A2C1D; } .pip-hair-hi { fill: #7A4B32; } .pip-brow { fill: none; stroke: #3A2216; stroke-width: 3.2; stroke-linecap: round; }
+.pip-eye { fill: #5A3A26; } .pip-pupil { fill: #1A1210; } .pip-glint { fill: #fff; } .pip-lash { fill: none; stroke: #1A1210; stroke-width: 2.2; stroke-linecap: round; }
+.pip-nose { fill: none; stroke: #C98258; stroke-width: 2; stroke-linecap: round; } .pip-cheek { fill: #FF8A8A; opacity: .28; } .pip-freckles { fill: #B8714C; opacity: .55; }
+.pip-lips { fill: #7E2433; } .pip-tongue { fill: #F07A86; } .pip-teeth { fill: #fff; }
+.pip-shirt { fill: #3B5BDB; } .pip-shirt-sh { fill: #2E49BE; } .pip-hood { fill: #2E49BE; } .pip-hood-in { fill: #22388F; } .pip-neck-sh { fill: #1B2C78; opacity: .55; }
+.pip-cord { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; } .pip-aglet { fill: #DDE3F5; }
+.pip-limb { fill: none; stroke: #3B5BDB; stroke-width: 22; stroke-linecap: round; } .pip-cuff { fill: #2E49BE; } .pip-hand-sh { fill: none; stroke: #DE9F78; stroke-width: 2; stroke-linecap: round; opacity: .7; }
+.pip .pip-eyes { transform-origin: 100px 111px; animation: blink 4s infinite; } @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.pip .pip-mouth { transform-origin: 100px 137px; } .pip.talking .pip-mouth { animation: talk .22s infinite alternate; } @keyframes talk { from { transform: scaleY(.5); } to { transform: scaleY(1.5) scaleX(.9); } }
+.pip .pip-headg { transform-origin: 100px 170px; animation: bob 3s ease-in-out infinite; } @keyframes bob { 50% { transform: rotate(2deg) translateY(-2px); } }
+.pip .pip-arm { transform-origin: 146px 192px; } .pip[data-mood="wave"] .pip-arm { animation: wave .6s ease-in-out infinite alternate; } @keyframes wave { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
 .pip[data-mood="wow"] .pip-headg { animation: jump .5s ease-in-out 2; } @keyframes jump { 50% { transform: translateY(-14px) scale(1.04); } }
 .pip[data-mood="think"] .pip-headg { animation: tilt 2s ease-in-out infinite; } @keyframes tilt { 50% { transform: rotate(-6deg); } }
 .pip.mini { width: 100%; height: auto; }
 .pip-string { fill: none; stroke: #8A94B0; stroke-width: 1.6; stroke-linecap: round; } .pip-ktail { stroke: #8A94B0; stroke-width: 1.3; stroke-linecap: round; }
-.pip .pip-kite { transform-origin: 177px 134px; animation: kitefly 3.6s ease-in-out infinite; } @keyframes kitefly { 50% { transform: rotate(-4deg); } }
+.pip .pip-kite { transform-origin: 173px 124px; animation: kitefly 3.6s ease-in-out infinite; } @keyframes kitefly { 50% { transform: rotate(-4deg); } }
 .pip.with-kite .pip-arm { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pip .pip-kite { animation: none; } }
 
