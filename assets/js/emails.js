@@ -9,7 +9,7 @@ const p = t => `<p style="font-size:15px;line-height:1.55;margin:8px 0;color:${C
 const btn = (href, label) => href ? `<p style="margin:18px 0 6px"><a href="${esc(href)}" style="display:inline-block;background:${C.brand};color:#fff;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px">${esc(label)}</a></p>` : '';
 /** Footer for every email: support address and the social accounts that are live. */
 export const footer = () => `<div style="max-width:640px;margin:12px auto 0;font-family:Nunito,Segoe UI,Arial,sans-serif;font-size:12px;color:${C.muted};text-align:center;line-height:1.6">
-  ${BRAND.name} · ${BRAND.tagline} · <a href="mailto:${BRAND.support}" style="color:${C.muted}">${BRAND.support}</a>
+  ${BRAND.name} · ${BRAND.slogan} · <a href="mailto:${BRAND.support}" style="color:${C.muted}">${BRAND.support}</a>
   ${liveSocial().length ? `<br>Follow us: ${liveSocial().map(s => `<a href="${esc(s.url)}" style="color:${C.muted}">${esc(s.name)}</a>`).join(' · ')}` : ''}
   <br>You're receiving this because you have a ${BRAND.name} account. We never share your child's data.</div>`;
 const shell = (eyebrow, title, body) => `<div style="font-family:Nunito,Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;color:${C.ink};border:1px solid ${C.line};border-radius:16px;overflow:hidden">

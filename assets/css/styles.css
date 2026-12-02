@@ -38,6 +38,10 @@ p { margin: .5rem 0; } a { color: inherit; } button { font: inherit; color: inhe
 .top-in { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 16px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; font-family: var(--display); font-weight: 600; font-size: 1.35rem; }
 .logo { width: 30px; height: 30px; } .k1 { fill: var(--maths); } .k2 { fill: var(--sun); } .k3 { fill: var(--english); } .k4 { fill: var(--vr); }
+.brand .slogan { display: none; font-family: var(--body, inherit); font-size: .8rem; font-weight: 800; color: var(--brand); padding-left: 10px; margin-left: 2px; border-left: 2px solid var(--line, #E3E7F1); white-space: nowrap; }
+@media (min-width: 700px) { .top-in:not(:has(nav)) .brand .slogan { display: inline; } }
+.slogan-f { margin: 6px 0 0; font-weight: 800; color: var(--brand); }
+.cert-logo .slogan { font-family: var(--body, inherit); font-size: .72rem; font-weight: 800; color: var(--brand); margin-left: 4px; }
 .mode { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); background: var(--soft); padding: 2px 8px; border-radius: 99px; }
 .mode:empty { display: none; }
 .top-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
