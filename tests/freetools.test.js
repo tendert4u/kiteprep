@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import * as FC from '../assets/js/freecheck.js';
-import { WORDS, wordsFor, bandForYear } from '../assets/js/data/words.js';
-import { GAMES, related, similar, wordOfDay, dueCards, review, BOX_DAYS, WORD_DAILY_COINS } from '../assets/js/vocab.js';
+import { WORDS, BANDS, wordsFor, bandForYear } from '../assets/js/data/words.js';
+import { GAMES, related, similar, wordOfDay, dueCards, review, BOX_DAYS, WORD_COINS, WORD_DAILY_COINS } from '../assets/js/vocab.js';
 import { capDaily } from '../assets/js/util.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
 import { makeQuestion, TYPES, LEVELS, award, COINS, DAILY_COINS } from '../assets/js/fractions.js';
@@ -106,6 +106,7 @@ for (const f of ['check.html', 'try.html', 'guides/index.html', 'guides/what-is-
   const t = {}, day = '2026-12-03', rounds = [10, 10, 8, 10, 10].map(n => capDaily(t, day, n, WORD_DAILY_COINS).coins);
   ok(rounds.join() === '10,10,8,2,0' && t.n === WORD_DAILY_COINS, `Word games: 1 coin a word, up to ${WORD_DAILY_COINS} a day (a round that tips over pays only what's left)`);
   ok(capDaily(t, '2026-12-04', 10, WORD_DAILY_COINS).coins === 10, 'Word games: the limit resets the next day');
+  ok(WORD_COINS.y34 < WORD_COINS.y5 && WORD_COINS.y5 < WORD_COINS.y6 && Object.keys(WORD_COINS).join() === Object.keys(BANDS).join(), 'Word games: harder word levels earn more coins, for every level');
 }
 const links = ['check.html', 'try.html', 'guides/index.html'].flatMap(f => [...readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/href="((?:\.\.\/)?[a-z0-9-/]+\.html)/g)].map(m => [f, m[1]]));
 ok(links.every(([f, h]) => existsSync(new URL((f.startsWith('guides/') ? '../guides/' : '../') + h, import.meta.url))), 'no broken internal links on the new pages');

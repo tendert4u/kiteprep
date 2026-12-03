@@ -22,7 +22,9 @@ export function related(a, b) {
 /** Is this word (or synonym) tied to t anywhere in the whole word list? Used to keep distractors clearly wrong. */
 const linked = (t, s) => WORDS.some(u => (u.word === s || u.syn.includes(s)) && related(t, u));
 /* ---------- question makers (each returns { prompt, options, answer, word } or null) ---------- */
-// Word games and flash cards in the pupil app: 1 coin per word, up to this many a day (as with the Fraction Arcade).
+// Word games and flash cards in the pupil app: coins per word by word level (harder words earn more), up to a daily
+// limit (as with the Fraction Arcade).
+export const WORD_COINS = { y34: 1, y5: 2, y6: 3 };
 export const WORD_DAILY_COINS = 30;
 export const GAMES = {
   meaning: { name: 'Meaning match', blurb: 'Read the meaning, pick the word.', make(t, L) {
@@ -61,7 +63,7 @@ const card = w => `<div class="vw"><div class="vw-h"><b class="vw-word">${esc(w.
 
 /**
  * Mount the vocabulary builder in `host`.
- * opts.band: 'y34' | 'y5' | 'y6' · opts.boxes(): object of flash-card boxes · opts.save(): persist · opts.earn(n, reason) · opts.bandPicker
+ * opts.band: 'y34' | 'y5' | 'y6' · opts.boxes(): object of flash-card boxes · opts.save(): persist · opts.earn(coins, reason): coins already scaled by WORD_COINS for the word level · opts.bandPicker
  */
 export function mountWords(host, opts) {
   let band = opts.band, tab = 'today';
@@ -82,7 +84,7 @@ export function mountWords(host, opts) {
     const bx = opts.boxes(); const deck = dueCards(L, bx); let i = 0, known = 0;
     const counts = [1, 2, 3, 4, 5].map(b => L.filter(w => bx[w.word]?.box === b).length);
     const show = () => {
-      if (i >= deck.length) { body.innerHTML = `<div class="vg-end"><h3>Done for now 🎉</h3><p>You knew <b>${known}</b> of ${deck.length}. Cards you knew come back later; the others come back sooner.</p><button class="btn primary" data-again>Another set</button></div>`; body.querySelector('[data-again]').onclick = () => flash(body, L); if (known) opts.earn?.(known, 'Flash cards'); return; }
+      if (i >= deck.length) { body.innerHTML = `<div class="vg-end"><h3>Done for now 🎉</h3><p>You knew <b>${known}</b> of ${deck.length}. Cards you knew come back later; the others come back sooner.</p><button class="btn primary" data-again>Another set</button></div>`; body.querySelector('[data-again]').onclick = () => flash(body, L); if (known) opts.earn?.(known * WORD_COINS[band], 'Flash cards'); return; }
       const w = deck[i];
       body.innerHTML = `<div class="fc-meta"><span>Card ${i + 1} of ${deck.length}</span><span class="fc-boxes" title="Words in each box: box 5 means you know it really well">${counts.map((n, k) => `<i title="Box ${k + 1}: ${n} words">${n}</i>`).join('')}</span></div>
         <button class="fc" data-flip aria-label="Flip the card"><span class="fc-front"><b>${esc(w.word)}</b><small>What does it mean? Say it, then tap to check.</small></span></button>
@@ -102,7 +104,7 @@ export function mountWords(host, opts) {
     const qs = []; for (const t of shuffle(L)) { const q = G.make(t, L); if (q) qs.push(q); if (qs.length >= 8) break; }
     let i = 0, score = 0;
     const next = () => {
-      if (i >= qs.length) { body.innerHTML = `<div class="vg-end"><h3>${score === qs.length ? 'Perfect score! 🌟' : score >= qs.length * 0.75 ? 'Great work! 🎉' : 'Good practice 👍'}</h3><p>You scored <b>${score} out of ${qs.length}</b>.</p><button class="btn primary" data-again>Play again</button></div>`; body.querySelector('[data-again]').onclick = () => game(body, L, G); if (score) opts.earn?.(score, G.name); return; }
+      if (i >= qs.length) { body.innerHTML = `<div class="vg-end"><h3>${score === qs.length ? 'Perfect score! 🌟' : score >= qs.length * 0.75 ? 'Great work! 🎉' : 'Good practice 👍'}</h3><p>You scored <b>${score} out of ${qs.length}</b>.</p><button class="btn primary" data-again>Play again</button></div>`; body.querySelector('[data-again]').onclick = () => game(body, L, G); if (score) opts.earn?.(score * WORD_COINS[band], G.name); return; }
       const q = qs[i];
       body.innerHTML = `<div class="vg"><div class="fc-meta"><span>${esc(G.blurb)}</span><span>${i + 1} / ${qs.length} · ⭐ ${score}</span></div><p class="vg-q">${q.prompt}</p>
         ${q.typed ? `<form class="inrow" data-tf><input autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" required><button class="btn primary">Check</button></form>` : `<div class="vg-opts">${q.options.map(o => `<button class="choice" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`}<div data-fb aria-live="polite"></div></div>`;
