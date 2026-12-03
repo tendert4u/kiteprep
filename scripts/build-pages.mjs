@@ -40,7 +40,7 @@ function page({ title, desc, body, depth = 0, active = '', scripts = [], bodyCla
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="top-in"><a class="brand" href="${p}index.html">${LOGO}<span>KitePrep</span><small class="slogan">11+ ready. SATs ready. Secondary ready.</small></a>
+<header class="top"><div class="top-in"><a class="brand" href="${p}index.html">${LOGO}<span>KitePrep</span><small class="slogan">11+ ready. SATs ready. Secondary school ready.</small></a>
 <nav class="lnav" aria-label="Site">${nav.map(([h, l, k]) => `<a href="${p}${h}"${k === active ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
 <div class="top-r"><a class="btn sm ghost" href="${p}app.html#/login">Log in</a><a class="btn sm primary" href="${p}app.html#/signup">Free trial</a>
 <details class="mnav"><summary aria-label="Menu">☰</summary><nav aria-label="Site menu">${nav.map(([h, l]) => `<a href="${p}${h}">${l}</a>`).join('')}<a href="${p}app.html#/login">Log in</a></nav></details></div></div></header>
@@ -48,7 +48,7 @@ function page({ title, desc, body, depth = 0, active = '', scripts = [], bodyCla
 ${body}
 </main>
 <footer class="sitefoot"><div class="wrap sf-grid">
-  <div><a class="brand" href="${p}index.html">${LOGO}<span>KitePrep</span></a><p class="slogan-f">11+ ready. SATs ready. Secondary ready.</p><p class="muted sm">The online 11+ and SATs school for Years 3–6. Short lessons, adaptive practice and clear reports for parents.</p></div>
+  <div><a class="brand" href="${p}index.html">${LOGO}<span>KitePrep</span></a><p class="slogan-f">11+ ready. SATs ready. Secondary school ready.</p><p class="muted sm">The online 11+ and SATs school for Years 3–6. Short lessons, adaptive practice and clear reports for parents.</p></div>
   <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}app.html#/login">Demo family</a></div>
   <div><h4>11+ guides</h4>${GUIDES.slice(0, 6).map(([s, t]) => `<a href="${p}guides/${s}.html">${t}</a>`).join('')}</div>
   <div><h4>KitePrep</h4><a href="${p}index.html#pricing">Pricing</a><a href="${p}privacy.html">Privacy policy</a><a href="${p}terms.html">Terms and refunds</a><a href="mailto:hello@kiteprep.co.uk">Contact us</a></div>

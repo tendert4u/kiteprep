@@ -45,19 +45,19 @@ If it's taken somewhere, use these fallbacks in this order, and keep the same fa
 ## 4. Bios (each within the platform's limit)
 
 - **Instagram (150 characters)**
-  `11+ ready. SATs ready. Secondary ready. 🪁 Short lessons with Pip and friends · daily plan · parent reports. 3-day free trial 👇`
+  `11+ ready. SATs ready. Secondary school ready. 🪁 Short lessons with Pip and friends · daily plan · parent reports. 3-day free trial 👇`
 - **TikTok (80 characters)**
-  `11+ ready. SATs ready. Secondary ready. 🪁 3-day free trial`
+  `11+ ready. SATs ready. Secondary school ready. 🪁 3-day free trial`
 - **X (160 characters)**
-  `11+ ready. SATs ready. Secondary ready. The online school for Years 2–6: lessons with Pip and friends, a daily plan and clear reports for parents.`
+  `11+ ready. SATs ready. Secondary school ready. The online school for Years 2–6: lessons with Pip and friends, a daily plan and clear reports for parents.`
 - **YouTube (channel description)**
-  `11+ ready. SATs ready. Secondary ready. KitePrep is an online school for Years 2–6, preparing children for the 11+ and the Year 6 SATs. Pip, our animated tutor, explains maths, English, verbal and non-verbal reasoning in short, step-by-step lessons with diagrams. New videos every week, plus guides for parents on the 11+ in Kent, Buckinghamshire, GL areas, CSSE, Sutton and independent schools. Start a 3-day free trial at [your site].`
+  `11+ ready. SATs ready. Secondary school ready. KitePrep is an online school for Years 2–6, preparing children for the 11+ and the Year 6 SATs. Pip, our animated tutor, explains maths, English, verbal and non-verbal reasoning in short, step-by-step lessons with diagrams. New videos every week, plus guides for parents on the 11+ in Kent, Buckinghamshire, GL areas, CSSE, Sutton and independent schools. Start a 3-day free trial at [your site].`
 - **Facebook (About, 255 characters)**
-  `11+ ready. SATs ready. Secondary ready. KitePrep is the online school for Years 2–6: short lessons with Pip and friends, a daily plan that adapts, homework, mocks and parent reports. Try 3 days free.`
+  `11+ ready. SATs ready. Secondary school ready. KitePrep is the online school for Years 2–6: short lessons with Pip and friends, a daily plan that adapts, homework, mocks and parent reports. Try 3 days free.`
 - **LinkedIn tagline (120 characters)**
-  `11+ ready. SATs ready. Secondary ready. Online 11+ and SATs school for families across the UK.`
+  `11+ ready. SATs ready. Secondary school ready. Online 11+ and SATs school for families across the UK.`
 - **Pinterest**
-  `Free 11+ worksheets, revision planners and tips for parents from KitePrep. 11+ ready. SATs ready. Secondary ready.`
+  `Free 11+ worksheets, revision planners and tips for parents from KitePrep. 11+ ready. SATs ready. Secondary school ready.`
 
 **Link in bio:** your site's home page with tracking added (for example `?utm_source=instagram&utm_medium=social`). Use a different `utm_source` for each platform so the admin dashboard and your analytics show which one brings sign-ups.
 

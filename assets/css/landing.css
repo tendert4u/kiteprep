@@ -1,7 +1,7 @@
 .landing main { display: flex; flex-direction: column; gap: 10px; }
 .lnav { display: flex; gap: 4px; margin-left: 14px; } .lnav a { text-decoration: none; font-weight: 800; color: var(--muted); padding: 6px 10px; border-radius: 99px; } .lnav a:hover { background: var(--soft); color: var(--ink); }
 @media (max-width: 900px) { .lnav { display: none; } }
-.hero { background: radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--sun) 35%, transparent), transparent 55%), radial-gradient(ellipse at 10% 90%, color-mix(in srgb, var(--english) 22%, transparent), transparent 55%); }
+.hero { overflow-x: clip; background: radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--sun) 35%, transparent), transparent 55%), radial-gradient(ellipse at 10% 90%, color-mix(in srgb, var(--english) 22%, transparent), transparent 55%); }
 .hero-in { display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px; align-items: center; padding-top: 50px; padding-bottom: 50px; } @media (max-width: 860px) { .hero-in { grid-template-columns: 1fr; } }
 .hero h1 { font-size: clamp(2.1rem, 5.5vw, 3.6rem); } @media (min-width: 900px) { .hero h1 .nw { white-space: nowrap; } .hero h1 { font-size: clamp(2.6rem, 4.2vw, 3.6rem); } } .hl { background: linear-gradient(transparent 60%, var(--sun) 60%); padding: 0 4px; }
 .btn.big { padding: 14px 24px; font-size: 1.05rem; }

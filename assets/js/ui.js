@@ -77,7 +77,7 @@ export function certificateHTML(cert, extra = {}) {
   const medal = { Gold: '🥇', Silver: '🥈', Bronze: '🥉' }[cert.medal] || '🏅';
   const kind = { topic: 'Topic Mastery', subject: 'Subject Completion', mock: 'Mock Examination', homework: 'Homework Excellence' }[cert.type] || 'Achievement';
   return `<div class="cert" data-medal="${esc(cert.medal || '')}">
-    <div class="cert-in"><div class="cert-logo">${LOGO}<span>KitePrep</span><small class="slogan">11+ ready. SATs ready. Secondary ready.</small></div><p class="cert-kind">Certificate of ${kind}</p><p class="cert-pre">This is to certify that</p>
+    <div class="cert-in"><div class="cert-logo">${LOGO}<span>KitePrep</span><small class="slogan">11+ ready. SATs ready. Secondary school ready.</small></div><p class="cert-kind">Certificate of ${kind}</p><p class="cert-pre">This is to certify that</p>
     <h2 class="cert-name">${esc(cert.name)}</h2><p class="cert-pre">has achieved</p><h3 class="cert-title">${esc(cert.title)}</h3><p class="cert-detail">${esc(cert.detail)}</p>
     <div class="cert-foot"><div><b>${date(cert.date, { day: 'numeric', month: 'long', year: 'numeric' })}</b><small>Date awarded</small></div><div class="cert-medal">${medal}<small>${esc(cert.medal || '')}</small></div><div><b class="sig">Pip &amp; the KitePrep team</b><small>Head of Learning</small></div></div>
     ${extra.id ? `<p class="cert-id">Certificate ID ${esc(cert.id)}</p>` : ''}</div></div>`;

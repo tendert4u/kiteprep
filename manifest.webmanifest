@@ -1,7 +1,7 @@
 {
   "name": "KitePrep — Online 11+ School",
   "short_name": "KitePrep",
-  "description": "11+ ready. SATs ready. Secondary ready. English, maths, verbal and non-verbal reasoning, with animated lessons, homework, mocks and a parent dashboard.",
+  "description": "11+ ready. SATs ready. Secondary school ready. English, maths, verbal and non-verbal reasoning, with animated lessons, homework, mocks and a parent dashboard.",
   "start_url": "app.html",
   "scope": "./",
   "display": "standalone",
