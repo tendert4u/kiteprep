@@ -1,5 +1,7 @@
 # Splits each cut-out tutor avatar (<id>.webp from tools/cut-avatars.py) into a body layer and a waving-hand layer, so the hand
 # can rock at the wrist, and finds the eyes so the page can draw blinking eyelids over them.
+# Also cuts out the mouth (<id>-mouth.webp) and paints the face behind it with smooth skin (<id>-jaw.webp), so the
+# mouth can open and close while a tutor talks.
 # Writes <id>-body.webp and <id>-hand.webp and prints the eye/lid/wrist numbers (in the 200x240 frame) that
 # assets/js/crew.js uses as PARTS. Usage (needs Pillow and NumPy):
 #   python3 tools/cut-avatars.py tools/tutors-source.webp /tmp/tutors && python3 tools/avatar-parts.py /tmp/tutors
@@ -60,6 +62,31 @@ for n, eyes in GUESS.items():
     Image.fromarray(hl.astype(np.uint8)).save(f'{D}/{n}-hand.webp', quality=90, method=6)
     Image.fromarray(bl.astype(np.uint8)).save(f'{D}/{n}-body.webp', quality=90, method=6)
     hx = np.nonzero(hand[wy])[0]; px = hx.mean() if len(hx) else np.nonzero(hand)[1].mean()
-    out[n] = {'lids': lids, 'skin': '#%02X%02X%02X' % tuple(int(v) for v in skin),
+    # mouth: the non-skin pixels (lips, teeth, tongue) below the nose, between the eyes
+    mcx, mcy = mx, my + 52
+    box = np.zeros((H, W), bool); box[mcy-26:mcy+26, mcx-42:mcx+42] = True
+    mm = box & (al > 200) & (ds > 55)
+    lab = label(mm); ks = np.bincount(lab[mm]); ks[0] = 0; mouth = lab == ks.argmax()
+    def grow(m, k):
+        for _ in range(k):
+            g = m.copy(); g[1:] |= m[:-1]; g[:-1] |= m[1:]; g[:, 1:] |= m[:, :-1]; g[:, :-1] |= m[:, 1:]; m = g
+        return m
+    # fill each column between the top lip and the bottom lip, so the tongue (close to skin colour) comes too
+    for x in np.nonzero(mouth.any(0))[0]:
+        yy = np.nonzero(mouth[:, x])[0]; mouth[yy.min():yy.max() + 1, x] = True
+    for y in np.nonzero(mouth.any(1))[0]:
+        xx = np.nonzero(mouth[y])[0]; mouth[y, xx.min():xx.max() + 1] = True
+    mouth = grow(mouth, 3); patch = grow(mouth, 7)
+    ys, xs = np.nonzero(mouth); my0, my1, mx0, mx1 = ys.min(), ys.max(), xs.min(), xs.max()
+    # fill the patch from its edges inwards (repeated averaging), like skin stretched over a closed mouth
+    fill = rgb.copy(); fill[patch] = skin
+    for _ in range(600):
+        avg = (np.roll(fill, 1, 0) + np.roll(fill, -1, 0) + np.roll(fill, 1, 1) + np.roll(fill, -1, 1)) / 4
+        fill[patch] = avg[patch]
+    jaw = np.zeros_like(a); jaw[..., :3] = fill; jaw[..., 3] = np.where(patch, 255, 0)
+    mo = a.copy(); mo[..., 3] = np.where(mouth, al, 0)
+    Image.fromarray(jaw.astype(np.uint8)).save(f'{D}/{n}-jaw.webp', quality=90, method=6)
+    Image.fromarray(mo.astype(np.uint8)).save(f'{D}/{n}-mouth.webp', quality=90, method=6)
+    out[n] = {'lids': lids, 'mouth': [round((mx0 + mx1) / 2 / W * 100, 2), round(my0 / H * 100, 2)], 'skin': '#%02X%02X%02X' % tuple(int(v) for v in skin),
               'wrist': [round(px * 200 / W, 1), round(wy * 240 / H, 1)]}
 print(json.dumps(out))

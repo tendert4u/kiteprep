@@ -288,25 +288,11 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .vbar { padding: 0 14px; } .vprog { position: relative; height: 6px; background: rgba(255,255,255,.15); border-radius: 99px; margin-top: 10px; } .vprog i { display: block; height: 100%; background: #FFC23D; border-radius: 99px; transition: width .4s; } .vprog span { position: absolute; top: -2px; width: 2px; height: 10px; background: rgba(255,255,255,.4); }
 .vctl { display: flex; align-items: center; gap: 8px; padding: 10px 14px 14px; flex-wrap: wrap; font-size: .9rem; } .vb { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1rem; }
 .vplay { background: #FFC23D; color: #3A2600; } .vscene { opacity: .8; font-variant-numeric: tabular-nums; } .vsp { flex: 1; } .vtog { display: flex; align-items: center; gap: 4px; cursor: pointer; } .vrate { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 8px; padding: 6px; font: inherit; } .vrate option { color: #000; }
-/* Pip */
-.pip-skin { fill: #F4C6A0; } .pip-skin-sh { fill: #DE9F78; opacity: .45; } .pip-ear-in { fill: none; stroke: #D08E66; stroke-width: 1.6; stroke-linecap: round; }
-.pip-hair { fill: #4A2C1D; } .pip-hair-hi { fill: #7A4B32; } .pip-brow { fill: none; stroke: #3A2216; stroke-width: 3.2; stroke-linecap: round; }
-.pip-eye { fill: #5A3A26; } .pip-pupil { fill: #1A1210; } .pip-glint { fill: #fff; } .pip-lash { fill: none; stroke: #1A1210; stroke-width: 2.2; stroke-linecap: round; }
-.pip-nose { fill: none; stroke: #C98258; stroke-width: 2; stroke-linecap: round; } .pip-cheek { fill: #FF8A8A; opacity: .28; } .pip-freckles { fill: #B8714C; opacity: .55; }
-.pip-lips { fill: #7E2433; } .pip-tongue { fill: #F07A86; } .pip-teeth { fill: #fff; }
-.pip-shirt { fill: #3B5BDB; } .pip-shirt-sh { fill: #2E49BE; } .pip-hood { fill: #2E49BE; } .pip-hood-in { fill: #22388F; } .pip-neck-sh { fill: #1B2C78; opacity: .55; }
-.pip-cord { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; } .pip-aglet { fill: #DDE3F5; }
-.pip-limb { fill: none; stroke: #3B5BDB; stroke-width: 22; stroke-linecap: round; } .pip-cuff { fill: #2E49BE; } .pip-hand-sh { fill: none; stroke: #DE9F78; stroke-width: 2; stroke-linecap: round; opacity: .7; }
-.pip .pip-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 4s infinite; } @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-.pip .pip-mouth { transform-box: fill-box; transform-origin: 50% 0; } .pip.talking .pip-mouth { animation: talk .22s infinite alternate; } @keyframes talk { from { transform: scaleY(.5); } to { transform: scaleY(1.5) scaleX(.9); } }
-.pip .pip-headg { transform-origin: 100px 170px; animation: bob 3s ease-in-out infinite; } @keyframes bob { 50% { transform: rotate(2deg) translateY(-2px); } }
-.pip .pip-arm { transform-origin: 138px 188px; } .pip[data-mood="wave"] .pip-arm { animation: wave .6s ease-in-out infinite alternate; } @keyframes wave { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
-.pip[data-mood="wow"] .pip-headg { animation: jump .5s ease-in-out 2; } @keyframes jump { 50% { transform: translateY(-14px) scale(1.04); } }
-.pip[data-mood="think"] .pip-headg { animation: tilt 2s ease-in-out infinite; } @keyframes tilt { 50% { transform: rotate(-6deg); } }
+/* Pip and friends (3D avatars; their animations are with the avatar rules further down) */
+@keyframes jump { 50% { transform: translateY(-14px) scale(1.04); } }
 .pip.mini { width: 100%; height: auto; }
 .pip-string { fill: none; stroke: #8A94B0; stroke-width: 1.6; stroke-linecap: round; } .pip-ktail { stroke: #8A94B0; stroke-width: 1.3; stroke-linecap: round; }
-.pip .pip-kite { transform-origin: 173px 124px; animation: kitefly 3.6s ease-in-out infinite; } @keyframes kitefly { 50% { transform: rotate(-4deg); } }
-.pip.with-kite .pip-arm { animation: none; }
+.pip .pip-kite { animation: kitefly 3.6s ease-in-out infinite; } @keyframes kitefly { 50% { transform: rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) { .pip .pip-kite { animation: none; } }
 
 /* certificate */
@@ -702,7 +688,12 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .pip .pip-hand { transform-box: fill-box; animation: avwave 3.8s ease-in-out infinite; }
 @keyframes avwave { 0%, 40%, 100% { transform: rotate(0); } 8%, 24% { transform: rotate(7deg); } 16%, 32% { transform: rotate(-4deg); } }
 .pip.with-kite .pip-hand { animation: none; }
+/* talking: the mouth layer opens and closes from the top lip over a patch of smooth skin (hidden otherwise) */
+.pip .pip-jaw { opacity: 0; } .pip.talking .pip-jaw { opacity: 1; }
+.pip .pip-mouth { transform-box: fill-box; animation: none; }
+.pip.talking .pip-mouth { animation-name: avmouth; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+@keyframes avmouth { 0%, 100% { transform: scaleY(1); } 18% { transform: scaleY(.35); } 36% { transform: scaleY(.85); } 52% { transform: scaleY(.25); } 70% { transform: scaleY(.7); } 86% { transform: scaleY(.4); } }
 .pip.talking .pip-av { animation: avtalk .32s ease-in-out infinite alternate; } @keyframes avtalk { to { transform: translateY(-2.5px) scale(1.01); } }
 .pip[data-mood="wow"] .pip-av { animation: jump .5s ease-in-out 2; }
 .pip[data-mood="think"] .pip-av { animation: avthink 2s ease-in-out infinite; } @keyframes avthink { 50% { transform: rotate(-2.5deg); } }
-@media (prefers-reduced-motion: reduce) { .pip .pip-av, .pip .pip-lids, .pip .pip-hand { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pip .pip-av, .pip .pip-lids, .pip .pip-hand, .pip.talking .pip-mouth { animation: none; } .pip.talking .pip-jaw { opacity: 0; } }

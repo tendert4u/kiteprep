@@ -53,14 +53,15 @@ export const KITE = kiteFrom(170, 89);
 // The tutors are the owner's 3D avatar art, cut out by tools/cut-avatars.py and split by tools/avatar-parts.py into
 // a body and a waving hand (assets/img/tutors/<id>-body.webp, <id>-hand.webp). They're drawn inside the same 200x240
 // SVG frame the older vector tutors used so every caller keeps working. PARTS (from avatar-parts.py) says where each
-// tutor's eyes are, for the blinking eyelids, and where the wrist is, for the hand wave. blink/wave are
+// tutor's eyes are, for the blinking eyelids, where the wrist is, for the hand wave, and where the top of the mouth
+// is: while a tutor talks (.talking), the mouth opens and closes over smooth skin (<id>-jaw.webp, <id>-mouth.webp). blink/wave are
 // [seconds per cycle, start offset] so the tutors never blink or wave in step. HAND is where Pip's kite string starts.
 const PARTS = {
-  pip: { lids: [[65.8, 100.3, 13.2, 11.2], [115.8, 101.2, 13.2, 11.5]], lid: '#DEA36C', wrist: [177.1, 152.5], blink: [4.3, 0], wave: [3.6, 0] },
-  amara: { lids: [[67.9, 101.2, 14.1, 11.5], [119.0, 101.5, 14.7, 11.8]], lid: '#A75D2E', wrist: [173.5, 153.6], blink: [5.2, -1.7], wave: [4.1, -1.4] },
-  kai: { lids: [[69.0, 101.5, 12.9, 10.6], [118.5, 102.1, 12.9, 11.2]], lid: '#DFA570', wrist: [178.9, 153.1], blink: [3.8, -2.9], wave: [3.3, -2.6] },
-  aisha: { lids: [[66.1, 100.6, 13.5, 11.5], [117.3, 101.5, 14.7, 11.8]], lid: '#BD6E37', wrist: [178.9, 153.1], blink: [4.7, -0.8], wave: [4.6, -0.6] },
-  rosa: { lids: [[68.5, 101.8, 14.1, 11.5], [120.2, 102.4, 14.1, 11.5]], lid: '#E2A268', wrist: [178.6, 151.3], blink: [5.6, -3.6], wave: [3.9, -3.1] },
+  pip: { lids: [[65.8, 100.3, 13.2, 11.2], [115.8, 101.2, 13.2, 11.5]], lid: '#DEA36C', wrist: [177.1, 152.5], mouth: [45.24, 51.61], blink: [4.3, 0], wave: [3.6, 0] },
+  amara: { lids: [[67.9, 101.2, 14.1, 11.5], [119.0, 101.5, 14.7, 11.8]], lid: '#A75D2E', wrist: [173.5, 153.6], mouth: [46.58, 52.11], blink: [5.2, -1.7], wave: [4.1, -1.4] },
+  kai: { lids: [[69.0, 101.5, 12.9, 10.6], [118.5, 102.1, 12.9, 11.2]], lid: '#DFA570', wrist: [178.9, 153.1], mouth: [46.58, 52.11], blink: [3.8, -2.9], wave: [3.3, -2.6] },
+  aisha: { lids: [[66.1, 100.6, 13.5, 11.5], [117.3, 101.5, 14.7, 11.8]], lid: '#BD6E37', wrist: [178.9, 153.1], mouth: [45.39, 51.86], blink: [4.7, -0.8], wave: [4.6, -0.6] },
+  rosa: { lids: [[68.5, 101.8, 14.1, 11.5], [120.2, 102.4, 14.1, 11.5]], lid: '#E2A268', wrist: [178.6, 151.3], mouth: [47.17, 52.36], blink: [5.6, -3.6], wave: [3.9, -3.1] },
 };
 const HAND = { pip: [168, 100], amara: [169, 81], kai: [169, 99], aisha: [169, 107], rosa: [169, 101] };
 const imgURL = f => {
@@ -76,6 +77,8 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
   return `<svg class="pip tutor-${id} ${cls}${kite ? ' with-kite' : ''}" viewBox="${kite ? '0 -64 270 304' : /\bmini\b/.test(cls) ? '14 0 172 172' : '0 0 200 240'}" aria-hidden="true">${kite ? kiteFrom(hx, hy) : ''}
 <g class="pip-av">
  <image href="${imgURL(id + '-body')}" width="200" height="240"/>
+ <image class="pip-jaw" href="${imgURL(id + '-jaw')}" width="200" height="240"/>
+ <image class="pip-mouth" href="${imgURL(id + '-mouth')}" width="200" height="240" style="transform-origin:${P.mouth[0]}% ${P.mouth[1]}%;animation-duration:${(0.55 + CREW_ORDER.indexOf(id) * 0.05).toFixed(2)}s"/>
  <g class="pip-lids" style="animation-duration:${P.blink[0]}s;animation-delay:${P.blink[1]}s">${lids}</g>
  <image class="pip-hand" href="${imgURL(id + '-hand')}" width="200" height="240" style="transform-origin:${pct(wx, 200)} ${pct(wy, 240)};animation-duration:${P.wave[0]}s;animation-delay:${P.wave[1]}s"/>
 </g>
