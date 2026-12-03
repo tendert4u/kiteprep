@@ -83,7 +83,7 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
   return `<svg class="pip tutor-${id} ${cls}${kite ? ' with-kite' : ''}" viewBox="${kite ? '0 -64 270 304' : '0 0 200 240'}" aria-hidden="true">${kite ? KITE : ''}
 <g class="pip-body">
  <path d="M50 240L48 210C49 191 62 180 84 172L100 176L116 172C138 180 151 191 152 210L150 240Z" fill="${top}"/>
- <path d="M68 206C66 218 65 230 65 240M132 206C134 218 135 230 135 240" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+ <path d="M68 206C66 218 65 230 65 240" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
  <path d="M70 180C72 161 84 153 100 157C116 153 128 161 130 180C119 194 81 194 70 180Z" fill="${topSh}"/>
  <path d="M79 178C83 167 91 163 100 165C109 163 117 167 121 178C110 187 90 187 79 178Z" fill="${topIn}"/>
  <path d="M86 174C90 182 110 182 114 174V168H86Z" fill="#000" opacity=".22"/>
