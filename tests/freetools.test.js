@@ -5,7 +5,7 @@ import * as FC from '../assets/js/freecheck.js';
 import { WORDS, wordsFor, bandForYear } from '../assets/js/data/words.js';
 import { GAMES, related, similar, wordOfDay, dueCards, review, BOX_DAYS } from '../assets/js/vocab.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
-import { makeQuestion, TYPES, LEVELS } from '../assets/js/fractions.js';
+import { makeQuestion, TYPES, LEVELS, award, COINS, DAILY_COINS } from '../assets/js/fractions.js';
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
@@ -93,6 +93,13 @@ for (const f of ['check.html', 'try.html', 'guides/index.html', 'guides/what-is-
     if (type === 'addsub') { const v = q.op === '+' ? q.n1 / q.d1 + q.n2 / q.d2 : q.n1 / q.d1 - q.n2 / q.d2; if (Math.abs(v - q.an / q.ad) > 1e-9 || q.an <= 0 || g(q.an, q.ad) !== 1 || (q.op === '+' && v > 1 + 1e-9)) fail('sum'); if (diff === 'easy' && q.d1 !== q.d2) fail('easy should share a denominator'); }
   }
   ok(!bad.length, 'Fraction Arcade: 6,000 generated questions all have one right answer, in lowest terms' + (bad.length ? '\n' + bad.slice(0, 3).join('\n') : ''));
+}
+{
+  const t = {}; const got = d => award(t, '2026-12-03', d).coins;
+  ok(got('easy') === 1 && got('medium') === 2 && got('hard') === 3 && COINS.hard > COINS.medium && COINS.medium > COINS.easy, 'Fraction Arcade: harder levels earn more coins');
+  got('easy'); while (got('hard')); // 7 so far, then 3s until a 2 tips it to the limit until the day's limit stops the coins
+  ok(t.n === DAILY_COINS && award(t, '2026-12-03', 'easy').coins === 0, `Fraction Arcade: coins stop at ${DAILY_COINS} a day, even on the last answer that tips over`);
+  t.told = true; ok(award(t, '2026-12-04', 'medium').coins === 2 && t.n === 2 && !t.told, 'Fraction Arcade: the limit resets the next day');
 }
 const links = ['check.html', 'try.html', 'guides/index.html'].flatMap(f => [...readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/href="((?:\.\.\/)?[a-z0-9-/]+\.html)/g)].map(m => [f, m[1]]));
 ok(links.every(([f, h]) => existsSync(new URL((f.startsWith('guides/') ? '../guides/' : '../') + h, import.meta.url))), 'no broken internal links on the new pages');

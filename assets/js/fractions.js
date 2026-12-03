@@ -8,6 +8,15 @@ export const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const DENS = { easy: [2, 3, 4], medium: [3, 4, 5, 6, 8], hard: [4, 5, 6, 7, 8, 9, 10, 12] };
 const POINTS = { easy: 10, medium: 15, hard: 20 };
 export const BLITZ_SECONDS = 60;
+// Coins (in the pupil app): more for harder levels, up to a daily limit so replaying Easy can't farm them.
+export const COINS = { easy: 1, medium: 2, hard: 3 };
+export const DAILY_COINS = 30;
+/** Coins for one right answer. `tally` is { d: day key, n: coins given that day }; it's updated in place. */
+export function award(tally, day, diff) {
+  if (tally.d !== day) { tally.d = day; tally.n = 0; delete tally.told; }
+  const coins = Math.max(0, Math.min(COINS[diff] || 0, DAILY_COINS - tally.n)); tally.n += coins;
+  return { coins, left: DAILY_COINS - tally.n, capped: tally.n >= DAILY_COINS };
+}
 
 /* ---------- question makers (pure: no DOM) ---------- */
 export function makeQuestion(type, diff) {
@@ -110,7 +119,7 @@ function confetti(n = 60) {
 
 /**
  * Mount the Fraction Arcade in `host`.
- * opts.best(): blitz best score · opts.setBest(n) · opts.earn(n, reason): reward correct answers (optional)
+ * opts.best(): blitz best score · opts.setBest(n) · opts.earn(level): reward a right answer (optional)
  */
 export function mountFractions(host, opts = {}) {
   const S = { mode: 'mix', diff: 'easy', score: 0, streak: 0, sound: true, answered: false, q: null, picked: new Set(),
@@ -253,7 +262,7 @@ export function mountFractions(host, opts = {}) {
       const bonus = S.streak >= 3 ? 5 : 0, pts = POINTS[S.diff] + bonus;
       if (S.blitz) { S.bScore += pts; S.bRight++; } else { S.score += pts; if (S.streak % 3 === 0) confetti(55); }
       E.fb.className = 'fa-fb show ok'; E.fb.textContent = `✅ ${msg} (+${pts} points${bonus ? ' 🔥' : ''})`;
-      opts.earn?.(1, 'Fraction Arcade');
+      opts.earn?.(S.diff);
     } else { play('wrong'); S.streak = 0; E.fb.className = 'fa-fb show no'; E.fb.textContent = `❌ ${msg}`; }
     stats(); E.actions.innerHTML = '';
     const nb = btn('Next question →', 'primary', next); E.actions.append(nb); nb.focus({ preventScroll: true });
