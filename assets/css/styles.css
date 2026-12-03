@@ -693,3 +693,10 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .ask-own { display: flex; flex-direction: column; gap: 6px; max-width: 520px; } .ask-own label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; } .ask-own p { margin: 0; } .ask-own .btn { align-self: flex-start; }
 .ask-link { margin: 10px 0 0; font-weight: 700; }
 .ask-pass { margin-top: 8px; background: var(--card); border-radius: 12px; padding: 8px 12px; max-height: 260px; overflow: auto; } .ask-pass summary { font-weight: 800; cursor: pointer; } .ask-pass p { margin: 6px 0; font-size: .95rem; }
+/* 3D avatar tutors: a gentle sway, a bounce when talking, a hop for "wow" */
+.pip .pip-av { transform-box: view-box; transform-origin: 100px 240px; animation: avsway 3.4s ease-in-out infinite; }
+@keyframes avsway { 50% { transform: rotate(1.2deg) translateY(-1.5px); } }
+.pip.talking .pip-av { animation: avtalk .32s ease-in-out infinite alternate; } @keyframes avtalk { to { transform: translateY(-2.5px) scale(1.01); } }
+.pip[data-mood="wow"] .pip-av { animation: jump .5s ease-in-out 2; }
+.pip[data-mood="think"] .pip-av { animation: avthink 2s ease-in-out infinite; } @keyframes avthink { 50% { transform: rotate(-2.5deg); } }
+@media (prefers-reduced-motion: reduce) { .pip .pip-av { animation: none; } }
