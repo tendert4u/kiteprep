@@ -1,6 +1,6 @@
 // Brand details used by the site, the app and every email. Social accounts are listed here once they exist:
 // set `live: true` (and check the URL) after creating each account, and it appears in footers and emails.
-export const BRAND = { name: 'KitePrep', tagline: 'The online 11+ school', slogan: 'Rise to the 11+', support: 'hello@kiteprep.co.uk' };
+export const BRAND = { name: 'KitePrep', tagline: 'Strong foundations for the 11+, SATs and beyond', slogan: 'Rise to the 11+', support: 'hello@kiteprep.co.uk' };
 export const SOCIAL = [
   { key: 'instagram', name: 'Instagram', handle: '@kiteprep', url: 'https://www.instagram.com/kiteprep', live: false },
   { key: 'facebook', name: 'Facebook', handle: 'KitePrep 11+', url: 'https://www.facebook.com/kiteprep', live: false },

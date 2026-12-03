@@ -1,7 +1,7 @@
 {
   "name": "KitePrep — Online 11+ School",
   "short_name": "KitePrep",
-  "description": "English, maths, verbal and non-verbal reasoning for the 11+, with animated lessons, homework, mocks and a parent dashboard.",
+  "description": "Strong foundations for the 11+, SATs and beyond: English, maths, verbal and non-verbal reasoning, with animated lessons, homework, mocks and a parent dashboard.",
   "start_url": "app.html",
   "scope": "./",
   "display": "standalone",
