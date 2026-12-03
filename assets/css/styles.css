@@ -297,8 +297,8 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .pip-shirt { fill: #3B5BDB; } .pip-shirt-sh { fill: #2E49BE; } .pip-hood { fill: #2E49BE; } .pip-hood-in { fill: #22388F; } .pip-neck-sh { fill: #1B2C78; opacity: .55; }
 .pip-cord { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; } .pip-aglet { fill: #DDE3F5; }
 .pip-limb { fill: none; stroke: #3B5BDB; stroke-width: 22; stroke-linecap: round; } .pip-cuff { fill: #2E49BE; } .pip-hand-sh { fill: none; stroke: #DE9F78; stroke-width: 2; stroke-linecap: round; opacity: .7; }
-.pip .pip-eyes { transform-origin: 100px 111px; animation: blink 4s infinite; } @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-.pip .pip-mouth { transform-origin: 100px 137px; } .pip.talking .pip-mouth { animation: talk .22s infinite alternate; } @keyframes talk { from { transform: scaleY(.5); } to { transform: scaleY(1.5) scaleX(.9); } }
+.pip .pip-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 4s infinite; } @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.pip .pip-mouth { transform-box: fill-box; transform-origin: 50% 0; } .pip.talking .pip-mouth { animation: talk .22s infinite alternate; } @keyframes talk { from { transform: scaleY(.5); } to { transform: scaleY(1.5) scaleX(.9); } }
 .pip .pip-headg { transform-origin: 100px 170px; animation: bob 3s ease-in-out infinite; } @keyframes bob { 50% { transform: rotate(2deg) translateY(-2px); } }
 .pip .pip-arm { transform-origin: 146px 192px; } .pip[data-mood="wave"] .pip-arm { animation: wave .6s ease-in-out infinite alternate; } @keyframes wave { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
 .pip[data-mood="wow"] .pip-headg { animation: jump .5s ease-in-out 2; } @keyframes jump { 50% { transform: translateY(-14px) scale(1.04); } }

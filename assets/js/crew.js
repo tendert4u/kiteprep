@@ -82,8 +82,8 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
   const freckles = c.freckles ? `<g fill="#B8714C" opacity=".55"><circle cx="69" cy="116" r=".9"/><circle cx="73" cy="114.6" r=".9"/><circle cx="76" cy="117" r=".9"/><circle cx="124" cy="117" r=".9"/><circle cx="127" cy="114.6" r=".9"/><circle cx="131" cy="116" r=".9"/></g>` : '';
   return `<svg class="pip tutor-${id} ${cls}${kite ? ' with-kite' : ''}" viewBox="${kite ? '0 -64 270 304' : '0 0 200 240'}" aria-hidden="true">${kite ? KITE : ''}
 <g class="pip-body">
- <path d="M50 240L48 210C49 191 62 180 84 172L100 176L116 172C138 180 151 191 152 210L150 240Z" fill="${top}"/>
- <path d="M68 206C66 218 65 230 65 240" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+ <path d="M44 240L44 210C45 189 60 177 84 170L100 174L116 170C140 177 155 189 156 210L156 240Z" fill="${top}"/>
+ <path d="M64 204C62 216 61 228 61 240" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
  <path d="M70 180C72 161 84 153 100 157C116 153 128 161 130 180C119 194 81 194 70 180Z" fill="${topSh}"/>
  <path d="M79 178C83 167 91 163 100 165C109 163 117 167 121 178C110 187 90 187 79 178Z" fill="${topIn}"/>
  <path d="M86 174C90 182 110 182 114 174V168H86Z" fill="#000" opacity=".22"/>
@@ -98,7 +98,7 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
  <path d="M178 124C182 130 182 138 177 143" fill="none" stroke="${c.shade}" stroke-width="2" stroke-linecap="round" opacity=".7"/>
 </g>
 <g class="pip-headg">
- <g transform="translate(0 7)">
+ <g transform="translate(100 168) scale(.86) translate(-100 -161)">
  ${hairBack(c)}
  <path d="M90 133V161Q100 167 110 161V133Z" fill="${c.skin}"/>
  <path d="M90 143Q100 153 110 143V153Q100 160 90 153Z" fill="${c.shade}" opacity=".45"/>
