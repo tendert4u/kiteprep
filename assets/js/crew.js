@@ -82,9 +82,10 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
   const freckles = c.freckles ? `<g fill="#B8714C" opacity=".55"><circle cx="69" cy="116" r=".9"/><circle cx="73" cy="114.6" r=".9"/><circle cx="76" cy="117" r=".9"/><circle cx="124" cy="117" r=".9"/><circle cx="127" cy="114.6" r=".9"/><circle cx="131" cy="116" r=".9"/></g>` : '';
   return `<svg class="pip tutor-${id} ${cls}${kite ? ' with-kite' : ''}" viewBox="${kite ? '0 -64 270 304' : '0 0 200 240'}" aria-hidden="true">${kite ? KITE : ''}
 <g class="pip-body">
- <path d="M30 240C31 204 50 182 84 172L100 176L116 172C150 182 169 204 170 240Z" fill="${top}"/>
- <path d="M64 180C66 160 82 152 100 156C118 152 134 160 136 180C124 196 76 196 64 180Z" fill="${topSh}"/>
- <path d="M76 178C80 166 90 162 100 164C110 162 120 166 124 178C112 188 88 188 76 178Z" fill="${topIn}"/>
+ <path d="M50 240L48 210C49 191 62 180 84 172L100 176L116 172C138 180 151 191 152 210L150 240Z" fill="${top}"/>
+ <path d="M68 206C66 218 65 230 65 240M132 206C134 218 135 230 135 240" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+ <path d="M70 180C72 161 84 153 100 157C116 153 128 161 130 180C119 194 81 194 70 180Z" fill="${topSh}"/>
+ <path d="M79 178C83 167 91 163 100 165C109 163 117 167 121 178C110 187 90 187 79 178Z" fill="${topIn}"/>
  <path d="M86 174C90 182 110 182 114 174V168H86Z" fill="#000" opacity=".22"/>
  <path d="M92 186C92 196 90 204 89 212M108 186C108 196 110 204 111 212" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
  <rect x="86.6" y="210" width="4.6" height="7" rx="2" fill="#E6EAF5"/><rect x="108.8" y="210" width="4.6" height="7" rx="2" fill="#E6EAF5"/>
