@@ -82,8 +82,8 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
   const freckles = c.freckles ? `<g fill="#B8714C" opacity=".55"><circle cx="69" cy="116" r=".9"/><circle cx="73" cy="114.6" r=".9"/><circle cx="76" cy="117" r=".9"/><circle cx="124" cy="117" r=".9"/><circle cx="127" cy="114.6" r=".9"/><circle cx="131" cy="116" r=".9"/></g>` : '';
   return `<svg class="pip tutor-${id} ${cls}${kite ? ' with-kite' : ''}" viewBox="${kite ? '0 -64 270 304' : '0 0 200 240'}" aria-hidden="true">${kite ? KITE : ''}
 <g class="pip-body">
- <path d="M44 240L44 210C45 189 60 177 84 170L100 174L116 170C140 177 155 189 156 210L156 240Z" fill="${top}"/>
- <path d="M64 204C62 216 61 228 61 240" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+ <path d="M48 240L47 210C48 190 62 178 84 170L100 174L116 170C134 175 146 183 150 196L152 210L152 240Z" fill="${top}"/>
+ <path d="M66 204C64 216 63 228 63 240" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
  <path d="M70 180C72 161 84 153 100 157C116 153 128 161 130 180C119 194 81 194 70 180Z" fill="${topSh}"/>
  <path d="M79 178C83 167 91 163 100 165C109 163 117 167 121 178C110 187 90 187 79 178Z" fill="${topIn}"/>
  <path d="M86 174C90 182 110 182 114 174V168H86Z" fill="#000" opacity=".22"/>
@@ -92,7 +92,8 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
  ${BADGE}
 </g>
 <g class="pip-arm">
- <path d="M146 192C160 186 172 170 172 148" fill="none" stroke="${top}" stroke-width="22" stroke-linecap="round"/>
+ <path d="M136 188C150 184 161 176 166 166C170 159 172 154 172 148" fill="none" stroke="${top}" stroke-width="22" stroke-linecap="round"/>
+ <path d="M140 196C150 194 158 188 163 180" fill="none" stroke="${topSh}" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>
  <path d="M162 144H182L181 154H163Z" fill="${topSh}"/>
  <g fill="${c.skin}"><rect x="163" y="122" width="19" height="22" rx="8"/><rect x="163.2" y="110" width="5.4" height="17" rx="2.7" transform="rotate(-10 166 124)"/><rect x="169" y="106.5" width="5.6" height="19" rx="2.8"/><rect x="175" y="108" width="5.4" height="18" rx="2.7" transform="rotate(7 177.7 124)"/><rect x="180.4" y="113" width="5" height="14" rx="2.5" transform="rotate(16 183 126)"/><rect x="155.5" y="127" width="5.6" height="14" rx="2.8" transform="rotate(-50 161 136)"/></g>
  <path d="M178 124C182 130 182 138 177 143" fill="none" stroke="${c.shade}" stroke-width="2" stroke-linecap="round" opacity=".7"/>

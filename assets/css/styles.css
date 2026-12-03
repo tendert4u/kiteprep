@@ -300,7 +300,7 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .pip .pip-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 4s infinite; } @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 .pip .pip-mouth { transform-box: fill-box; transform-origin: 50% 0; } .pip.talking .pip-mouth { animation: talk .22s infinite alternate; } @keyframes talk { from { transform: scaleY(.5); } to { transform: scaleY(1.5) scaleX(.9); } }
 .pip .pip-headg { transform-origin: 100px 170px; animation: bob 3s ease-in-out infinite; } @keyframes bob { 50% { transform: rotate(2deg) translateY(-2px); } }
-.pip .pip-arm { transform-origin: 146px 192px; } .pip[data-mood="wave"] .pip-arm { animation: wave .6s ease-in-out infinite alternate; } @keyframes wave { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
+.pip .pip-arm { transform-origin: 138px 188px; } .pip[data-mood="wave"] .pip-arm { animation: wave .6s ease-in-out infinite alternate; } @keyframes wave { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
 .pip[data-mood="wow"] .pip-headg { animation: jump .5s ease-in-out 2; } @keyframes jump { 50% { transform: translateY(-14px) scale(1.04); } }
 .pip[data-mood="think"] .pip-headg { animation: tilt 2s ease-in-out infinite; } @keyframes tilt { 50% { transform: rotate(-6deg); } }
 .pip.mini { width: 100%; height: auto; }
