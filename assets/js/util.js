@@ -9,6 +9,12 @@ export const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
 export const norm = s => String(s).toLowerCase().replace(/[£%,\s]/g, '').replace(/\.$/, '').replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 export const uid = (p = '') => p + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+/** Daily coin limit for games. `tally` is { d: day key, n: coins given that day } and is updated in place. */
+export function capDaily(tally, day, want, cap) {
+  if (tally.d !== day) { tally.d = day; tally.n = 0; delete tally.told; }
+  const coins = Math.max(0, Math.min(want, cap - tally.n)); tally.n += coins;
+  return { coins, left: cap - tally.n, capped: tally.n >= cap };
+}
 export const sample = (a, n) => shuffle(a).slice(0, n);
 export const strip = s => String(s).replace(/<\/?(p|div|li|h\d|tr|br)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
 

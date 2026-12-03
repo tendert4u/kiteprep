@@ -22,6 +22,8 @@ export function related(a, b) {
 /** Is this word (or synonym) tied to t anywhere in the whole word list? Used to keep distractors clearly wrong. */
 const linked = (t, s) => WORDS.some(u => (u.word === s || u.syn.includes(s)) && related(t, u));
 /* ---------- question makers (each returns { prompt, options, answer, word } or null) ---------- */
+// Word games and flash cards in the pupil app: 1 coin per word, up to this many a day (as with the Fraction Arcade).
+export const WORD_DAILY_COINS = 30;
 export const GAMES = {
   meaning: { name: 'Meaning match', blurb: 'Read the meaning, pick the word.', make(t, L) {
     const others = shuffle(L.filter(u => !related(t, u))); const diff = others.filter(u => u.cls !== t.cls), same = others.filter(u => u.cls === t.cls);

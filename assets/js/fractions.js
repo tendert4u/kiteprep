@@ -1,7 +1,7 @@
 // Fraction Arcade: five fraction games (build, compare, equivalent, add/subtract, number line) at three levels,
 // plus a 60-second blitz. Adapted from a standalone page the owner supplied, rebuilt to fit the site: no inline
 // scripts (CSP), the site's colours and buttons, keyboard access, and question making kept separate (and tested).
-import { R, pick, shuffle, gcd } from './util.js';
+import { R, pick, shuffle, gcd, capDaily } from './util.js';
 
 export const TYPES = { build: '🍕 Build', compare: '⚖️ Compare', equivalent: '✨ Equivalent', addsub: '➕➖ Add & subtract', numberline: '📏 Number line' };
 export const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -13,9 +13,7 @@ export const COINS = { easy: 1, medium: 2, hard: 3 };
 export const DAILY_COINS = 30;
 /** Coins for one right answer. `tally` is { d: day key, n: coins given that day }; it's updated in place. */
 export function award(tally, day, diff) {
-  if (tally.d !== day) { tally.d = day; tally.n = 0; delete tally.told; }
-  const coins = Math.max(0, Math.min(COINS[diff] || 0, DAILY_COINS - tally.n)); tally.n += coins;
-  return { coins, left: DAILY_COINS - tally.n, capped: tally.n >= DAILY_COINS };
+  return capDaily(tally, day, COINS[diff] || 0, DAILY_COINS);
 }
 
 /* ---------- question makers (pure: no DOM) ---------- */

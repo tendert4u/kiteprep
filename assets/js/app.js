@@ -1,5 +1,5 @@
 // KitePrep app shell + router
-import { esc } from './util.js';
+import { esc, capDaily } from './util.js';
 import * as st from './store.js';
 import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
 import * as X from './explain.js';
@@ -10,9 +10,16 @@ import { adminPage } from './adminpage.js';
 import { libraryPage } from './librarypage.js';
 import { kidReading } from './reading.js';
 import { kidTables } from './mtc.js';
-import { mountWords } from './vocab.js';
+import { mountWords, WORD_DAILY_COINS } from './vocab.js';
 import { mountFractions, award, COINS, DAILY_COINS } from './fractions.js';
 import { dayKey } from './learner.js';
+
+/** Give a game's coins (already limited by capDaily) and tell the pupil; once the day's limit is used up, say so once. */
+function gameCoins(kid, key, game, r, cap, reason = game) {
+  if (r.coins) { st.earn(kid, r.coins, reason); toast(`🪙 +${r.coins} coin${r.coins > 1 ? 's' : ''}${r.capped ? `: that's today's ${cap}` : ''}`, 'gold'); }
+  else if (!kid[key].told) { kid[key].told = true; toast(`You've earned today's ${cap} ${game} coins. Keep playing for practice; more coins tomorrow!`); }
+  st.persist();
+}
 import { bandForYear } from './data/words.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 import { forgotPage, resetPage, verifyPage, accountPage } from './account.js';
@@ -89,13 +96,10 @@ async function route() {
       case 'boards': return kidBoards(m, kid, kidNav('boards'), c ? decodeURIComponent(c) : null);
       case 'challenge': return kidChallenge(m, kid, kidNav('boards'), c);
       case 'reading': return kidReading(m, kid, kidNav('reading'), c || 'month', d ? decodeURIComponent(d) : null);
-      case 'words': { m.innerHTML = `${kidNav('words')}<div class="page-h"><p class="eyebrow">Vocabulary</p><h1>🔤 Word games</h1><p class="muted">Learn new words, then use them. Words are chosen for Year ${kid.year}, and you can try harder ones too. You earn a coin for every word you get right.</p></div><section class="card" data-vb></section>`;
-        kid.words ||= {}; return mountWords(m.querySelector('[data-vb]'), { band: bandForYear(kid.year), bandPicker: true, boxes: () => kid.words, save: () => st.persist(), earn: (n, why) => { st.earn(kid, n, `Word games: ${why}`); st.persist(); toast(`🪙 +${n} coin${n > 1 ? 's' : ''}`, 'gold'); } }); }
+      case 'words': { m.innerHTML = `${kidNav('words')}<div class="page-h"><p class="eyebrow">Vocabulary</p><h1>🔤 Word games</h1><p class="muted">Learn new words, then use them. Words are chosen for Year ${kid.year}, and you can try harder ones too. You earn a coin for every word you get right, up to ${WORD_DAILY_COINS} a day.</p></div><section class="card" data-vb></section>`;
+        kid.words ||= {}; return mountWords(m.querySelector('[data-vb]'), { band: bandForYear(kid.year), bandPicker: true, boxes: () => kid.words, save: () => st.persist(), earn: (n, why) => gameCoins(kid, 'wordCoins', 'Word games', capDaily(kid.wordCoins ||= {}, dayKey(), n, WORD_DAILY_COINS), WORD_DAILY_COINS, `Word games: ${why}`) }); }
       case 'fractions': { m.innerHTML = `${kidNav('fractions')}<div class="page-h"><p class="eyebrow">Maths game</p><h1>🍕 Fraction Arcade</h1><p class="muted">Build, compare, match, add and place fractions. Pick a game and a level, or try the 60-second blitz. Each right answer earns coins: ${COINS.easy} on Easy, ${COINS.medium} on Medium, ${COINS.hard} on Hard, up to ${DAILY_COINS} a day.</p></div><section class="card" data-fa></section>`;
-        return mountFractions(m.querySelector('[data-fa]'), { best: () => kid.fractionBest || 0, setBest: n => { kid.fractionBest = n; st.persist(); }, earn: diff => { const was = (kid.faCoins ||= {}).d === dayKey() ? kid.faCoins.n : 0, r = award(kid.faCoins, dayKey(), diff);
-          if (r.coins) { st.earn(kid, r.coins, 'Fraction Arcade'); toast(`🪙 +${r.coins} coin${r.coins > 1 ? 's' : ''}${r.capped ? `: that's today's ${DAILY_COINS}` : ''}`, 'gold'); }
-          else if (was >= DAILY_COINS && !kid.faCoins.told) { kid.faCoins.told = true; toast(`You've earned today's ${DAILY_COINS} Fraction Arcade coins. Keep playing for points; more coins tomorrow!`); }
-          st.persist(); } }); }
+        return mountFractions(m.querySelector('[data-fa]'), { best: () => kid.fractionBest || 0, setBest: n => { kid.fractionBest = n; st.persist(); }, earn: diff => gameCoins(kid, 'faCoins', 'Fraction Arcade', award(kid.faCoins ||= {}, dayKey(), diff), DAILY_COINS) }); }
       case 'tables': return kidTables(m, kid, kidNav('tables'), c || null);
       default: return kidHome(m, kid);
     }

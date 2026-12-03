@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import * as FC from '../assets/js/freecheck.js';
 import { WORDS, wordsFor, bandForYear } from '../assets/js/data/words.js';
-import { GAMES, related, similar, wordOfDay, dueCards, review, BOX_DAYS } from '../assets/js/vocab.js';
+import { GAMES, related, similar, wordOfDay, dueCards, review, BOX_DAYS, WORD_DAILY_COINS } from '../assets/js/vocab.js';
+import { capDaily } from '../assets/js/util.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
 import { makeQuestion, TYPES, LEVELS, award, COINS, DAILY_COINS } from '../assets/js/fractions.js';
 
@@ -100,6 +101,11 @@ for (const f of ['check.html', 'try.html', 'guides/index.html', 'guides/what-is-
   got('easy'); while (got('hard')); // 7 so far, then 3s until a 2 tips it to the limit until the day's limit stops the coins
   ok(t.n === DAILY_COINS && award(t, '2026-12-03', 'easy').coins === 0, `Fraction Arcade: coins stop at ${DAILY_COINS} a day, even on the last answer that tips over`);
   t.told = true; ok(award(t, '2026-12-04', 'medium').coins === 2 && t.n === 2 && !t.told, 'Fraction Arcade: the limit resets the next day');
+}
+{
+  const t = {}, day = '2026-12-03', rounds = [10, 10, 8, 10, 10].map(n => capDaily(t, day, n, WORD_DAILY_COINS).coins);
+  ok(rounds.join() === '10,10,8,2,0' && t.n === WORD_DAILY_COINS, `Word games: 1 coin a word, up to ${WORD_DAILY_COINS} a day (a round that tips over pays only what's left)`);
+  ok(capDaily(t, '2026-12-04', 10, WORD_DAILY_COINS).coins === 10, 'Word games: the limit resets the next day');
 }
 const links = ['check.html', 'try.html', 'guides/index.html'].flatMap(f => [...readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/href="((?:\.\.\/)?[a-z0-9-/]+\.html)/g)].map(m => [f, m[1]]));
 ok(links.every(([f, h]) => existsSync(new URL((f.startsWith('guides/') ? '../guides/' : '../') + h, import.meta.url))), 'no broken internal links on the new pages');
