@@ -4,7 +4,9 @@ import * as st from './store.js';
 import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
 import * as X from './explain.js';
 import { renderDetail } from './detail.js';
-import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav } from './kid.js';
+import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav, startActivity } from './kid.js';
+import { mountAsk } from './askhelp.js';
+import { TOPICS } from './data/syllabus.js';
 import { kidBoards, kidChallenge } from './boards.js';
 import { adminPage } from './adminpage.js';
 import { libraryPage } from './librarypage.js';
@@ -98,6 +100,9 @@ async function route() {
       case 'reading': return kidReading(m, kid, kidNav('reading'), c || 'month', d ? decodeURIComponent(d) : null);
       case 'words': { m.innerHTML = `${kidNav('words')}<div class="page-h"><p class="eyebrow">Vocabulary</p><h1>🔤 Word games</h1><p class="muted">Learn new words, then use them. Words are chosen for Year ${kid.year}, and you can try harder ones too. Each word you get right earns coins: ${WORD_COINS.y34} for Years 3–4 words, ${WORD_COINS.y5} for Year 5, ${WORD_COINS.y6} for Year 6, up to ${WORD_DAILY_COINS} a day.</p></div><section class="card" data-vb></section>`;
         kid.words ||= {}; return mountWords(m.querySelector('[data-vb]'), { band: bandForYear(kid.year), bandPicker: true, boxes: () => kid.words, save: () => st.persist(), earn: (n, why) => gameCoins(kid, 'wordCoins', 'Word games', capDaily(kid.wordCoins ||= {}, dayKey(), n, WORD_DAILY_COINS), WORD_DAILY_COINS, `Word games: ${why}`) }); }
+      case 'help': { const tp = c && TOPICS[c] && !TOPICS[c].writing ? c : null;
+        m.innerHTML = `${kidNav('help')}<div class="page-h"><p class="eyebrow">Stuck on something?</p><h1>🙋 Ask a tutor</h1><p class="muted">Tell a tutor which topic is tricky and what's hard about it, and they'll help you with it. Amara does maths, Kai English, Aisha verbal reasoning and Rosa non-verbal reasoning. Pip can help with anything.</p></div><section class="card" data-ask></section>`;
+        return mountAsk(m.querySelector('[data-ask]'), { c: kid, st, topicId: tp, start: a => { const root = m; startActivity(root, kid, a); } }); }
       case 'fractions': { m.innerHTML = `${kidNav('fractions')}<div class="page-h"><p class="eyebrow">Maths game</p><h1>🍕 Fraction Arcade</h1><p class="muted">Build, compare, match, add and place fractions. Pick a game and a level, or try the 60-second blitz. Each right answer earns coins: ${COINS.easy} on Easy, ${COINS.medium} on Medium, ${COINS.hard} on Hard, up to ${DAILY_COINS} a day.</p></div><section class="card" data-fa></section>`;
         return mountFractions(m.querySelector('[data-fa]'), { best: () => kid.fractionBest || 0, setBest: n => { kid.fractionBest = n; st.persist(); }, earn: diff => gameCoins(kid, 'faCoins', 'Fraction Arcade', award(kid.faCoins ||= {}, dayKey(), diff), DAILY_COINS) }); }
       case 'tables': return kidTables(m, kid, kidNav('tables'), c || null);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as KD from '../assets/js/dates.js';
 import * as B from '../assets/js/data/books.js';
 import { checkQuestions, trainerQuestions, tableStats, factKey } from '../assets/js/mtc.js';
+import { routeText, helpFor, helpers, logHelp, NEEDS } from '../assets/js/askhelp.js';
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
 const DAY = 864e5; const kid = (year, exams, extra = {}) => ({ name: 'Ava', year, exams, ...extra });
@@ -49,4 +50,14 @@ ok(B.bandOf(2) === 'y23' && B.bandOf(5) === 'y45' && B.bandOf(6) === 'y6', 'year
   ok(L.scoreRange(140, S, 'low')[1] === 141 && L.scoreRange(70, S, 'low')[0] === 69, 'ranges stay inside the scale');
   ok(L.evidenceOf({ model: { topics: { a: { n: 40 } } } }).level === 'low' && L.evidenceOf({ model: { topics: { a: { n: 500 } } }, mocks: [{}, {}, {}, {}, {}] }).level === 'good', 'confidence grows with answers and mocks');
   ok(L.rangeText([104, 118]) === '104–118', 'range text'); }
+// --- Ask a tutor
+{
+  const cases = [["I don't understand what a synonym is", 'idea'], ['I get stuck on how to start', 'steps'], ['I keep getting them wrong', 'mistakes'], ['I am too slow and run out of time', 'time'], ['banana', null], ['', null]];
+  ok(cases.every(([t, n]) => routeText(t) === n), 'Ask a tutor: what a pupil types is matched to the right kind of help');
+  ok(helpFor('idea').kind === 'learn' && helpFor('steps').kind === 'worked' && helpFor('mistakes', { mistake: { label: 'x' } }).kind === 'fix' && helpFor('mistakes').kind === 'guided', 'Ask a tutor: a known mix-up gets a fix; otherwise checking tips and practice with hints');
+  ok(helpFor('time', { p: 0.3 }).kind === 'guided' && helpFor('time', { p: 0.8 }).kind === 'timed', 'Ask a tutor: "too slow" on a shaky topic builds confidence first, timed practice once it is secure');
+  const hs = helpers(); ok(hs.length === 5 && ['maths', 'english', 'vr', 'nvr'].every(s => hs.some(h => h.subject === s)) && hs.some(h => !h.subject), 'Ask a tutor: a tutor for every subject, plus Pip for anything');
+  ok(Object.keys(NEEDS).length === 4, 'Ask a tutor: four kinds of difficulty to choose from');
+  const k = {}; for (let i = 0; i < 60; i++) logHelp(k, { topic: 'x', need: 'idea' }); ok(k.helpLog.length === 50, 'Ask a tutor: the help log keeps the latest 50 requests');
+}
 console.log(`\n${passed} feature checks passed`);

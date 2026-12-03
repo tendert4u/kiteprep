@@ -675,3 +675,21 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .fa-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; }
 @keyframes fa-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 @media (max-width: 560px) { .fa-pie.live svg { width: 190px !important; height: 190px !important; } .fa-cmp .fa-pie svg { width: 90px !important; height: 90px !important; } .fa-cmp { gap: 8px; flex-wrap: nowrap; } .fa-cmp .fa-card { padding: 10px 12px; } .fa-ops { flex-direction: column; gap: 8px; } .fa-op { width: 48px; height: 48px; font-size: 1.4rem; } .fa-eq { padding: 14px; gap: 10px; } .fa-in input { width: 56px; height: 42px; font-size: 1.2rem; } }
+/* Ask a tutor (assets/js/askhelp.js) */
+.ask { display: flex; flex-direction: column; gap: 12px; }
+.ask-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .ask-voice { font-weight: 700; font-size: .92rem; display: flex; gap: 6px; align-items: center; } .ask-top .btn.ghost { margin-left: auto; }
+.ask-log { display: flex; flex-direction: column; gap: 10px; }
+.ask-msg { display: flex; gap: 10px; align-items: flex-end; max-width: 640px; animation: fa-pop .2s ease; }
+.ask-av { flex: none; width: 52px; height: 62px; } .ask-av svg { width: 100%; height: 100%; }
+.ask-b { background: var(--soft); border-radius: 18px 18px 18px 4px; padding: 10px 14px; } .ask-b b { font-family: var(--display); font-weight: 600; font-size: .9rem; color: var(--brand); } .ask-b p { margin: 2px 0 0; } .ask-b ul { margin: 6px 0; padding-left: 1.2em; }
+.ask-msg.me { align-self: flex-end; } .ask-msg.me .ask-b { background: var(--brand); color: #fff; border-radius: 18px 18px 4px 18px; }
+.ask-q { display: block; margin-top: 8px; padding: 10px 12px; background: var(--card); border-radius: 12px; font-weight: 700; }
+.ask-act { border-top: 2px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.ask-ch { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-tutors { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.ask-tcard { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 2px solid var(--line); background: var(--card); border-radius: 16px; padding: 10px 8px; cursor: pointer; font: inherit; color: inherit; }
+.ask-tcard:hover, .ask-tcard:focus-visible { border-color: var(--sc, var(--brand)); background: var(--soft); } .ask-tcard svg { width: 72px; height: 86px; } .ask-tcard small { color: var(--muted); font-weight: 700; }
+.ask-sel { display: flex; flex-direction: column; gap: 4px; font-weight: 700; max-width: 360px; } .ask-sel select, .ask-own textarea { font: inherit; padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+.ask-own { display: flex; flex-direction: column; gap: 6px; max-width: 520px; } .ask-own label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; } .ask-own p { margin: 0; } .ask-own .btn { align-self: flex-start; }
+.ask-link { margin: 10px 0 0; font-weight: 700; }
+.ask-pass { margin-top: 8px; background: var(--card); border-radius: 12px; padding: 8px 12px; max-height: 260px; overflow: auto; } .ask-pass summary { font-weight: 800; cursor: pointer; } .ask-pass p { margin: 6px 0; font-size: .95rem; }

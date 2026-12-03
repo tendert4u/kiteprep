@@ -9,6 +9,7 @@ import * as H from './houses.js';
 import * as R from './report.js';
 import { homeworkDetailHTML } from './kid.js';
 import { parentBoards } from './boards.js';
+import { CREW } from './crew.js';
 import * as T from './trial.js';
 import { parentReading } from './reading.js';
 import { mtcParentHTML } from './mtc.js';
@@ -171,6 +172,7 @@ function insights(T, c, pr) {
       <h3>⚠️ Weaknesses</h3>${weaknesses.length ? `<ul class="prio">${weaknesses.map(t => `<li class="s-${t.subject}"><span class="sdot"></span><div><b>${t.title}</b><p>${st.L.stage(c, t.id).label} · mastery ${Math.round(m(t.id).p * 100)}%</p></div><button class="btn sm" data-sethw="${t.id}">Set homework</button></li>`).join('')}</ul>` : '<p class="muted">No weak topics found so far.</p>'}</section>
   </div>
   ${levelCard(c)}
+${helpCard(c)}
   <section class="card"><h3>🧩 Knowledge gaps: what ${esc(c.name)} doesn't understand yet</h3><p class="muted sm">Pinpointed to the individual skill. "Root cause" means an earlier topic needs fixing first, and KitePrep teaches that one before the topic that depends on it.</p>
     ${gaps.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Topic</th><th>Skill</th><th class="num">Mastery</th><th class="num">Answered</th><th>Root cause</th><th></th></tr></thead><tbody>${gaps.map(g => `<tr class="s-${g.subject}"><td><span class="sdot"></span> ${TOPICS[g.topic].title}</td><td>${g.name ? esc(g.name) : '<span class="muted">whole topic</span>'}</td><td class="num">${bar(g.p * 100)} ${Math.round(g.p * 100)}%</td><td class="num">${g.n}</td><td>${g.root ? `Needs <b>${TOPICS[g.root].title}</b> first` : '—'}</td><td><button class="btn sm" data-sethw="${g.root || g.topic}">Set homework</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No knowledge gaps detected in practised topics. 🎉</p>'}</section>
   <div class="ins-grid">
@@ -476,4 +478,13 @@ export function checkout(o, f) {
     // Real deployments: POST to /api/checkout which creates a Stripe Checkout Session (see server/server.js).
     st.subscribe(f, { ...o, method: { type: v, label } }); m.close(); toast('✅ Payment confirmed — thank you!', 'gold'); go('#/parent/billing');
   };
+}
+
+/* "Ask a tutor" requests from the last 30 days, so a parent sees what their child said they found hard. */
+const HELP_NEED = { idea: "didn't get the idea", steps: 'got stuck on the steps', mistakes: 'kept making mistakes', time: 'ran out of time', other: 'wrote their own message' };
+const HELP_GOT = { learn: 'watched the lesson again', worked: 'went through a worked example step by step', fix: 'fixed a mix-up', guided: 'practised with hints', timed: 'did timed practice' };
+function helpCard(c) {
+  const since = Date.now() - 30 * 864e5; const l = (c.helpLog || []).filter(h => h.t >= since && TOPICS[h.topic]).slice(-8).reverse();
+  if (!l.length) return '';
+  return `<section class="card"><h3>🙋 Asked a tutor for help</h3><p class="muted sm">${esc(c.name)} asked for help ${l.length === 1 ? 'once' : `${l.length} times`} in the last 30 days. A quick chat about these topics can help.</p><ul class="prio">${l.map(h => `<li class="s-${TOPICS[h.topic].subject}"><span class="sdot"></span><div><b>${esc(TOPICS[h.topic].title)}</b><p>${new Date(h.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · asked ${esc(CREW[h.tutor]?.name || 'Pip')}: ${HELP_NEED[h.need] || HELP_NEED.other}${h.text ? `: “${esc(h.text)}”` : ''}, then ${HELP_GOT[h.help] || 'got help'}</p></div></li>`).join('')}</ul></section>`;
 }
