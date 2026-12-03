@@ -14,7 +14,7 @@
 .feat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; } .fi { font-size: 2rem; display: block; margin-bottom: 6px; }
 .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; } .exam.feat, .plan.feat { border: 2px solid var(--brand); box-shadow: var(--shadow); } .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .syl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; } .syl { border-top: 6px solid var(--sc); display: flex; flex-direction: column; gap: 8px; } .syl .btn { margin-top: auto; align-self: flex-start; }
-.cmp td:first-child { min-width: 220px; font-weight: 700; } .cmp td:nth-child(2) { color: var(--muted); white-space: nowrap; } .cmp td:last-child { min-width: 280px; }
+.cmp td:first-child { min-width: 220px; font-weight: 700; } .cmp td:nth-child(2) { color: var(--muted); } .cmp td:last-child { min-width: 280px; }
 .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; max-width: 760px; } .plan { display: flex; flex-direction: column; gap: 8px; }
 .addon.static { cursor: default; } .paylist { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .paychip { background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; font-weight: 700; font-size: .9rem; }
 .faq details summary { cursor: pointer; font-weight: 800; font-family: var(--display); font-size: 1.08rem; } .faq .card { padding: 14px 18px; }
@@ -93,3 +93,4 @@
 .crew-blurb { color: var(--muted); font-size: .92rem; }
 @media (max-width: 980px) { .crew-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 600px) { .crew-grid { grid-template-columns: repeat(2, 1fr); } .crew-card.crew-host { grid-column: 1 / -1; flex-direction: row; } .crew-host .crew-pic { width: 44%; } .crew-host figcaption { border-top: 0; border-left: 4px solid var(--brand); align-content: center; } }
+@media (max-width: 600px) { .cmp thead { display: none; } .cmp tr, .cmp td { display: block; } .cmp td:first-child, .cmp td:last-child { min-width: 0; } .cmp td:first-child { padding-bottom: 2px; border-bottom: 0; } }

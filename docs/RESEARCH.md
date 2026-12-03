@@ -2,6 +2,8 @@
 
 We read public reviews (Trustpilot, Common Sense Media, Mumsnet, App Store and third-party review blogs) in November 2026 to find what frustrates parents and children. These are individual users' experiences, are often self-selected, and were not independently verified. We used them as design input, not as claims about the companies.
 
+**Not for marketing.** This was a small sample of review pages, some anecdotal. It does not support public claims such as "we read hundreds of reviews" or anything about named competitors, so the home page describes common worries and what KitePrep does, without citing reviews (changed December 2026).
+
 ## What reviewers like (and KitePrep keeps)
 
 | Platform | Praised for | KitePrep equivalent |
