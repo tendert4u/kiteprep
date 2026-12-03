@@ -83,3 +83,13 @@
 .g-card:hover { transform: translateY(-2px); border-color: var(--brand); } .g-card h2 { margin: 0; font-size: 1.2rem; } .g-card p { margin: 0; color: var(--muted); } .g-card span { color: var(--brand); font-weight: 800; margin-top: 6px; }
 .g-schools { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; } .g-school { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--card); } .g-school h3 { margin: 0 0 2px; font-size: 1.02rem; line-height: 1.3; } .g-school p { margin: 4px 0; font-size: .93rem; line-height: 1.45; }
 .landing .free-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; } @media (max-width: 860px) { .landing .free-strip { grid-template-columns: 1fr; } }
+/* Meet the tutors: Pip and friends */
+.crew-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 18px; }
+.crew-card { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+.crew-card .crew-pic { display: block; width: 100%; height: auto; background: color-mix(in srgb, var(--sc, var(--brand)) 12%, var(--card)); padding: 14px 14px 0; box-sizing: border-box; }
+.crew-card figcaption { display: grid; gap: 2px; padding: 12px 14px 16px; border-top: 4px solid var(--sc, var(--brand)); }
+.crew-card b { font-family: var(--display); font-size: 1.25rem; }
+.crew-role { font-weight: 800; font-size: .85rem; color: var(--sc, var(--brand)); }
+.crew-blurb { color: var(--muted); font-size: .92rem; }
+@media (max-width: 980px) { .crew-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 600px) { .crew-grid { grid-template-columns: repeat(2, 1fr); } .crew-card.crew-host { grid-column: 1 / -1; flex-direction: row; } .crew-host .crew-pic { width: 44%; } .crew-host figcaption { border-top: 0; border-left: 4px solid var(--brand); align-content: center; } }

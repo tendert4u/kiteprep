@@ -9,7 +9,7 @@
     "test": "node tests/generators.test.js && node tests/content.test.js && node tests/library.test.js && node tests/freetools.test.js && node tests/diagrams.test.js && node tests/learner.test.js && node tests/whiteboard.test.js && node tests/trial.test.js && node tests/features.test.js && node --no-warnings tests/api.test.js",
     "stripe:setup": "node --no-warnings scripts/stripe-setup.js",
     "backup": "node --no-warnings scripts/backup.js",
-    "pages": "node scripts/build-pages.mjs",
+    "pages": "node scripts/build-pages.mjs && node scripts/build-crew.mjs",
     "ai-check": "node --no-warnings scripts/ai-check.mjs"
   },
   "engines": {

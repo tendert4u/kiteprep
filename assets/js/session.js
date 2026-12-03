@@ -10,7 +10,7 @@ import { esc, strip, shuffle } from './util.js';
 import { TOPICS, question } from './data/syllabus.js';
 import { recordAnswer, persist, aiHint, serverMode, serverInfo } from './store.js';
 import { stage, expectedLevel, minLevel, LEVELS } from './learner.js';
-import { fixVideo, playVideo, confetti } from './tutor.js';
+import { fixVideo, playVideo, confetti, tutorName } from './tutor.js';
 import { toast, showCert, ask, tip } from './ui.js';
 import { sessionStat } from './explain.js';
 import { NVR_DEFS } from './gen/nvr.js';
@@ -144,13 +144,13 @@ export function runSession(root, opts) {
         ${showMethod ? `${methodHTML(q)}` : `<details><summary>See the method</summary>${methodHTML(q)}</details>`}</div></div><div class="cta"><button class="btn primary" data-next>${idx + 1 < plan.length ? 'Next question →' : 'See results'}</button></div></div>`
       : `<div class="feedback no"><div class="fb-h"><span class="fb-ico">!</span><div><b>Not quite. Let's learn from it.</b><p>The correct answer is <b>${q.pics ? '' : esc(strip(q.answer))}</b>${q.pics ? `<span class="inline-fig">${q.answer}</span>` : ''}.</p>${mis ? `<p class="misbox">💡 <b>Common mix-up:</b> ${esc(mis.misconception)}</p>` : ''}</div></div>
         <p class="eyebrow">Written explanation</p>${methodHTML(q)}
-        <div class="cta"><button class="btn video" data-video>▶ Watch Pip explain it (animated)</button><button class="btn primary" data-next>${idx + 1 < plan.length ? 'Next question →' : 'See results'}</button></div></div>`;
+        <div class="cta"><button class="btn video" data-video>▶ Watch ${tutorName(TOPICS[q.topic])} explain it (animated)</button><button class="btn primary" data-next>${idx + 1 < plan.length ? 'Next question →' : 'See results'}</button></div></div>`;
     if (ok) confetti(fb, 18);
     const lu = events.find(e => e.levelUp); if (lu) toast(`🎒 ${TOPICS[q.topic].title}: now working at <b>${LEVELS[lu.levelUp].name}</b>!`, 'gold');
     if (up) toast(`📈 ${TOPICS[q.topic].title}: you're now <b>${up.stageUp.kid}</b>!`, 'gold');
     events.forEach(e => { if (e.badge) toast(`${e.badge.icon} New badge: <b>${e.badge.name}</b>!`, 'gold'); if (e.cert) setTimeout(() => showCert(e.cert), 400); });
     fb.querySelector('[data-next]').onclick = () => { idx++; next(); }; fb.querySelector('[data-next]').focus();
-    const v = fb.querySelector('[data-video]'); if (v) v.onclick = () => playVideo(fixVideo(TOPICS[q.topic], q, given), { title: `Pip explains: ${TOPICS[q.topic].title}` });
+    const v = fb.querySelector('[data-video]'); if (v) v.onclick = () => playVideo(fixVideo(TOPICS[q.topic], q, given), { title: `${tutorName(TOPICS[q.topic])} explains: ${TOPICS[q.topic].title}` });
     const coinEl = root.querySelector('.tbox.coin'); if (coinEl) coinEl.textContent = '🪙 ' + child.coins;
   }
   function finish() {
@@ -182,9 +182,9 @@ export function renderResults(root, res, { child, onBack, extra = '', title = nu
     ${wrong.length && res.mode !== 'diagnostic' ? `<div class="card"><h3>Let's review ${wrong.length} question${wrong.length > 1 ? 's' : ''}</h3><p class="muted">Read the written explanation, or watch Pip's animated walkthrough for each one.</p>
       <div class="review">${wrong.map((a, i) => `<details class="rv s-${TOPICS[a.q.topic].subject}"><summary><span class="stag s-${TOPICS[a.q.topic].subject}">${TOPICS[a.q.topic].title}</span> ${esc(strip(a.q.prompt).slice(0, 90))}${strip(a.q.prompt).length > 90 ? '…' : ''}</summary>
         <div class="rv-b"><div class="prompt sm-prompt">${a.q.prompt}</div>${a.q.visual || ''}<p>Your answer: ${a.q.pics ? (a.given ? `<span class="inline-fig">${a.given}</span>` : '—') : `<s>${esc(strip(a.given || '—'))}</s>`} · Correct: ${a.q.pics ? `<span class="inline-fig">${a.q.answer}</span>` : `<b>${esc(strip(a.q.answer))}</b>`}</p>
-        ${a.q.mis && a.q.mis[a.given] ? `<p class="misbox">💡 <b>Common mix-up:</b> ${esc(a.q.mis[a.given])}</p>` : ''}${methodHTML(a.q)}<button class="btn video sm" data-vid="${i}">▶ Watch Pip explain</button></div></details>`).join('')}</div></div>` : ''}</div>`;
+        ${a.q.mis && a.q.mis[a.given] ? `<p class="misbox">💡 <b>Common mix-up:</b> ${esc(a.q.mis[a.given])}</p>` : ''}${methodHTML(a.q)}<button class="btn video sm" data-vid="${i}">▶ Watch ${tutorName(TOPICS[a.q.topic])} explain</button></div></details>`).join('')}</div></div>` : ''}</div>`;
   if (pct >= 70) confetti(root.querySelector('.panel'), 70);
   root.querySelector('[data-back]').onclick = onBack;
   const nx = root.querySelector('[data-nextstep]'); if (nx) nx.onclick = next.go;
-  root.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => { const a = wrong[+b.dataset.vid]; playVideo(fixVideo(TOPICS[a.q.topic], a.q, a.given), { title: `Pip explains: ${TOPICS[a.q.topic].title}` }); });
+  root.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => { const a = wrong[+b.dataset.vid]; playVideo(fixVideo(TOPICS[a.q.topic], a.q, a.given), { title: `${tutorName(TOPICS[a.q.topic])} explains: ${TOPICS[a.q.topic].title}` }); });
 }

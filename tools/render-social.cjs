@@ -7,7 +7,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 2600, height: 1500 } });
   await p.route('http://studywise.local/**', r => { const f = path.join(ROOT, new URL(r.request().url()).pathname); if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' }); });
   await p.goto('http://studywise.local/tools/social-assets.html'); await p.waitForFunction(() => window.__ready); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
-  const files = { profile: 'profile-1080.png', youtube: 'youtube-banner-2560x1440.png', x: 'x-header-1500x500.png', facebook: 'facebook-cover-1640x624.png', linkedin: 'linkedin-cover-1128x191.png', post: 'instagram-post-1080x1350.png' };
+  const files = { profile: 'profile-1080.png', youtube: 'youtube-banner-2560x1440.png', x: 'x-header-1500x500.png', facebook: 'facebook-cover-1640x624.png', linkedin: 'linkedin-cover-1128x191.png', post: 'instagram-post-1080x1350.png', crew: 'pip-and-friends-1200x630.png' };
   for (const [id, name] of Object.entries(files)) { await (await p.$('#' + id)).screenshot({ path: path.join(OUT, name) }); console.log('wrote assets/social/' + name); }
   await b.close();
 })();

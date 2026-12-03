@@ -8,7 +8,7 @@ import * as api from './api.js';
 import { toast, go, ask, $, date, rel } from './ui.js';
 import { isCorrect, hintsFor, methodHTML } from './session.js';
 import { renderDiagram } from './diagrams.js';
-import { fixVideo, playVideo, confetti } from './tutor.js';
+import { fixVideo, playVideo, confetti, tutorName } from './tutor.js';
 import { mountWhiteboard } from './whiteboard/board.js';
 import { createDoc } from './whiteboard/model.js';
 import { localStorageAdapter, serverStorageAdapter } from './whiteboard/storage.js';
@@ -77,7 +77,7 @@ export async function kidChallenge(root, c, nav, topicId) {
   const q = takePending(topicId) || challengeQuestion(c, topicId); if (!q) return go(`#/kid/topic/${topicId}`);
   const S = boardStorage(); const t0 = Date.now(); let attempts = 0, recorded = false, hintsSeen = 0, lastOut = null;
   root.innerHTML = `${nav}<p class="crumb"><a class="link" href="#/kid/topic/${topicId}">← ${esc(t.title)}</a></p>
-    <section class="card chal-q s-${t.subject}"><p class="eyebrow">✏️ Your turn! Pip's challenge · ${esc(t.title)}</p><div class="prompt">${q.prompt}</div>${qPicture(q)}
+    <section class="card chal-q s-${t.subject}"><p class="eyebrow">✏️ Your turn! ${tutorName(t)}'s challenge · ${esc(t.title)}</p><div class="prompt">${q.prompt}</div>${qPicture(q)}
       <p class="muted sm">Show your working on the whiteboard: draw, split shapes, write each step. Then type your answer and press <b>Check my working</b>. Pip will give you a hint, never the answer.</p></section>
     <div class="chal"><div data-wb><p class="muted">Getting your whiteboard ready…</p></div>
       <aside class="chal-side"><section class="card"><h3>My answer</h3>
@@ -127,7 +127,7 @@ export async function kidChallenge(root, c, nav, topicId) {
     if (correct) confetti(res.querySelector('.chal-res'), 50);
     const rc = $('[data-recheck]', res); if (rc) rc.onclick = () => check($('[data-tr]', res).value.trim() || null);
     const ag = $('[data-again]', res); if (ag) ag.onclick = () => { leaveBoard(); setPendingChallenge(topicId, challengeQuestion(c, topicId)); kidChallenge(root, c, nav, topicId); };
-    const me = $('[data-method]', res); if (me) me.onclick = () => { me.parentElement.outerHTML = `<div>${methodHTML(q)}<div class="cta"><button class="btn video sm" data-fixvid>▶ Watch Pip explain it</button></div></div>`; const fv = $('[data-fixvid]', res); if (fv) fv.onclick = () => playVideo(fixVideo(t, q, answer() || null, lastOut?.misconceptions?.[0]?.label || null), { title: `Pip explains: ${t.title}` }); };
+    const me = $('[data-method]', res); if (me) me.onclick = () => { me.parentElement.outerHTML = `<div>${methodHTML(q)}<div class="cta"><button class="btn video sm" data-fixvid>▶ Watch ${tutorName(t)} explain it</button></div></div>`; const fv = $('[data-fixvid]', res); if (fv) fv.onclick = () => playVideo(fixVideo(t, q, answer() || null, lastOut?.misconceptions?.[0]?.label || null), { title: `${tutorName(t)} explains: ${t.title}` }); };
   }
   btn.onclick = () => check();
 }
