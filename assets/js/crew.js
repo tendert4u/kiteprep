@@ -59,8 +59,8 @@ const ears = c => `<ellipse cx="59" cy="106" rx="7.5" ry="10.5" fill="${c.skin}"
 function hairBack(c) {
   switch (c.style) {
     case 'puffs': return [16, 184].map(x => { const cx = x === 16 ? 62 : 138; return `<g fill="${c.hair}"><circle cx="${cx}" cy="52" r="19"/>${[0, 60, 120, 180, 240, 300].map(a => `<circle cx="${(cx + 17 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(52 + 17 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="7"/>`).join('')}</g><circle cx="${cx - 5}" cy="46" r="6" fill="${c.hairHi}" opacity=".7"/><ellipse cx="${cx + (x === 16 ? 12 : -12)}" cy="66" rx="5" ry="3.4" fill="${c.tie}" transform="rotate(${x === 16 ? 40 : -40} ${cx + (x === 16 ? 12 : -12)} 66)"/>`; }).join('') + `<path d="M57 104C53 68 74 50 100 50C126 50 147 68 143 104Z" fill="${c.hair}"/>` + ears(c);
-    case 'hijab': return `<path d="M50 108C46 62 72 38 100 38C128 38 154 62 150 108C150 144 138 162 122 172H78C62 162 50 144 50 108Z" fill="${c.hair}"/><path d="M128 50C144 64 150 86 148 112C146 140 136 158 122 170C134 150 140 128 139 104C138 82 134 64 128 50Z" fill="${c.hairHi}" opacity=".55"/>`;
-    case 'long': return `<path d="M52 108C46 62 72 40 100 40C130 40 154 62 148 108C152 132 150 152 144 170H56C50 152 48 132 52 108Z" fill="${c.hair}"/><path d="M140 112C146 132 146 152 142 168H132C138 150 140 130 140 112Z" fill="${c.hairHi}" opacity=".5"/>`;
+    case 'hijab': return `<path d="M50 108C46 62 72 38 100 38C128 38 154 62 150 108C150 144 138 162 122 172H78C62 162 50 144 50 108Z" fill="${c.hair}"/>`;
+    case 'long': return `<path d="M52 108C46 62 72 40 100 40C130 40 154 62 148 108C152 132 150 152 144 170H56C50 152 48 132 52 108Z" fill="${c.hair}"/>`;
     default: return `<path d="M56 106C50 64 72 40 101 40C131 40 152 62 145 106Z" fill="${c.hair}"/>` + ears(c);
   }
 }
@@ -77,13 +77,12 @@ function hairFront(c) {
 /** The SVG for one tutor. kite: fly the KitePrep kite from the raised hand. */
 export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
   const c = CREW[id] || CREW.pip; const [top, topSh, topIn] = c.top;
-  const lash = c.she ? `<path d="M90.5 98.6l2.6-2.2M122.6 99.6l2.6-1.6" stroke="#1A1210" stroke-width="1.8" stroke-linecap="round"/>` : '';
+  const lash = c.she ? `<path d="M77.4 99.6l-2.6-1.6M122.6 99.6l2.6-1.6" stroke="#1A1210" stroke-width="1.8" stroke-linecap="round"/>` : '';
   const glasses = c.glasses ? `<g fill="none" stroke="#1E2433" stroke-width="2.4"><rect x="73" y="95" width="22" height="18" rx="7" fill="#fff" fill-opacity=".14"/><rect x="105" y="95" width="22" height="18" rx="7" fill="#fff" fill-opacity=".14"/><path d="M95 102Q100 99 105 102M73 101L62 99M127 101L138 99" stroke-linecap="round"/></g>` : '';
   const freckles = c.freckles ? `<g fill="#B8714C" opacity=".55"><circle cx="69" cy="116" r=".9"/><circle cx="73" cy="114.6" r=".9"/><circle cx="76" cy="117" r=".9"/><circle cx="124" cy="117" r=".9"/><circle cx="127" cy="114.6" r=".9"/><circle cx="131" cy="116" r=".9"/></g>` : '';
   return `<svg class="pip tutor-${id} ${cls}${kite ? ' with-kite' : ''}" viewBox="${kite ? '0 -64 270 304' : '0 0 200 240'}" aria-hidden="true">${kite ? KITE : ''}
 <g class="pip-body">
  <path d="M30 240C31 204 50 182 84 172L100 176L116 172C150 182 169 204 170 240Z" fill="${top}"/>
- <path d="M150 190C162 204 169 220 170 240H140C146 222 148 204 150 190Z" fill="${topSh}"/>
  <path d="M64 180C66 160 82 152 100 156C118 152 134 160 136 180C124 196 76 196 64 180Z" fill="${topSh}"/>
  <path d="M76 178C80 166 90 162 100 164C110 162 120 166 124 178C112 188 88 188 76 178Z" fill="${topIn}"/>
  <path d="M86 174C90 182 110 182 114 174V168H86Z" fill="#000" opacity=".22"/>
@@ -98,22 +97,22 @@ export function tutorSVG(id = 'pip', cls = '', { kite = false } = {}) {
  <path d="M178 124C182 130 182 138 177 143" fill="none" stroke="${c.shade}" stroke-width="2" stroke-linecap="round" opacity=".7"/>
 </g>
 <g class="pip-headg">
- <path d="M90 140V168Q100 174 110 168V140Z" fill="${c.skin}"/>
- <path d="M90 150Q100 160 110 150V160Q100 167 90 160Z" fill="${c.shade}" opacity=".45"/>
  <g transform="translate(0 7)">
  ${hairBack(c)}
+ <path d="M90 133V161Q100 167 110 161V133Z" fill="${c.skin}"/>
+ <path d="M90 143Q100 153 110 143V153Q100 160 90 153Z" fill="${c.shade}" opacity=".45"/>
  <path d="${FACE}" fill="${c.skin}"/>
- <path d="M129 70C139 82 142 102 137 121C131 138 117 147 100 147C120 140 133 124 134 103C135 91 133 80 129 70Z" fill="${c.shade}" opacity=".45"/>
+ <path d="M74 136C82 144 91 147 100 147C109 147 118 144 126 136C118 141 109 143 100 143C91 143 82 141 74 136Z" fill="${c.shade}" opacity=".35"/>
  ${hairFront(c)}
  <path d="M75 92Q83 87 91 90M109 90Q117 87 125 92" fill="none" stroke="${c.brow}" stroke-width="3.2" stroke-linecap="round"/>
  <g class="pip-eyes">
   <ellipse cx="84" cy="104" rx="6.2" ry="7.4" fill="${c.iris}"/><ellipse cx="116" cy="104" rx="6.2" ry="7.4" fill="${c.iris}"/>
-  <ellipse cx="84" cy="105" rx="3.4" ry="4" fill="#1A1210"/><ellipse cx="116" cy="105" rx="3.4" ry="4" fill="#1A1210"/>
-  <circle cx="86.4" cy="101.4" r="2.3" fill="#fff"/><circle cx="118.4" cy="101.4" r="2.3" fill="#fff"/><circle cx="81.8" cy="107.6" r="1" fill="#fff"/><circle cx="113.8" cy="107.6" r="1" fill="#fff"/>
+  <ellipse cx="84" cy="104.4" rx="3.4" ry="4" fill="#1A1210"/><ellipse cx="116" cy="104.4" rx="3.4" ry="4" fill="#1A1210"/>
+  <circle cx="85.6" cy="101.6" r="2.1" fill="#fff"/><circle cx="117.6" cy="101.6" r="2.1" fill="#fff"/><circle cx="82.6" cy="107.2" r=".9" fill="#fff"/><circle cx="114.6" cy="107.2" r=".9" fill="#fff"/>
   <path d="M77 100Q84 94 91 99M109 99Q116 94 123 100" fill="none" stroke="#1A1210" stroke-width="2.2" stroke-linecap="round"/>${lash}
  </g>
  ${glasses}
- <path d="M97 115Q100 119 103.5 115.5" fill="none" stroke="${c.line}" stroke-width="2" stroke-linecap="round"/>
+ <path d="M97 116Q100 119 103 116" fill="none" stroke="${c.line}" stroke-width="2" stroke-linecap="round"/>
  <ellipse cx="72" cy="120" rx="8" ry="5" fill="#FF7A7A" opacity="${c.skin < '#C' ? '.16' : '.26'}"/><ellipse cx="128" cy="120" rx="8" ry="5" fill="#FF7A7A" opacity="${c.skin < '#C' ? '.16' : '.26'}"/>
  ${freckles}
  <g class="pip-mouth"><path d="M88 124Q100 140 112 124Q100 128 88 124Z" fill="#7E2433"/><path d="M94 132Q100 137 106 132Q100 129 94 132Z" fill="#F07A86"/><path d="M90 124.8Q100 127.6 110 124.8L109.2 127Q100 129.6 90.8 127Z" fill="#fff"/></g>
