@@ -5,6 +5,7 @@ import * as FC from '../assets/js/freecheck.js';
 import { WORDS, wordsFor, bandForYear } from '../assets/js/data/words.js';
 import { GAMES, related, similar, wordOfDay, dueCards, review, BOX_DAYS } from '../assets/js/vocab.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
+import { makeQuestion, TYPES, LEVELS } from '../assets/js/fractions.js';
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
@@ -78,6 +79,20 @@ const deck = dueCards(L, b2, now); ok(deck.length === 10 && deck[0].word === L[1
 for (const f of ['check.html', 'try.html', 'guides/index.html', 'guides/what-is-the-11-plus.html', 'guides/exams.html', 'guides/key-dates.html', 'guides/schools.html', 'guides/sats.html', 'guides/11-plus-by-year.html', 'guides/help-at-home.html']) {
   const h = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
   ok(h.startsWith('<!doctype html>') && /<title>[^<]{10,}<\/title>/.test(h) && /<meta name="description" content="[^"]{40,}"/.test(h) && h.includes('privacy.html') && (h.match(/<h1/g) || []).length === 1, `${f}: complete page with title, description, one heading and legal links`);
+}
+
+// ---- Fraction Arcade: every generated question is well formed and its answer is right
+{
+  const g = (a, b) => b ? g(b, a % b) : a; let bad = [];
+  for (const diff of Object.keys(LEVELS)) for (const type of Object.keys(TYPES)) for (let i = 0; i < 400; i++) {
+    const q = makeQuestion(type, diff), fail = m => bad.push(`${type}/${diff}: ${m} ${JSON.stringify(q)}`);
+    if (type === 'build' && !(q.num >= 1 && q.num <= q.den)) fail('shade count');
+    if (type === 'numberline' && !(q.num >= 1 && q.num < q.den)) fail('point not between 0 and 1');
+    if (type === 'compare') { const a = q.n1 * q.d2, b = q.n2 * q.d1; if (q.answer !== (a === b ? '=' : a > b ? '>' : '<') || q.n1 < 1 || q.n2 < 1 || q.n1 >= q.d1 || q.n2 >= q.d2) fail('compare'); }
+    if (type === 'equivalent') { const right = q.options.filter(o => o.n * q.td === q.tn * o.d); if (q.options.length !== 4 || right.length !== 1 || !right[0].correct || new Set(q.options.map(o => o.n + '/' + o.d)).size !== 4) fail('options'); }
+    if (type === 'addsub') { const v = q.op === '+' ? q.n1 / q.d1 + q.n2 / q.d2 : q.n1 / q.d1 - q.n2 / q.d2; if (Math.abs(v - q.an / q.ad) > 1e-9 || q.an <= 0 || g(q.an, q.ad) !== 1 || (q.op === '+' && v > 1 + 1e-9)) fail('sum'); if (diff === 'easy' && q.d1 !== q.d2) fail('easy should share a denominator'); }
+  }
+  ok(!bad.length, 'Fraction Arcade: 6,000 generated questions all have one right answer, in lowest terms' + (bad.length ? '\n' + bad.slice(0, 3).join('\n') : ''));
 }
 const links = ['check.html', 'try.html', 'guides/index.html'].flatMap(f => [...readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/href="((?:\.\.\/)?[a-z0-9-/]+\.html)/g)].map(m => [f, m[1]]));
 ok(links.every(([f, h]) => existsSync(new URL((f.startsWith('guides/') ? '../guides/' : '../') + h, import.meta.url))), 'no broken internal links on the new pages');

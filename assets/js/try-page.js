@@ -7,6 +7,7 @@ import { POOLS, START_LEVEL, nextLevel } from './freecheck.js';
 import { askQuestion } from './quiz.js';
 import { lessonVideo, playVideo, voicePicker } from './tutor.js';
 import { mountWords } from './vocab.js';
+import { mountFractions } from './fractions.js';
 import { bandForYear } from './data/words.js';
 import { init, seedDemo } from './store.js';
 
@@ -52,5 +53,8 @@ function words() {
 }
 
 document.addEventListener('click', e => { const d = e.target.closest('[data-try-demo]'); if (d) { e.preventDefault(); init().then(seedDemo).then(() => { location.href = 'app.html#/parent'; }).catch(x => alert(x.message)); } });
-years(); practiceIntro(); lesson(); words();
+/* ---------- Fraction Arcade (not tied to the year: it has its own levels) ---------- */
+function fractions() { mountFractions($('[data-fractions]'), { best: () => ls.get('studywise:try-fractions-best') || 0, setBest: n => ls.set('studywise:try-fractions-best', n) }); }
+
+years(); practiceIntro(); lesson(); words(); fractions();
 if (location.hash) document.querySelector(location.hash)?.scrollIntoView();

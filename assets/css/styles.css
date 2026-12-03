@@ -622,3 +622,56 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .vpick { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; } .vpick label { display: grid; gap: 4px; font-weight: 800; font-size: .9rem; flex: 1 1 200px; }
 .vpick select { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
 .vpick-d { margin-top: 10px; } .vpick-d summary { cursor: pointer; font-weight: 800; color: var(--brand); } .vpick-d[open] summary { margin-bottom: 8px; }
+/* Choice pills (also in landing.css; here so the app has them too) */
+.pill { border: 2px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 800; cursor: pointer; } .pill.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+/* Fraction Arcade (assets/js/fractions.js) */
+.fa { display: flex; flex-direction: column; gap: 14px; --fill: var(--maths); --fill2: var(--vr); }
+.fa-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.fa-stats, .fa-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fa-stat { background: var(--soft); border-radius: 999px; padding: 5px 12px; font-weight: 800; font-size: .92rem; }
+.fa-blitzbtn { background: #E0457B; border-color: transparent; color: #fff; } .fa-blitzbtn:hover:not(:disabled) { background: #C9346A; } .fa-blitzbtn.on { background: var(--bad); }
+.fa-timer { display: flex; align-items: center; gap: 12px; background: var(--soft); border-radius: 12px; padding: 8px 14px; } .fa-timer[hidden] { display: none; }
+.fa-timer b { min-width: 3.2em; color: #C9346A; } .fa-track { flex: 1; height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; } .fa-track i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #E0457B, var(--sun)); border-radius: 999px; transition: width .25s linear; }
+.fa-ctrls { display: flex; flex-direction: column; gap: 0; } .fa-ctrls .pill { padding: 6px 12px; font-size: .9rem; }
+.fa-main { min-height: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 14px 0 4px; border-top: 2px solid var(--line); }
+.fa-prompt { text-align: center; } .fa-prompt[hidden] { display: none; }
+.fa-badge { display: inline-block; font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--brand); background: var(--soft); padding: 4px 10px; border-radius: 999px; margin-bottom: 8px; }
+.fa-ask { font-family: var(--display); font-size: 1.3rem; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.fa-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-family: var(--display); font-weight: 600; line-height: 1.05; margin: 0 4px; }
+.fa-frac span { min-width: 1.2em; text-align: center; padding: 0 6px; } .fa-frac span:first-child { border-bottom: 3px solid currentColor; padding-bottom: 3px; } .fa-frac span:last-child { padding-top: 3px; }
+.fa-lg { font-size: 1.9rem; } .fa-md { font-size: 1.35rem; }
+.fa-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.fa-pie svg { display: block; max-width: 100%; height: auto; overflow: visible; } .fa-slice { fill: var(--card); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; transition: fill .15s; } .fa-slice.on { fill: var(--fill); }
+.fa-pie.live .fa-slice { cursor: pointer; } .fa-pie.live .fa-slice:hover { fill: var(--soft); } .fa-pie.live .fa-slice.on:hover { fill: var(--fill); opacity: .85; }
+.fa-slice:focus { outline: none; } .fa-slice:focus-visible { stroke: var(--brand); stroke-width: 6; } .fa-seg:focus { outline: none; } .fa-seg:focus-visible { box-shadow: inset 0 0 0 3px var(--brand); }
+.fa-bar { display: flex; width: 100%; max-width: 420px; height: 70px; border: 3px solid var(--ink); border-radius: 12px; overflow: hidden; }
+.fa-bar.mini { max-width: 160px; height: 28px; border-width: 2px; border-radius: 7px; }
+.fa-seg { flex: 1; min-width: 6px; border-right: 2px solid var(--ink); background: var(--card); } .fa-seg:last-child { border-right: 0; } .fa-seg.on { background: var(--fill); } .fa-bar.alt .fa-seg.on { background: var(--fill2); }
+.fa-bar.live .fa-seg { cursor: pointer; } .fa-bar.live .fa-seg:hover:not(.on) { background: var(--soft); }
+.fa-count { margin: 0; font-weight: 700; }
+.fa-cmp { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.fa-card, .fa-eq, .fa-nl { background: var(--soft); border-radius: 18px; padding: 14px 22px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.fa-ops { display: flex; gap: 10px; } .fa-op { width: 58px; height: 58px; padding: 0; border-radius: 16px; font-size: 1.6rem; color: var(--brand); }
+.fa-op.right, .fa-choice.right { background: var(--good-bg); border-color: var(--good); color: var(--good); opacity: 1; } .fa-op.wrong, .fa-choice.wrong { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); opacity: 1; }
+.fa-grid { display: grid; grid-template-columns: repeat(2, minmax(110px, 160px)); gap: 12px; justify-content: center; } .fa-choice { border-radius: 16px; padding: 12px; }
+.fa-eq { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 20px 24px; } .fa-term { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fa-sym { font-family: var(--display); font-size: 2rem; font-weight: 600; color: var(--brand); }
+.fa-in { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; } .fa-in i { width: 70px; height: 4px; border-radius: 2px; background: var(--ink); }
+.fa-in input { width: 66px; height: 46px; border: 2.5px solid var(--line); border-radius: 10px; font: 800 1.4rem var(--body); text-align: center; color: var(--ink); background: var(--card); -moz-appearance: textfield; }
+.fa-in input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); }
+.fa-in input::-webkit-inner-spin-button, .fa-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.fa-nl { width: 100%; max-width: 600px; } .fa-nl svg { width: 100%; height: auto; touch-action: none; user-select: none; cursor: pointer; overflow: visible; } .fa-nl svg:focus-visible { outline: 3px solid var(--brand); outline-offset: 4px; border-radius: 8px; } .fa-nl p { margin: 0; }
+.fa-axis { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; } .fa-tk { stroke: var(--muted); stroke-width: 2; } .fa-tk.end { stroke: var(--ink); stroke-width: 3.5; }
+.fa-tl { text-anchor: middle; font: 800 13px var(--body); fill: var(--muted); } .fa-tl.end { font-size: 16px; fill: var(--ink); } .fa-tl.tgt { fill: var(--good); }
+.fa-tdot { fill: var(--good); stroke: var(--card); stroke-width: 2.5; } .fa-pin line { stroke: var(--brand); stroke-width: 3; } .fa-pin circle { fill: var(--brand); stroke: var(--card); stroke-width: 2.5; }
+.fa-pin.right line { stroke: var(--good); } .fa-pin.right circle { fill: var(--good); } .fa-pin.wrong line { stroke: var(--bad); } .fa-pin.wrong circle { fill: var(--bad); }
+.fa-hint { margin: 0; font-size: .92rem; background: var(--warn-bg); border: 1px dashed var(--warn); padding: 8px 14px; border-radius: 10px; text-align: center; } .fa-hint.warn { background: var(--bad-bg); border-color: var(--bad); }
+.fa-fb { display: none; width: 100%; padding: 12px 16px; border-radius: 14px; font-weight: 700; text-align: center; } .fa-fb.show { display: block; animation: fa-pop .2s ease; }
+.fa-fb.ok { background: var(--good-bg); color: var(--good); } .fa-fb.no { background: var(--bad-bg); color: var(--bad); }
+.fa-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.fa-sum { width: 100%; max-width: 460px; background: var(--soft); border-radius: 22px; padding: 24px; text-align: center; display: flex; flex-direction: column; gap: 14px; animation: fa-pop .25s ease; }
+.fa-sum-ic { font-size: 2.4rem; } .fa-sum-g { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; } .fa-sum-g div { background: var(--card); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; }
+.fa-sum-g b { font-family: var(--display); font-size: 1.6rem; color: var(--brand); } .fa-sum-g span { font-size: .78rem; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+.fa-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; }
+@keyframes fa-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@media (max-width: 560px) { .fa-pie.live svg { width: 190px !important; height: 190px !important; } .fa-cmp .fa-pie svg { width: 90px !important; height: 90px !important; } .fa-cmp { gap: 8px; flex-wrap: nowrap; } .fa-cmp .fa-card { padding: 10px 12px; } .fa-ops { flex-direction: column; gap: 8px; } .fa-op { width: 48px; height: 48px; font-size: 1.4rem; } .fa-eq { padding: 14px; gap: 10px; } .fa-in input { width: 56px; height: 42px; font-size: 1.2rem; } }

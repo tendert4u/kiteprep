@@ -11,6 +11,7 @@ import { libraryPage } from './librarypage.js';
 import { kidReading } from './reading.js';
 import { kidTables } from './mtc.js';
 import { mountWords } from './vocab.js';
+import { mountFractions } from './fractions.js';
 import { bandForYear } from './data/words.js';
 import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
 import { forgotPage, resetPage, verifyPage, accountPage } from './account.js';
@@ -89,6 +90,8 @@ async function route() {
       case 'reading': return kidReading(m, kid, kidNav('reading'), c || 'month', d ? decodeURIComponent(d) : null);
       case 'words': { m.innerHTML = `${kidNav('words')}<div class="page-h"><p class="eyebrow">Vocabulary</p><h1>🔤 Word games</h1><p class="muted">Learn new words, then use them. Words are chosen for Year ${kid.year}, and you can try harder ones too. You earn a coin for every word you get right.</p></div><section class="card" data-vb></section>`;
         kid.words ||= {}; return mountWords(m.querySelector('[data-vb]'), { band: bandForYear(kid.year), bandPicker: true, boxes: () => kid.words, save: () => st.persist(), earn: (n, why) => { st.earn(kid, n, `Word games: ${why}`); st.persist(); toast(`🪙 +${n} coin${n > 1 ? 's' : ''}`, 'gold'); } }); }
+      case 'fractions': { m.innerHTML = `${kidNav('fractions')}<div class="page-h"><p class="eyebrow">Maths game</p><h1>🍕 Fraction Arcade</h1><p class="muted">Build, compare, match, add and place fractions. Pick a game and a level, or try the 60-second blitz. You earn a coin for every right answer.</p></div><section class="card" data-fa></section>`;
+        return mountFractions(m.querySelector('[data-fa]'), { best: () => kid.fractionBest || 0, setBest: n => { kid.fractionBest = n; st.persist(); }, earn: (n, why) => { st.earn(kid, n, why); st.persist(); toast(`🪙 +${n} coin`, 'gold'); } }); }
       case 'tables': return kidTables(m, kid, kidNav('tables'), c || null);
       default: return kidHome(m, kid);
     }
