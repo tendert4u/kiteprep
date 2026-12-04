@@ -18,6 +18,7 @@ import { adminMetrics } from '../assets/js/admin.js';
 import { validateQuestion } from '../assets/js/library.js';
 import { resultFromSummary, nextSteps } from '../assets/js/freecheck.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
+import { paperSubject, isFreePaper, paperFileName, PAPER_COUNT } from '../assets/js/papers.js';
 import { SUBTOPICS } from '../assets/js/data/skills.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
@@ -25,7 +26,7 @@ const scrypt = promisify(_scrypt);
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DAY = 864e5, SESSION_DAYS = 30;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
-const STATIC_DENY = /^\/(server|scripts|tests|tools|data|node_modules|\.git|docs)(\/|$)|\/\.|package(-lock)?\.json$/;
+const STATIC_DENY = /^\/(server|scripts|tests|tools|data|node_modules|papers|\.git|docs)(\/|$)|\/\.|package(-lock)?\.json$/;
 const DEMO_EMAIL = 'demo@studywise.app';
 const id = (p = '') => p + randomBytes(9).toString('base64url');
 const sha = s => createHash('sha256').update(s).digest('hex');
@@ -392,6 +393,24 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     },
     'POST /api/logout': (req, res) => { const m = (req.headers.cookie || '').match(/sw_session=([A-Za-z0-9_-]+)/); if (m) D.q('DELETE FROM sessions WHERE token_hash = ?').run(sha(m[1])); send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) }); },
     'POST /api/verify-password': async req => { const u = need(req); const b = await json(req); if (!(await checkPassword(String(b.password || ''), u.password_hash))) bad('That password isn\'t right.', 401); return { ok: true }; },
+    // Practice papers (PDF). Paper 1 of each subject is free for anyone; the rest need a signed-in family with a live
+    // trial or plan. Files live outside the public folders (papers/ is blocked from static serving) and only come through here.
+    'GET /api/papers/:subject/:file': async (req, res, [key, file]) => {
+      const s = paperSubject(key), m = /^(\d{2})(-answers)?$/.exec(file || ''); const no = m ? +m[1] : 0;
+      if (!s || !m || no < 1 || no > PAPER_COUNT) bad('Not found', 404);
+      if (!isFreePaper(no)) {
+        const u = auth(req); const go = to => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store' }); res.end(); };
+        if (!u) return go('/app.html#/login');
+        const f = fam(u); const now = Date.now();
+        const live = f.is_demo || ['active', 'cancelling', 'past_due'].includes(f.plan_status) || (f.plan_status === 'trial' && f.trial_ends > now);
+        if (!live) return go('/app.html#/parent/billing');
+      }
+      const name = paperFileName(s, no, !!m[2]); let data;
+      try { data = await readFile(join(ROOT, 'papers', s.key, name)); } catch { bad('That paper is not available yet.', 404); }
+      res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': data.length, 'Content-Disposition': `inline; filename="${name}"`,
+        'Cache-Control': isFreePaper(no) ? 'public, max-age=86400' : 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+      res.end(data);
+    },
     'GET /api/me': req => me(need(req)),
     /* ---------- account: verify email, reset/change password, export, delete ---------- */
     'POST /api/email/verify': async req => { const b = await json(req); throttle(req.socket.remoteAddress, 'verify'); const u = useToken(b.token, 'verify'); D.q('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?').run(Date.now(), u.id); return { ok: true, email: u.email }; },

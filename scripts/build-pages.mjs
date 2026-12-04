@@ -2,6 +2,7 @@
 // 11+ guides. Exam formats, key dates and schools come from the same data the app uses, so the guides never disagree
 // with it.   Run: npm run pages   (the output is committed so the site works as static files)
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { PAPER_SUBJECTS, paperUrl } from '../assets/js/papers.js';
 import { EXAMS, SUBJECTS, SCHOOLS, SCHOOL_NOTES, SCHOOLS_CHECKED } from '../assets/js/data/exams.js';
 import { KEY_DATES } from '../assets/js/dates.js';
 
@@ -49,7 +50,7 @@ ${body}
 </main>
 <footer class="sitefoot"><div class="wrap sf-grid">
   <div><a class="brand" href="${p}index.html">${LOGO}<span>KitePrep</span></a><p class="slogan-f">11+ ready. SATs ready. Secondary school ready.</p><p class="muted sm">The online 11+ and SATs school for Years 3–6. Short lessons, adaptive practice and clear reports for parents.</p></div>
-  <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}app.html#/login">Demo family</a></div>
+  <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}try.html#papers">Free practice papers</a><a href="${p}app.html#/login">Demo family</a></div>
   <div><h4>11+ guides</h4>${GUIDES.slice(0, 6).map(([s, t]) => `<a href="${p}guides/${s}.html">${t}</a>`).join('')}</div>
   <div><h4>KitePrep</h4><a href="${p}index.html#pricing">Pricing</a><a href="${p}privacy.html">Privacy policy</a><a href="${p}terms.html">Terms and refunds</a><a href="mailto:hello@kiteprep.co.uk">Contact us</a></div>
 </div><p class="wrap muted sm sf-legal">© ${new Date().getFullYear()} KitePrep. Exam information is checked regularly, but formats and dates change: always confirm with the school or local authority.</p></footer>
@@ -171,6 +172,9 @@ writeFileSync(`${ROOT}try.html`, page({ title: 'Try KitePrep free: 11+ practice,
   <section class="card tool-card" id="lesson"><div class="tc-h"><div><h2>A lesson from Pip</h2><p class="muted">Short animated lessons teach each topic before practice. Pip reads them aloud (turn your sound on).</p></div></div><div data-lesson></div></section>
   <section class="card tool-card" id="words"><div class="tc-h"><div><h2>Word games</h2><p class="muted">Vocabulary is tested in English and verbal reasoning. These games use words chosen for each year group.</p></div></div><div data-words></div></section>
   <section class="card tool-card" id="fractions"><div class="tc-h"><div><h2>Fraction Arcade</h2><p class="muted">Fractions come up in every 11+ maths paper. Shade, compare, match, add and place them on a number line, at three levels, or race the 60-second blitz.</p></div></div><div data-fractions></div></section>
+  <section class="card tool-card" id="papers"><div class="tc-h"><div><h2>Free 11+ practice papers</h2><p class="muted">A full timed paper in each subject to download and print, with a separate answer booklet. Papers 2 to 10 for every subject come with a KitePrep plan or free trial.</p></div></div>
+    <div class="scrollx"><table class="ptable"><tbody>${PAPER_SUBJECTS.map(s => `<tr><td><b>${s.icon} ${s.name}: Paper 1</b><br><small class="muted">${s.time} · ${s.format}</small></td><td style="text-align:right;white-space:nowrap"><a class="btn sm" href="${paperUrl(s.key, 1)}" target="_blank" rel="noopener">Questions (PDF)</a> <a class="btn sm ghost" href="${paperUrl(s.key, 1, true)}" target="_blank" rel="noopener">Answers (PDF)</a></td></tr>`).join('')}</tbody></table></div>
+    <p class="muted small">Original KitePrep papers, not past papers. Not linked to any school or exam board.</p></section>
   <section class="card tool-card" id="parents"><div class="tc-h"><div><h2>The parent dashboard</h2><p class="muted">See a demo family's dashboard: progress by topic, gaps, homework, reports and readiness.</p></div><a class="btn" href="app.html" data-try-demo>Open the demo family</a></div></section>
 </div>` }));
 console.log('Built check.html, try.html and', GUIDES.length + 1, 'guide pages');

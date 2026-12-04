@@ -23,7 +23,7 @@ function gameCoins(kid, key, game, r, cap, reason = game) {
   st.persist();
 }
 import { bandForYear } from './data/words.js';
-import { parentHome, childReport, addChildPage, billing, enterAs } from './parent.js';
+import { parentHome, childReport, addChildPage, billing, enterAs, papersPage } from './parent.js';
 import { forgotPage, resetPage, verifyPage, accountPage } from './account.js';
 
 const app = $('#app');
@@ -115,6 +115,7 @@ async function route() {
   if (a === 'parent' && b === 'child') { await st.loadCohort(st.child(c)); return childReport(m, c, d || 'overview'); }
   if (a === 'parent' && b === 'add') return addChildPage(m);
   if (a === 'parent' && b === 'billing') return billing(m, params);
+  if (a === 'parent' && b === 'papers') return papersPage(m);
   if (a === 'parent' && b === 'account') return accountPage(m);
   if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');

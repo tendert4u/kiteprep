@@ -356,6 +356,21 @@ process.env.ADMIN_EMAILS = 'ann@example.com'; r = await A('GET', '/api/admin/err
   const u = await fetch(BASE + '/api/leads/unsubscribe?t=' + unsub); ok(u.status === 200 && (await u.text()).includes("won't hear from us") && D.q("SELECT tips FROM leads WHERE email = 'pam@example.com'").get().tips === 0, 'one click unsubscribes');
   ok((await P('GET', '/api/admin/leads')).status === 401, 'the list of parents is admin-only');
   r = await A('GET', '/api/admin/leads'); ok(r.status === 200 && r.body.total === 1 && r.body.recent[0].email === 'pam@example.com', 'admins see how many reports were emailed'); }
+/* ---------- practice papers: paper 1 free, papers 2–10 for families with a live trial or plan ---------- */
+{ const get = (path, cookie) => fetch(BASE + path, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : {} });
+  let r = await get('/api/papers/maths/01'); const buf = Buffer.from(await r.arrayBuffer());
+  ok(r.status === 200 && r.headers.get('content-type') === 'application/pdf' && buf.subarray(0, 5).toString() === '%PDF-' && /Paper-01\.pdf/.test(r.headers.get('content-disposition')), 'paper 1 is a free PDF download, no sign-in needed');
+  r = await get('/api/papers/nvr/01-answers'); ok(r.status === 200 && /Answers\.pdf/.test(r.headers.get('content-disposition')), 'paper 1 answer booklet is free too');
+  r = await get('/api/papers/maths/02'); ok(r.status === 303 && r.headers.get('location').endsWith('#/login'), 'paper 2 without signing in → sent to log in');
+  ok((await get('/papers/maths/KitePrep-11plus-Mathematics-Paper-02.pdf')).status === 404, 'the PDFs cannot be fetched directly as static files');
+  for (const bad of ['/api/papers/history/01', '/api/papers/maths/11', '/api/papers/maths/00', '/api/papers/maths/1', '/api/papers/maths/..%2F..%2Fserver%2Fapp.js']) ok((await get(bad)).status === 404, 'unknown paper rejected: ' + bad);
+  const su = await fetch(BASE + '/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studywise': '1' }, body: JSON.stringify({ name: 'Pat Papers', email: 'pat@example.com', password: 'correct-horse' }) });
+  const ck = su.headers.get('set-cookie').split(';')[0];
+  r = await get('/api/papers/english/07-answers', ck); ok(r.status === 200 && r.headers.get('cache-control').includes('no-store'), 'a family on a trial can download papers 2–10 (not cached publicly)');
+  D.q("UPDATE families SET plan_status = 'trial', trial_ends = ? WHERE id = (SELECT family_id FROM users WHERE email = 'pat@example.com')").run(Date.now() - 1000);
+  r = await get('/api/papers/vr/05', ck); ok(r.status === 303 && r.headers.get('location').endsWith('#/parent/billing'), 'trial ended → sent to choose a plan');
+  D.q("UPDATE families SET plan_status = 'active' WHERE id = (SELECT family_id FROM users WHERE email = 'pat@example.com')").run();
+  ok((await get('/api/papers/vr/05', ck)).status === 200, 'an active plan unlocks the papers again'); }
 ok((await A('POST', '/api/logout')).status === 200 && (await A('GET', '/api/me')).status === 401, 'logout ends the session');
 
 console.log(`\n${passed} API checks passed`);

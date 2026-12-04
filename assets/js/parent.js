@@ -15,8 +15,9 @@ import { parentReading } from './reading.js';
 import { mtcParentHTML } from './mtc.js';
 import * as KD from './dates.js';
 import { verifyBanner, bindVerifyBanner } from './account.js';
+import { PAPER_SUBJECTS, PAPER_COUNT, isFreePaper, paperUrl } from './papers.js';
 
-export const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ['account', '⚙️', 'Account'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
+export const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['papers', '📄', 'Practice papers'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ['account', '⚙️', 'Account'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 
 export function parentHome(root) {
   const f = st.family(); const kids = st.kids(); const p = f.plan; const trialLeft = Math.ceil((p.trialEnds - Date.now()) / st.DAYMS);
@@ -487,4 +488,20 @@ function helpCard(c) {
   const since = Date.now() - 30 * 864e5; const l = (c.helpLog || []).filter(h => h.t >= since && TOPICS[h.topic]).slice(-8).reverse();
   if (!l.length) return '';
   return `<section class="card"><h3>🙋 Asked a tutor for help</h3><p class="muted sm">${esc(c.name)} asked for help ${l.length === 1 ? 'once' : `${l.length} times`} in the last 30 days. A quick chat about these topics can help.</p><ul class="prio">${l.map(h => `<li class="s-${TOPICS[h.topic].subject}"><span class="sdot"></span><div><b>${esc(TOPICS[h.topic].title)}</b><p>${new Date(h.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · asked ${esc(CREW[h.tutor]?.name || 'Pip')}: ${HELP_NEED[h.need] || HELP_NEED.other}${h.text ? `: “${esc(h.text)}”` : ''}, then ${HELP_GOT[h.help] || 'got help'}</p></div></li>`).join('')}</ul></section>`;
+}
+
+/** Practice papers: question and answer booklets (PDF) for each subject. Paper 1 is free; the rest need a live trial or plan (checked again by the server). */
+export function papersPage(root) {
+  const f = st.family(), p = f.plan;
+  const live = f.access !== false && (f.demo || ['active', 'cancelling', 'past_due'].includes(p.status) || (p.status === 'trial' && p.trialEnds > Date.now()));
+  const offline = !st.serverMode();
+  const link = (s, no, ans) => `<a class="btn sm${ans ? ' ghost' : ''}" href="${paperUrl(s.key, no, ans)}" target="_blank" rel="noopener" download>${ans ? 'Answers' : 'Questions'}</a>`;
+  root.innerHTML = `${nav('papers')}<div class="page-h"><p class="eyebrow">Download and print</p><h1>📄 11+ practice papers</h1>
+    <p class="muted">Ten full papers for each subject, written by KitePrep in the style of 11+ tests. Each has a question booklet and a separate answer booklet with worked solutions or explanations. Print them on A4, and time your child to get used to exam conditions.</p></div>
+    ${offline ? '<div class="banner"><div>Downloads work on the live KitePrep site. In this preview the links will not open a file.</div></div>' : ''}
+    ${live ? '' : '<div class="banner"><div><b>Paper 1 in each subject is free.</b> Papers 2 to 10 are included with every plan and during the free trial.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>'}
+    ${PAPER_SUBJECTS.map(s => `<section class="card"><h2>${s.icon} ${s.name}</h2><p class="muted">${s.time} · ${s.format}. Answer booklet: ${s.answers.toLowerCase()}.</p>
+      <div class="scrollx"><table class="ptable"><tbody>${Array.from({ length: PAPER_COUNT }, (_, i) => i + 1).map(no => { const open = live || isFreePaper(no);
+        return `<tr><td><b>Paper ${no}</b>${isFreePaper(no) ? ' <span class="chip">Free</span>' : ''}</td><td style="text-align:right">${open ? `${link(s, no, false)} ${link(s, no, true)}` : '<a class="btn sm ghost" href="#/parent/billing" aria-label="Locked: choose a plan to unlock">🔒 Unlock with a plan</a>'}</td></tr>`; }).join('')}</tbody></table></div></section>`).join('')}
+    <p class="muted small">These are original practice papers. They are not past papers and are not linked to any school or exam board. Scores are a guide to strengths and gaps, not a prediction of any exam result.</p>`;
 }
