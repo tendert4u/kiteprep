@@ -6,6 +6,7 @@ import { WRITING_PROMPTS, WRITING_CHECKLIST } from './gen/english.js';
 import * as st from './store.js';
 import { ring, bar, tick, statusChip, speedChip, subjTag, date, rel, toast, showCert, go, ask, tip, $, $$ } from './ui.js';
 import { runSession, renderResults } from './session.js';
+import { runPaper } from './paper.js';
 import { lessonVideo, fixVideo, playVideo, estSeconds, PIP_SVG, tutorSVG, tutorFor, tutorName, say, soundSupported } from './tutor.js';
 import { challengeQuestion, setPendingChallenge } from './boards.js';
 import * as T from './trial.js';
@@ -313,10 +314,10 @@ function bindRows(root, c, ctx = {}) {
 export function kidMocks(root, c, examId) {
   const ids = c.exams.length ? c.exams : ['universal'];
   if (examId) {
-    const ex = EXAMS[examId]; const items = [];
-    ex.mock.forEach(sec => { const tps = SYLLABUS[sec.subject].filter(t => !t.writing && (!sec.topics || sec.topics.includes(t.id))); for (let i = 0; i < sec.n; i++) items.push({ topic: tps[R(0, tps.length - 1)].id, n: 1, section: sec.title || SUBJECTS[sec.subject].name }); });
-    const limit = ex.mock.reduce((t, s) => t + s.mins, 0) * 60;
-    return runSession(root, { child: c, mode: 'mock', title: `${ex.name} mock`, items, limitSec: limit, onExit: () => go('#/kid/mocks'),
+    const ex = EXAMS[examId];
+    // Each section is one page of questions with its own clock, as in the exam's format (paper.js).
+    const sections = ex.mock.map(sec => { const tps = SYLLABUS[sec.subject].filter(t => !t.writing && (!sec.topics || sec.topics.includes(t.id))); return { title: sec.title || SUBJECTS[sec.subject].name, seconds: sec.mins * 60, items: Array.from({ length: sec.n }, () => ({ topic: tps[R(0, tps.length - 1)].id, n: 1 })) }; });
+    return runPaper(root, { child: c, title: `${ex.name} mock`, sections,
       onFinish: res => { const { rec, cert } = st.saveMock(c, { exam: examId, examName: ex.name, correct: res.correct, total: res.total, seconds: res.seconds });
         renderResults(root, res, { child: c, onBack: () => go('#/kid/mocks'), extra: `<div class="mockscore"><div><b>${rec.std}</b><small>${rec.scale === 'sats' ? `Estimated scaled score${rec.std >= 100 ? ' · expected standard ✓' : ''}` : 'Estimated standardised score'}</small></div>${rec.liveCohort ? `<div><b>${rec.cohortPct}<sup>th</sup></b><small>Percentile vs Year ${c.year} ${esc(ex.name)} pupils</small></div>` : `<div><b>${rec.pct}%</b><small>Questions correct</small></div>`}</div><p class="muted sm">${rec.liveCohort ? 'Standardised scores are estimates based on KitePrep pupils\' results on this mock.' : 'Not enough KitePrep pupils have sat this mock yet to compare fairly, so there is no percentile. Until there are, the estimated score assumes a typical average: treat it as a rough guide.'} Each exam sets its own pass mark.</p>` });
         if (cert) setTimeout(() => showCert(cert), 700); else toast('Keep practising — score 50% or more on a mock to earn a certificate.'); } });
