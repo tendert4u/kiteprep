@@ -50,20 +50,20 @@ const GLYPHS = `<path d="M15.6 7.6h3.4M17.3 5.9v3.4" ${W} stroke-width="1.1"/><p
 // A kite on a string, flown from the raised hand ({ kite: true }).
 export const kiteFrom = (hx, hy) => `<g class="pip-kite" style="transform-origin:${hx}px ${hy}px"><path d="M${hx} ${hy}Q${hx + 25} ${Math.round(hy * .45)} 238 0" class="pip-string"/><g transform="translate(196 -56) scale(2)"><g transform="rotate(14 21 15)">${Q.map((d, i) => `<path d="${d}" class="k${i + 1}"/>`).join('')}<path d="M21 2V28.6M9 11H33" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>${GLYPHS}<path d="M21 30C22 33 25 33.4 25.4 36S28 39 30.5 39.6" fill="none" class="pip-ktail"/><path d="M22.9 32.9l1.9-1.4v2.6zM22.9 32.9l-1.6 1.6-.7-2.5z" class="k1"/><path d="M26.6 37.3l1.9-1.4v2.6zM26.6 37.3l-1.6 1.6-.7-2.5z" class="k3"/></g></g></g>`;
 export const KITE = kiteFrom(170, 89);
-// The tutors are the owner's 3D avatar art, cut out by tools/cut-avatars.py and split by tools/avatar-parts.py into
+// The tutors are the owner's 3D avatar art (tools/tutors-hd), placed on a common canvas by tools/fit-avatars.py and split by tools/avatar-parts.py into
 // a body and a waving hand (assets/img/tutors/<id>-body.webp, <id>-hand.webp). They're drawn inside the same 200x240
 // SVG frame the older vector tutors used so every caller keeps working. PARTS (from avatar-parts.py) says where each
 // tutor's eyes are, for the blinking eyelids, where the wrist is, for the hand wave, and where the top of the mouth
 // is: while a tutor talks (.talking), the mouth opens and closes over smooth skin (<id>-jaw.webp, <id>-mouth.webp). blink/wave are
 // [seconds per cycle, start offset] so the tutors never blink or wave in step. HAND is where Pip's kite string starts.
 const PARTS = {
-  pip: { lids: [[65.8, 100.3, 13.2, 11.2], [115.8, 101.2, 13.2, 11.5]], lid: '#DEA36C', wrist: [177.1, 152.5], mouth: [45.24, 51.61], blink: [4.3, 0], wave: [3.6, 0] },
-  amara: { lids: [[67.9, 101.2, 14.1, 11.5], [119.0, 101.5, 14.7, 11.8]], lid: '#A75D2E', wrist: [173.5, 153.6], mouth: [46.58, 52.11], blink: [5.2, -1.7], wave: [4.1, -1.4] },
-  kai: { lids: [[69.0, 101.5, 12.9, 10.6], [118.5, 102.1, 12.9, 11.2]], lid: '#DFA570', wrist: [178.9, 153.1], mouth: [46.58, 52.11], blink: [3.8, -2.9], wave: [3.3, -2.6] },
-  aisha: { lids: [[66.1, 100.6, 13.5, 11.5], [117.3, 101.5, 14.7, 11.8]], lid: '#BD6E37', wrist: [178.9, 153.1], mouth: [45.39, 51.86], blink: [4.7, -0.8], wave: [4.6, -0.6] },
-  rosa: { lids: [[68.5, 101.8, 14.1, 11.5], [120.2, 102.4, 14.1, 11.5]], lid: '#E2A268', wrist: [178.6, 151.3], mouth: [47.17, 52.36], blink: [5.6, -3.6], wave: [3.9, -3.1] },
+  pip: { lids: [[53.7, 98.9, 14.4, 11.8], [103.6, 99.6, 14.2, 11.7]], lid: '#EAB380', wrist: [163.8, 152.2], mouth: [39.36, 50.5], blink: [4.3, 0], wave: [3.6, 0] },
+  amara: { lids: [[63.7, 102.6, 14.8, 12.0], [112.6, 103.0, 14.1, 11.8]], lid: '#C16E40', wrist: [165.0, 155.7], mouth: [44.2, 51.74], blink: [5.2, -1.7], wave: [4.1, -1.4] },
+  kai: { lids: [[53.4, 99.2, 14.4, 12.4], [105.1, 99.8, 14.2, 12.1]], lid: '#EAB688', wrist: [164.6, 154.5], mouth: [39.36, 51.36], blink: [3.8, -2.9], wave: [3.3, -2.6] },
+  aisha: { lids: [[56.4, 92.6, 14.4, 11.8], [105.7, 93.1, 13.9, 11.7]], lid: '#D17F4A', wrist: [164.3, 146.8], mouth: [40.55, 48.14], blink: [4.7, -0.8], wave: [4.6, -0.6] },
+  rosa: { lids: [[60.7, 99.5, 14.5, 12.1], [111.5, 99.8, 14.1, 11.5]], lid: '#EBAC74', wrist: [168.0, 153.3], mouth: [43.08, 51.49], blink: [5.6, -3.6], wave: [3.9, -3.1] },
 };
-const HAND = { pip: [168, 100], amara: [169, 81], kai: [169, 99], aisha: [169, 107], rosa: [169, 101] };
+const HAND = { pip: [168, 125], amara: [173, 129], kai: [171, 126], aisha: [171, 118], rosa: [175, 127] };
 const imgURL = f => {
   const rel = `assets/img/tutors/${f}.webp`;
   try { return typeof location === 'undefined' ? rel : new URL(`../img/tutors/${f}.webp`, import.meta.url).href; } catch { return rel; }
