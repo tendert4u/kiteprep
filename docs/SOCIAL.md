@@ -36,7 +36,10 @@ If it's taken somewhere, use these fallbacks in this order, and keep the same fa
 | File | Use |
 |---|---|
 | `profile-1080.png` | Profile picture on every platform. Pip and the logo stay inside the circle crop. |
-| `youtube-banner-2560x1440.png` | YouTube channel art. The text sits in the safe area shown on phones. |
+| `youtube-banner-2560x1440.png` | YouTube banner. The logo and words sit inside the 1546×423 safe area that phones show; the tutors fill the sides on computers and TVs. |
+| `youtube-profile-800.png` | YouTube profile picture: the kite and the name, readable even as a small circle. |
+| `youtube-watermark-150.png` | YouTube video watermark (see-through background). YouTube Studio → Customisation → Branding. |
+| `youtube-thumbnail-template-1280x720.png` | Example video thumbnail. Change the title, colour and tutor in `tools/social-assets.html` (`#ytthumb`) and re-render. |
 | `facebook-cover-1640x624.png` | Facebook Page cover |
 | `x-header-1500x500.png` | X header |
 | `linkedin-cover-1128x191.png` | LinkedIn company cover |
@@ -51,7 +54,7 @@ If it's taken somewhere, use these fallbacks in this order, and keep the same fa
 - **X (160 characters)**
   `11+ ready. SATs ready. Secondary school ready. The online school for Years 2–6: lessons with Pip and friends, a daily plan and clear reports for parents.`
 - **YouTube (channel description)**
-  `11+ ready. SATs ready. Secondary school ready. KitePrep is an online school for Years 2–6, preparing children for the 11+ and the Year 6 SATs. Pip, our animated tutor, explains maths, English, verbal and non-verbal reasoning in short, step-by-step lessons with diagrams. New videos every week, plus guides for parents on the 11+ in Kent, Buckinghamshire, GL areas, CSSE, Sutton and independent schools. Start a 3-day free trial at [your site].`
+  `11+ ready. SATs ready. Secondary school ready. KitePrep is an online school for Years 2–6, preparing children for the 11+ and KS2 SATs. Pip and friends explain maths, English, verbal and non-verbal reasoning in short, step-by-step lessons. Lessons for Kite Club members are shown in the KitePrep members' area. There are also guides for parents on the 11+ and SATs. Start a 3-day free trial at [your site].`
 - **Facebook (About, 255 characters)**
   `11+ ready. SATs ready. Secondary school ready. KitePrep is the online school for Years 2–6: short lessons with Pip and friends, a daily plan that adapts, homework, mocks and parent reports. Try 3 days free.`
 - **LinkedIn tagline (120 characters)**
@@ -92,3 +95,22 @@ If it's taken somewhere, use these fallbacks in this order, and keep the same fa
 2. In `assets/js/brand.js`, check the account's URL and set `live: true`. It then appears in the website footer and at the bottom of every email.
 3. Add each account to a shared password manager vault, with two named owners.
 4. Post the launch post (`instagram-post-1080x1350.png`), then pin it.
+
+
+## YouTube channel and Kite Club videos
+
+Kite Club lesson videos are kept for members: upload them to the KitePrep channel as **Unlisted** and show them in the members' area (**Videos** in the parent and pupil menus). Children never need to visit YouTube.
+
+**Setting up the channel (done by a person, signed in to the KitePrep Google account):**
+1. youtube.com → profile picture → **Create a channel** → custom name **KitePrep**, handle **@KitePrep** (or a fallback from section 1).
+2. Upload `youtube-profile-800.png` as the picture and `youtube-banner-2560x1440.png` as the banner; add `youtube-watermark-150.png` under Customisation → Branding.
+3. YouTube Studio → Settings → Channel → Advanced: audience **"Yes, set this channel as made for kids"** for lesson channels (turns off comments and personalised ads). Parent guides can be set per video to *Not made for kids*.
+4. Paste the channel description from section 4.
+
+**Adding a video to the members' area:**
+1. Upload it as **Unlisted**, with captions.
+2. Copy the 11-character id from its link (`youtu.be/THIS_PART`).
+3. Put it in `yt` for that entry in `assets/js/data/videos.js` (or add a new entry with playlist, title, school years and length), bump the cache name in `sw.js`, and deploy.
+4. Once the channel exists, set `YT_CHANNEL.url` in the same file.
+
+Entries without an id show as **Coming soon**, and parents see a "Not connected yet" note until every video is published. The videos play in YouTube's privacy-enhanced mode (`youtube-nocookie.com`) only after someone presses Watch; the server's Content-Security-Policy allows frames from that one address. The privacy policy lists YouTube as a provider.

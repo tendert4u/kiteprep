@@ -15,6 +15,7 @@ import { kidTables } from './mtc.js';
 import { mountWords, WORD_COINS, WORD_DAILY_COINS } from './vocab.js';
 import { mountFractions, award, COINS, DAILY_COINS } from './fractions.js';
 import { dayKey } from './learner.js';
+import { videosPage } from './videos.js';
 
 /** Give a game's coins (already limited by capDaily) and tell the pupil; once the day's limit is used up, say so once. */
 function gameCoins(kid, key, game, r, cap, reason = game) {
@@ -23,7 +24,7 @@ function gameCoins(kid, key, game, r, cap, reason = game) {
   st.persist();
 }
 import { bandForYear } from './data/words.js';
-import { parentHome, childReport, addChildPage, billing, enterAs, papersPage } from './parent.js';
+import { parentHome, childReport, addChildPage, billing, enterAs, papersPage, nav as parentNav } from './parent.js';
 import { forgotPage, resetPage, verifyPage, accountPage } from './account.js';
 
 const app = $('#app');
@@ -112,6 +113,7 @@ async function route() {
       case 'fractions': { m.innerHTML = `${kidNav('fractions')}<div class="page-h"><p class="eyebrow">Maths game</p><h1>🍕 Fraction Arcade</h1><p class="muted">Build, compare, match, add and place fractions. Pick a game and a level, or try the 60-second blitz. Each right answer earns coins: ${COINS.easy} on Easy, ${COINS.medium} on Medium, ${COINS.hard} on Hard, up to ${DAILY_COINS} a day.</p></div><section class="card" data-fa></section>`;
         return mountFractions(m.querySelector('[data-fa]'), { best: () => kid.fractionBest || 0, setBest: n => { kid.fractionBest = n; st.persist(); }, earn: diff => gameCoins(kid, 'faCoins', 'Fraction Arcade', award(kid.faCoins ||= {}, dayKey(), diff), DAILY_COINS) }); }
       case 'tables': return kidTables(m, kid, kidNav('tables'), c || null);
+      case 'videos': return videosPage(m, { kid, nav: kidNav('videos') });
       default: return kidHome(m, kid);
     }
   }
@@ -122,6 +124,7 @@ async function route() {
   if (a === 'parent' && b === 'add') return addChildPage(m);
   if (a === 'parent' && b === 'billing') return billing(m, params);
   if (a === 'parent' && b === 'papers') return papersPage(m);
+  if (a === 'parent' && b === 'videos') return videosPage(m, { nav: parentNav('videos') });
   if (a === 'parent' && b === 'account') return accountPage(m);
   if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');

@@ -18,7 +18,7 @@ import { verifyBanner, bindVerifyBanner } from './account.js';
 import { PAPER_SUBJECTS, PAPER_COUNT, isFreePaper, paperUrl } from './papers.js';
 import { ks2Card, mountKs2Reports } from './ks2.js';
 
-export const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['papers', '📄', 'Practice papers'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ['account', '⚙️', 'Account'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
+export const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['papers', '📄', 'Practice papers'], ['videos', '🎬', 'Videos'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ['account', '⚙️', 'Account'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 
 export function parentHome(root) {
   const f = st.family(); const kids = st.kids(); const p = f.plan; const trialLeft = Math.ceil((p.trialEnds - Date.now()) / st.DAYMS);
