@@ -63,6 +63,34 @@ ok(mid.range[0] <= mid.adjusted && mid.range[1] >= mid.adjusted && mid.range[1] 
 ok(mid.plan.days.length === 10 && mid.plan.focus.length >= 1, 'plan focuses on the gaps');
 ok(mid.sections.every(s => s.correct <= s.total && s.attempted >= s.correct), 'section counts are consistent');
 
+// KS2 SATs standard check: separate from the 11+ check, always Year 6, scaled-score ranges on the 80–120 scale
+{ const { numValue } = await import('../assets/js/sats-check.js');
+  for (const [g, v] of [['1 3/4', 1.75], ['7/4', 1.75], ['14/8', 1.75], ['1.75', 1.75], ['−5', -5], ['-5°C', -5], ['£4.90', 4.9], ['12,345', 12345], ['0.347', .347]]) ok(Math.abs(numValue(g) - v) < 1e-9, `SATs answers: "${g}" reads as ${v}`);
+  ok(Number.isNaN(numValue('abc')) && Number.isNaN(numValue('3/0')), 'SATs answers: nonsense is not a number');
+  ok(S.buildAssessment({ subject: 'maths', year: 4, seed: 'x', standard: 'sats' }).year === 6, 'SATs check is always at the Year 6 standard');
+  for (const subject of ['maths', 'english']) { const o = S.overview(subject, 6, 'sats'); const prompts = new Set();
+    for (let seed = 1; seed <= 300; seed++) { const A = S.buildAssessment({ subject, year: 6, seed: 'k' + seed, standard: 'sats' }); prompts.add(A.sections.flatMap(s => s.questions.map(q => q.prompt)).join('|'));
+      if (seed === 1) ok(A.standard === 'sats' && A.total === o.questions && A.seconds === o.seconds && JSON.stringify(S.buildAssessment({ subject, year: 6, seed: 'k1', standard: 'sats' })) === JSON.stringify(A), `SATs ${subject}: matches overview and rebuilds from its seed`);
+      const all = {};
+      for (const s of A.sections) for (const q of s.questions) { all[q.id] = q.answer;
+        ok(S.SKILLS[q.skill] && S.markQuestion(q, q.answer).status === 'correct' && !/NaN|undefined|Infinity/.test(q.prompt + q.answer + q.explain), `SATs ${subject} ${seed} ${q.id}: described skill, answer marks itself correct, clean text`);
+        if (q.kind === 'choice') ok(new Set(q.choices).size === 4 && q.choices.includes(q.answer), `SATs ${q.id}: four distinct choices`);
+        if (q.num && q.answer.includes('/')) { const [w, fr] = q.answer.includes(' ') ? q.answer.split(' ') : ['0', q.answer]; const [n, d] = fr.split('/').map(Number);
+          ok(S.markQuestion(q, `${+w * d + n}/${d}`).status === 'correct' && S.markQuestion(q, `${(+w * d + n) * 2}/${d * 2}`).status === 'correct', `SATs ${q.id}: improper and equivalent fractions accepted`); } }
+      const full = S.analyse({ assessment: A, responses: all, birthMonth: 8 });
+      ok(full.adjustment === 0 && full.sats.every(x => x.lo >= 110 && x.hi <= 120 && x.outcome === 'high'), `SATs ${subject}: full marks is in the high range, with no age adjustment`); }
+    ok(prompts.size >= 250, `SATs ${subject}: new questions each time (${prompts.size} of 300 different)`); }
+  const A = S.buildAssessment({ subject: 'english', year: 6, seed: 'r', standard: 'sats' });
+  const none = S.analyse({ assessment: A, responses: {} });
+  ok(none.sats.length === 2 && none.sats.every(x => x.hi < 100 && x.outcome === 'towards' && x.est === 79), 'SATs: nothing answered is "below 80", working towards');
+  const half = {}; let k = 0; for (const s of A.sections) for (const q of s.questions) if (k++ % 2) half[q.id] = q.answer;
+  const mid = S.analyse({ assessment: A, responses: half });
+  ok(mid.sats.every(x => x.lo < 100 && x.hi >= 100 && x.outcome === 'close'), 'SATs: about half the marks spans 100, the expected standard');
+  ok(mid.sats.find(x => x.key === 'reading').hi - mid.sats.find(x => x.key === 'reading').lo > mid.sats.find(x => x.key === 'gps').hi - mid.sats.find(x => x.key === 'gps').lo, 'SATs: fewer questions give a wider range');
+  ok(/SATs standard/.test(mid.plan.days[9].items[0]) && /over time/.test(mid.plan.recheck), 'SATs: the plan points back to the SATs check and builds the picture over time');
+  const M = S.buildAssessment({ subject: 'maths', year: 6, seed: 'm', standard: 'sats' }); const m = S.analyse({ assessment: M, responses: {} });
+  ok(m.sats.length === 1 && m.sats[0].key === 'maths' && m.sats[0].questions === M.total, 'SATs maths: one estimate from both sections'); }
+
 // spoken timer cues for timed work in the members' area: start, one minute left (once), time's up (once)
 { const said = []; const c = timerCues(600, t => said.push(t)); c.start(); for (let left = 600; left >= 0; left -= 0.5) c.tick(left); c.end(); c.end();
   ok(said.join('|') === [CUE.start, CUE.minute, CUE.end].join('|'), 'timed session: start, one minute left once, time up once');

@@ -3,9 +3,11 @@
 // to the next section by itself. Each section is one page with all its questions, like a test paper. Parents get a report with gaps, strengths, an age-adjusted score and a two-week plan.
 // Anyone can take a check. Reports are saved to the parent's KitePrep account (api/skills/reports): until the parent
 // logs in, a finished report is kept in this browser only, then moved into the account when they log in.
+// A separate KS2 SATs standard check (sats-check.js) gives an estimated scaled-score range, clearly labelled as a snapshot.
 // Only the seed, answers, timings and the parent's notes are stored; the report is rebuilt from them here.
 // Without a KitePrep server (the static preview) reports fall back to this browser, and the page says so.
-import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS } from './skills.js';
+import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS, SATS_YEAR } from './skills.js';
+import { SATS_OUTCOMES, scaledLabel } from './sats-check.js';
 import { tutorSVG, CREW, CREW_ORDER } from './crew.js';
 import { esc } from './util.js';
 import { call, probe } from './api.js';
@@ -71,6 +73,7 @@ function route() {
   const [v, id] = location.hash.slice(1).split('/');
   if (v === 'reports') return reportsView(); if (v === 'guide') return guideView(); if (v === 'report' && id) return reportView(id);
   if (v === 'start' && SUBJECTS[id]) return setupView(id);
+  if (v === 'start' && id?.startsWith('sats-') && SUBJECTS[id.slice(5)]) return setupView(id.slice(5), 'sats');
   return studioView();
 }
 window.addEventListener('hashchange', route);
@@ -81,17 +84,29 @@ const CARD = {
   maths: { blurb: 'Times tables and the four operations.', tiles: ['+', '×', '÷'], cta: 'Explore maths' },
   english: { blurb: 'Reading, spelling and sentence skills.', tiles: ['A', 'b', 'c'], cta: 'Explore English' },
 };
+const SATS_CARD = {
+  maths: { blurb: 'Arithmetic and reasoning, at the end-of-Year-6 standard.', tiles: ['½', '%', '×'], cta: 'Start SATs maths' },
+  english: { blurb: 'Reading, grammar, punctuation and spelling.', tiles: ['¶', '“', 'a'], cta: 'Start SATs English' },
+};
+const isSats = x => (x?.standard || x?.A?.standard) === 'sats';
+const checkName = (subject, standard) => standard === 'sats' ? `KS2 SATs standard: ${SUBJECTS[subject].name}` : `${SUBJECTS[subject].name} check`;
 function studioView() {
   const card = s => { const o = overview(s, prefs.year), c = CARD[s];
     return `<article class="sk-card sk-${s}"><div class="sk-tiles" aria-hidden="true">${c.tiles.map((t, i) => `<span style="--r:${[-8, 4, 10][i]}deg">${t}</span>`).join('')}</div>
       <div class="sk-card-b"><h3>${SUBJECTS[s].name}</h3><p>${c.blurb}</p><p class="sk-meta"><span>${ICON.clock}${mins(o.seconds)}</span><span>${ICON.layers}${o.parts} sections</span></p>
       <a class="btn sk-go" href="#start/${s}">${c.cta}</a></div></article>`; };
+  const satsCard = s => { const o = overview(s, SATS_YEAR, 'sats'), c = SATS_CARD[s];
+    return `<article class="sk-card sk-${s} sk-satscard"><div class="sk-tiles" aria-hidden="true">${c.tiles.map((t, i) => `<span style="--r:${[-8, 4, 10][i]}deg">${t}</span>`).join('')}</div>
+      <div class="sk-card-b"><h3>SATs ${SUBJECTS[s].name.toLowerCase() === 'maths' ? 'maths' : 'English'}</h3><p>${c.blurb}</p><p class="sk-meta"><span>${ICON.clock}${mins(o.seconds)}</span><span>${ICON.layers}${o.parts} sections</span></p>
+      <a class="btn sk-go" href="#start/sats-${s}">${c.cta}</a></div></article>`; };
   const n = acct.reports.length;
   frame('Learning studio', `
     <section class="sk-hero"><div><p class="sk-eyebrow">11+ Foundation Assessment Check</p><h1>Find your starting point.</h1><p>Explore your maths and English skills.</p></div>
       <div class="sk-hero-av" aria-hidden="true"><span class="sk-spark">✦</span>${tutorSVG('kai')}${tutorSVG('amara')}</div></section>
     <div class="sk-row"><h2>Your assessments</h2><div class="sk-seg" role="radiogroup" aria-label="Year group">${[3, 4, 5].map(y => `<button role="radio" aria-checked="${prefs.year === y}" data-year="${y}">Year ${y}</button>`).join('')}</div></div>
     <div class="sk-cards">${card('maths')}${card('english')}</div>
+    <div class="sk-row sk-satsrow"><div><p class="sk-eyebrow">Years 5 and 6 · separate from the 11+ check</p><h2>KS2 SATs standard check</h2><p class="muted">A short check at the end-of-Year-6 standard. The report gives an estimated range on the 80 to 120 SATs scale, where 100 meets the expected standard. It is a snapshot, not a SATs result.</p></div></div>
+    <div class="sk-cards">${satsCard('maths')}${satsCard('english')}</div>
     <section class="sk-strip"><span class="sk-strip-i" aria-hidden="true">${ICON.report}</span><div><h3>Parent reports</h3><p>${n ? `${n} saved ${where()}. See` : 'See'} what clicked, what needs practice and what to try next.</p></div><a class="btn ghost" href="#reports">View reports</a></section>
     ${acct.mode === 'account' ? `<section class="sk-strip sk-club"><span class="sk-strip-i" aria-hidden="true">${ICON.kite}</span><div><h3>Welcome back to the Kite Club</h3><p>Your members’ area has daily lessons, homework, and timed tests with the same spoken start, one-minute and finish cues.</p></div><a class="btn primary" href="app.html">Go to the members’ area</a></section>`
     : `<section class="sk-strip sk-club"><span class="sk-strip-i" aria-hidden="true">${ICON.kite}</span><div><h3>Join the Kite Club</h3><p>Kite Club members get short daily lessons, homework, mock tests with spoken timings, and every report saved in one place. Try it free for 3 days.</p></div><a class="btn primary" href="${loginHref('skills.html', true)}">Join the Kite Club</a></section>`}`, 'studio');
@@ -99,41 +114,43 @@ function studioView() {
 }
 
 /* ---------- set up: who, tutor, cue test ---------- */
-function setupView(subject) {
-  const o = overview(subject, prefs.year);
-  frame(`${SUBJECTS[subject].name} · Starting Year ${prefs.year}`, `
+function setupView(subject, standard) {
+  const sats = standard === 'sats', year = sats ? SATS_YEAR : prefs.year;
+  const o = overview(subject, year, standard);
+  frame(sats ? `KS2 SATs standard · ${SUBJECTS[subject].name}` : `${SUBJECTS[subject].name} · Starting Year ${prefs.year}`, `
     <a class="sk-back" href="#">← Back to the studio</a>
     <div class="sk-setup">
       <section class="card sk-panel"><h2>Before you start</h2>
         <form data-form class="form">
           ${acct.children.length ? `<label>Which child? <select name="child"><option value="">Someone else</option>${acct.children.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></label>` : ''}
           <label>Child’s first name <span class="muted">(optional, shown on the report)</span><input name="name" maxlength="30" autocomplete="off"></label>
-          <label>Birth month <span class="muted">(optional, for the age adjustment)</span><select name="month"><option value="">Prefer not to say</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
+          ${sats ? '' : `<label>Birth month <span class="muted">(optional, for the age adjustment)</span><select name="month"><option value="">Prefer not to say</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>`}
           <fieldset class="sk-tutors"><legend>Choose a tutor</legend>${CREW_ORDER.map(id => `<label><input type="radio" name="tutor" value="${id}"${prefs.tutor === id ? ' checked' : ''}><span>${tutorSVG(id, 'mini')}<b>${CREW[id].name}</b></span></label>`).join('')}</fieldset>
           <div class="sk-cuetest"><button type="button" class="btn ghost" data-test>🔊 Test the spoken cues</button><span class="muted small">${speech ? 'Turn the volume up. Every cue is also shown on screen.' : 'This browser can’t speak, so cues will be shown on screen.'}</span></div>
           <p class="sk-cue" data-cue aria-live="polite"></p>
-          <button class="btn primary big-btn">Start the ${SUBJECTS[subject].name.toLowerCase()} check</button>
+          <button class="btn primary big-btn">Start the ${sats ? 'SATs ' : ''}${SUBJECTS[subject].name === 'English' ? 'English' : SUBJECTS[subject].name.toLowerCase()} check</button>
         </form></section>
       <section class="card sk-panel"><h3>What’s in it</h3><ol class="sk-parts">${o.sections.map(s => `<li><b>${esc(s.title)}</b><span>${s.count} question${s.count > 1 ? 's' : ''} · ${mins(s.seconds)}</span></li>`).join('')}</ol>
         <p class="muted small">${o.questions} questions, about ${Math.ceil(o.seconds / 60)} minutes. Every check has new questions, so it can be taken again to see progress.</p>
-        <h3>Tips for grown-ups</h3><ul class="sk-tips"><li>A quiet place and no help with answers: it’s a snapshot, not a test to pass.</li>${subject === 'maths' ? '<li>Scrap paper and a pencil for working out. No calculator.</li><li>For the times tables, notice whether answers come instantly or are counted on fingers.</li>' : '<li>Headphones help with the spelling part.</li><li>Afterwards, you can add notes on reading aloud and a short writing sample.</li>'}<li>Each section has its own timer. When time is up, the check moves on by itself.</li></ul></section>
+        ${sats ? `<p class="sk-satsnote"><b>About this check:</b> the questions are written by KitePrep at the end-of-Year-6 standard and set out like the KS2 tests${subject === 'maths' ? ' (an arithmetic paper and reasoning papers)' : ' (a reading paper, and grammar, punctuation and spelling papers)'}, but much shorter. The result is an estimated range on the SATs scale, and only a snapshot. Year 5 children can take it too: it shows what to work on before Year 6.</p>` : ''}
+        <h3>Tips for grown-ups</h3><ul class="sk-tips"><li>A quiet place and no help with answers: it’s a snapshot, not a test to pass.</li>${sats ? (subject === 'maths' ? '<li>Scrap paper and a pencil. No calculator: the real KS2 maths tests don’t allow one.</li><li>Fractions can be typed like 3/4 and mixed numbers like 1 3/4.</li>' : '<li>Headphones help with the spelling section.</li><li>Writing is assessed by teachers in Year 6, not in a test, so it isn’t part of this score. You can add a writing sample afterwards.</li>') : subject === 'maths' ? '<li>Scrap paper and a pencil for working out. No calculator.</li><li>For the times tables, notice whether answers come instantly or are counted on fingers.</li>' : '<li>Headphones help with the spelling part.</li><li>Afterwards, you can add notes on reading aloud and a short writing sample.</li>'}<li>Each section has its own timer. When time is up, the check moves on by itself.</li></ul></section>
     </div>`, 'studio');
   const f = view.querySelector('[data-form]');
   f.tutor.forEach?.(r => r.onchange = () => { prefs.tutor = r.value; keep(); });
   view.querySelector('[data-test]').onclick = async () => { for (const t of ['Ready? Start now!', 'One minute left.', 'Time’s up! Let’s move on to the next section.']) { await say(t); await wait(450); } };
   if (f.child) f.child.onchange = () => { const c = acct.children.find(x => x.id === f.child.value); if (c) f.name.value = c.name; };
-  f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); prefs.tutor = d.get('tutor') || prefs.tutor; keep(); startRun({ subject, year: prefs.year, childId: String(d.get('child') || ''), name: String(d.get('name') || '').trim().slice(0, 30), month: +d.get('month') || null }); };
+  f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); prefs.tutor = d.get('tutor') || prefs.tutor; keep(); startRun({ subject, year, standard, childId: String(d.get('child') || ''), name: String(d.get('name') || '').trim().slice(0, 30), month: +d.get('month') || null }); };
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- running the check ---------- */
 function startRun(cfg) {
-  const A = buildAssessment({ subject: cfg.subject, year: cfg.year });
+  const A = buildAssessment({ subject: cfg.subject, year: cfg.year, standard: cfg.standard });
   run = { ...cfg, A, responses: {}, timing: {}, s: 0, q: 0, endAt: 0, timer: null, warned: false, done: false, started: Date.now() };
   history.replaceState(null, '', '#check'); intro(0);
 }
 function stopRun() { if (run) clearInterval(run.timer); if (speech) speechSynthesis.cancel(); run = null; }
-function runFrame(html) { heading.textContent = `${SUBJECTS[run.subject].name} check`; setNav('studio'); view.innerHTML = html; }
+function runFrame(html) { heading.textContent = checkName(run.subject, run.A.standard); setNav('studio'); view.innerHTML = html; }
 async function intro(i) {
   const s = run.A.sections[i]; run.s = i; run.q = 0; run.warned = false; run.live = false; let left = 12;
   runFrame(`<section class="sk-intro"><div class="sk-av big">${tutorSVG(prefs.tutor)}</div>
@@ -185,13 +202,13 @@ function qCard(q, i) {
     <div class="sk-p"><p class="sk-sent">${esc(q.sentence)}</p>${!speech || !prefs.sound ? `<details class="sk-adult"><summary>Sound is off: grown-up, tap to see the word to read aloud</summary><p><b>${esc(q.answer)}</b>: ${esc(q.sentence.replace('______', q.answer))}</p></details>` : ''}</div>
     <input class="sk-box wide-box" data-a="${q.id}" data-spell="${i}" value="${esc(given)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Word ${i + 1}"></div>`;
   return `<label class="sk-qc${isShort(q) ? '' : ' wide'}" data-card>${num}<span class="sk-p">${shown(q.prompt)}</span>
-    <input class="sk-box" data-a="${q.id}" value="${esc(given)}" inputmode="${/remainder|\br\b/.test(q.prompt) ? 'text' : 'numeric'}" autocomplete="off"></label>`;
+    <input class="sk-box" data-a="${q.id}" value="${esc(given)}" inputmode="${/remainder|\br\b/.test(q.prompt) || (q.num && /\/|°C/.test(q.prompt)) ? 'text' : q.num ? 'decimal' : 'numeric'}" autocomplete="off"></label>`;
 }
 function drawSection() {
   const s = run.A.sections[run.s], n = run.A.sections.length, last = run.s === n - 1, kind = s.questions[0].kind;
-  const passage = s.passage ? `<aside class="sk-passage"><h2>📖 ${esc(s.passage.title)} <span class="muted small">(${esc(s.passage.kind)})</span></h2>${s.passage.text.map(p => `<p>${esc(p)}</p>`).join('')}</aside>` : '';
+  const passage = s.passage ? `<aside class="sk-passage"><h2>📖 ${esc(s.passage.title)} <span class="muted small">(${esc(s.passage.kind)})</span></h2>${s.passage.text.map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</aside>` : '';
   runFrame(`<div class="sk-sheetrun${s.passage ? ' with-text' : ''}">
-    <header class="sk-shead"><div class="sk-av sk-ava">${tutorSVG(prefs.tutor, 'mini')}</div><div><p class="sk-eyebrow">Year ${run.A.year} / ${esc(SUBJECTS[run.subject].name)}</p><h2>Section ${run.s + 1} of ${n}</h2></div>
+    <header class="sk-shead"><div class="sk-av sk-ava">${tutorSVG(prefs.tutor, 'mini')}</div><div><p class="sk-eyebrow">${isSats(run) ? 'KS2 SATs standard' : `Year ${run.A.year}`} / ${esc(SUBJECTS[run.subject].name)}</p><h2>Section ${run.s + 1} of ${n}</h2></div>
       <div class="sk-ctrl"><button type="button" class="btn ghost" data-pause>⏸ Pause</button><button type="button" class="btn ghost" data-end>End</button></div><div class="sk-clock" role="timer" aria-label="Time left"><b data-clock>--:--</b></div></header>
     <div class="sk-prog" aria-hidden="true"><i style="width:${((run.s + 1) / n) * 100}%"></i></div>
     <p class="sk-cue" data-cue aria-live="assertive"></p>
@@ -253,14 +270,14 @@ function finished() {
       <fieldset><legend>Reading aloud: ask your child to read the first paragraph of “${esc(run.A.sections[0].passage.title)}” aloud. Tick anything you noticed.</legend>
         ${[['skipped', 'Skipped or changed some words'], ['paused', 'Paused often or sounded out many words'], ['corrected', 'Noticed and corrected their own mistakes'], ['expression', 'Read smoothly, with expression']].map(([k, t]) => `<label class="chk"><input type="checkbox" name="read" value="${k}"> ${t}</label>`).join('')}</fieldset>
       <label>Writing sample: ask your child to write a short paragraph (5 to 8 sentences) about <b>${run.A.year === 4 ? 'the best day out they have ever had' : 'a place they would love to explore, and why'}</b>, untimed. Type or paste it here, or skip.<textarea name="writing" rows="5" maxlength="3000"></textarea></label>
-      <fieldset><legend>In the writing, did your child…</legend>${[['capitals', 'use capital letters and full stops correctly'], ['order', 'put ideas in a sensible order'], ['spelling', 'spell most common words correctly'], ['joining', 'join ideas with words like because, when or although'], ...(run.A.year === 5 ? [['speech', 'punctuate any speech correctly']] : [])].map(([k, t]) => `<label class="chk"><input type="checkbox" name="wr" value="${k}"> ${t}</label>`).join('')}</fieldset>`
+      <fieldset><legend>In the writing, did your child…</legend>${[['capitals', 'use capital letters and full stops correctly'], ['order', 'put ideas in a sensible order'], ['spelling', 'spell most common words correctly'], ['joining', 'join ideas with words like because, when or although'], ...(run.A.year >= 5 ? [['speech', 'punctuate any speech correctly']] : [])].map(([k, t]) => `<label class="chk"><input type="checkbox" name="wr" value="${k}"> ${t}</label>`).join('')}</fieldset>`
     : `<fieldset><legend>During the times tables, did you notice your child…</legend>${[['fingers', 'counting on fingers or writing working for simple facts'], ['rushed', 'rushing and making quick slips'], ['worried', 'seeming worried by the timer']].map(([k, t]) => `<label class="chk"><input type="checkbox" name="obs" value="${k}"> ${t}</label>`).join('')}</fieldset>`}
       <button class="btn primary big-btn">See the report</button></form></section>`);
   say(`All done${run.name ? `, ${run.name}` : ''}! Brilliant effort. Please hand over to your grown-up for the results.`);
   const f = view.querySelector('[data-adult]');
   f.onsubmit = e => { e.preventDefault(); const d = new FormData(f);
     const adult = eng ? { read: d.getAll('read'), writing: String(d.get('writing') || '').slice(0, 3000), wr: d.getAll('wr') } : { obs: d.getAll('obs') };
-    const rec = { id: Date.now().toString(36), at: Date.now(), childId: run.childId || undefined, name: run.name, tutor: prefs.tutor, subject: run.A.subject, year: run.A.year, seed: run.A.seed, birthMonth: run.month, responses: run.responses, timing: run.timing, adult };
+    const rec = { id: Date.now().toString(36), at: Date.now(), childId: run.childId || undefined, name: run.name, tutor: prefs.tutor, subject: run.A.subject, year: run.A.year, seed: run.A.seed, ...(isSats(run) ? { standard: 'sats' } : {}), birthMonth: run.month, responses: run.responses, timing: run.timing, adult };
     const btn = f.querySelector('button.big-btn'); btn.disabled = true; btn.textContent = 'Saving the report…';
     saveReport(rec).then(saved => { run = null; go(`#report/${saved.id}`); }); }
 }
@@ -274,12 +291,12 @@ async function saveReport(rec) {
 }
 
 /* ---------- reports ---------- */
-const rebuild = rec => analyse({ assessment: buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed }), responses: rec.responses, timing: rec.timing, birthMonth: rec.birthMonth, adult: rec.adult });
+const rebuild = rec => analyse({ assessment: buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed, standard: rec.standard }), responses: rec.responses, timing: rec.timing, birthMonth: rec.birthMonth, adult: rec.adult });
 function reportsView() {
-  const all = acct.reports;
+  const all = sortReports();
   frame('Parent reports', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent reports</h1><p class="muted">${acct.mode === 'preview' ? '<b>Preview:</b> there is no KitePrep server here, so completed checks are kept in this browser only. On the live site they are saved to the parent’s account.' : acct.mode === 'account' ? 'Completed checks are saved to your KitePrep account, so you can open them on any device.' : 'Finished checks are kept in this browser until you log in. Log in to save them to your account.'}</p>
     ${acct.mode === 'signedout' || acct.mode === 'error' ? saveCard(all.length ? 'Save these reports to your account' : 'Log in to see your saved reports', all.length ? 'The reports below are only in this browser for now. Log in, or join the Kite Club for free, and they’ll be saved to your account so you can open them on any device.' : 'Reports are saved to your parent account. Log in to see them.') : ''}
-    ${all.length ? `<div class="sk-list">${all.map(r => { let a; try { a = rebuild(r); } catch { return ''; } return `<article class="card sk-item"><div><h3>${esc(r.name || 'Your child')} · ${SUBJECTS[r.subject].name}, starting Year ${r.year}</h3><p class="muted">${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · ${a.correct} of ${a.total} correct</p></div><span class="sk-band b-${a.band.key}">${a.band.name}</span>${unsaved(r) ? '<span class="sk-unsaved">Not saved yet</span>' : ''}<div class="sk-item-a"><a class="btn primary sm" href="#report/${r.id}">Open</a><button class="btn ghost sm" data-del="${r.id}">Delete</button></div></article>`; }).join('')}</div>`
+    ${all.length ? `<div class="sk-list">${all.map(r => { let a; try { a = rebuild(r); } catch { return ''; } return `<article class="card sk-item"><div><h3>${esc(r.name || 'Your child')} · ${a.sats ? `KS2 SATs standard check: ${SUBJECTS[r.subject].name}` : `${SUBJECTS[r.subject].name}, starting Year ${r.year}`}</h3><p class="muted">${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · ${a.correct} of ${a.total} correct${a.sats ? ` · estimated ${a.sats.map(x => `${x.key === 'gps' ? 'GPS' : x.name} ${rangeText(x)}`).join(', ')}` : ''}</p></div>${a.sats ? '<span class="sk-band b-good">Snapshot</span>' : `<span class="sk-band b-${a.band.key}">${a.band.name}</span>`}${unsaved(r) ? '<span class="sk-unsaved">Not saved yet</span>' : ''}<div class="sk-item-a"><a class="btn primary sm" href="#report/${r.id}">Open</a><button class="btn ghost sm" data-del="${r.id}">Delete</button></div></article>`; }).join('')}</div>`
     : `<section class="card sk-panel"><h2>Your first report</h2><p>Complete a maths or English check to see the skill breakdown, answers and a two-week plan here.</p><a class="btn primary" href="#">Choose an assessment</a></section>`}`, 'reports');
   view.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     const rid = b.dataset.del, remote = acct.mode === 'account' && rid.startsWith('sr_');
@@ -298,15 +315,15 @@ function reportView(id) {
   const skillRow = k => `<li><span>${esc(k.name)}</span><span class="sk-mini"><i style="width:${k.pct}%"></i></span><b>${k.correct}/${k.total}</b></li>`;
   frame('Parent report', `
     <div class="sk-rep">
-    <div class="sk-rep-h"><div class="sk-av">${tutorSVG(rec.tutor || 'pip', 'mini')}</div><div><p class="sk-eyebrow">Foundation skills report</p><h1 class="sk-h1">${who}: ${subj}, starting Year ${a.year}</h1><p class="muted">${new Date(rec.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
-      <div class="sk-rep-a no-print"><button class="btn primary" data-print>Print / save as PDF</button><a class="btn ghost" href="#start/${a.subject}">New ${subj === 'English' ? subj : subj.toLowerCase()} check</a></div></div>
+    <div class="sk-rep-h"><div class="sk-av">${tutorSVG(rec.tutor || 'pip', 'mini')}</div><div><p class="sk-eyebrow">${a.sats ? 'KS2 SATs standard check' : 'Foundation skills report'}</p><h1 class="sk-h1">${who}: ${subj}, ${a.sats ? 'KS2 SATs standard' : `starting Year ${a.year}`}</h1><p class="muted">${new Date(rec.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+      <div class="sk-rep-a no-print"><button class="btn primary" data-print>Print / save as PDF</button><a class="btn ghost" href="#start/${a.sats ? 'sats-' : ''}${a.subject}">New ${a.sats ? 'SATs ' : ''}${subj === 'English' ? subj : subj.toLowerCase()} check</a></div></div>
 
     ${Object.values(rec.timing || {}).some(x => x?.ended) ? '<section class="card sk-panel sk-ended"><h2>⏹ This check was ended early</h2><p>Only the questions reached before it was stopped show what your child can do. Questions that weren’t reached are marked “not reached”, so the overall score will be lower than for a full check. For a fair picture, take a new check when there’s time to finish it.</p></section>' : ''}
     ${unsaved(rec) ? saveCard('Save this report', 'This report is only in this browser at the moment. Log in, or join the Kite Club for free, to save it to your account so you can open it on any device and compare it with later checks.') : ''}
-    <section class="card sk-score"><div class="sk-big"><span>Adjusted score</span><b>${a.adjusted}%</b><span class="sk-band b-${a.band.key}">${a.band.name}</span><span class="muted small">Likely range ${a.range[0]}–${a.range[1]}%</span></div>
+    ${a.sats ? satsBlock(rec, a, who) : `<section class="card sk-score"><div class="sk-big"><span>Adjusted score</span><b>${a.adjusted}%</b><span class="sk-band b-${a.band.key}">${a.band.name}</span><span class="muted small">Likely range ${a.range[0]}–${a.range[1]}%</span></div>
       <div class="sk-score-t"><p><b>${a.correct} of ${a.total}</b> correct (raw score ${a.raw}%). ${a.birthMonth ? `Born in ${MONTHS[a.birthMonth - 1]}: ${a.adjustment > 0 ? `+${a.adjustment}` : a.adjustment} points for age, so the adjusted score is ${a.adjusted}%.` : 'No birth month given, so no age adjustment was made.'}</p>
         <div class="sk-scale" aria-hidden="true">${[...BANDS].reverse().map((b, i, arr) => `<span class="b-${b.key}" style="flex:${(arr[i + 1]?.min ?? 100) - b.min}"><em>${b.name}</em><small>${b.min}${arr[i + 1] ? `–${arr[i + 1].min - 1}` : '+'}%</small></span>`).join('')}<i style="left:${pos}%"></i></div>
-        <p>${a.band.text}</p></div></section>
+        <p>${a.band.text}</p></div></section>`}
 
     <section class="card sk-panel"><h2>Section by section</h2><div class="scrollx"><table class="ptable sk-sec"><thead><tr><th>Section</th><th>Score</th><th>Accuracy when answered</th><th>Time</th></tr></thead><tbody>${a.sections.map(s => `<tr><td>${esc(s.title)}</td><td><span class="sk-mini"><i style="width:${s.pct}%"></i></span> ${s.correct}/${s.total}</td><td>${s.attempted ? `${s.accuracy}% of ${s.attempted}` : 'none answered'}</td><td>${s.timedOut ? `Ran out of time${s.blank ? ` (${s.blank} not reached)` : ''}` : `Finished in ${clock(s.used)} of ${clock(s.seconds)}`}</td></tr>`).join('')}</tbody></table></div></section>
 
@@ -317,19 +334,41 @@ function reportView(id) {
     </div>
 
     ${a.insights.length || rec.adult ? `<section class="card sk-panel"><h2>What we noticed</h2><ul class="sk-notes">${a.insights.map(t => `<li>${t}</li>`).join('')}${[...(rec.adult?.obs || []), ...(rec.adult?.read || [])].map(k => `<li>${esc(ADULT[k] || '')}</li>`).join('')}</ul>
-      ${rec.adult?.writing ? `<h3>Writing sample</h3><blockquote class="sk-writing">${esc(rec.adult.writing).replace(/\n/g, '<br>')}</blockquote><p class="small">${rec.adult.wr?.length ? `Ticked: ${rec.adult.wr.map(k => ({ capitals: 'capital letters and full stops', order: 'ideas in order', spelling: 'common words spelled correctly', joining: 'ideas joined with conjunctions', speech: 'speech punctuated' }[k])).join(', ')}.` : 'Nothing ticked yet: read it together and look for capital letters, full stops and the order of ideas.'} ${(rec.adult.wr?.length || 0) < (a.year === 5 ? 3 : 2) ? 'Writing is worth regular short practice: one good paragraph a week, checked together.' : 'A good foundation for longer writing.'}</p>` : ''}</section>` : ''}
+      ${rec.adult?.writing ? `<h3>Writing sample</h3><blockquote class="sk-writing">${esc(rec.adult.writing).replace(/\n/g, '<br>')}</blockquote><p class="small">${rec.adult.wr?.length ? `Ticked: ${rec.adult.wr.map(k => ({ capitals: 'capital letters and full stops', order: 'ideas in order', spelling: 'common words spelled correctly', joining: 'ideas joined with conjunctions', speech: 'speech punctuated' }[k])).join(', ')}.` : 'Nothing ticked yet: read it together and look for capital letters, full stops and the order of ideas.'} ${(rec.adult.wr?.length || 0) < (a.year >= 5 ? 3 : 2) ? 'Writing is worth regular short practice: one good paragraph a week, checked together.' : 'A good foundation for longer writing.'}</p>` : ''}</section>` : ''}
 
     <section class="card sk-panel"><h2>Next steps: a two-week plan</h2><p>About 15 minutes a day, five days a week, focusing on: <b>${a.plan.focus.map(k => esc(SKILLS[k].name)).join(', ')}</b>.</p>
       <div class="sk-plan">${[1, 2].map(w => `<div><h3>Week ${w}</h3><ol>${a.plan.days.filter(d => d.week === w).map(d => `<li><b>Day ${d.day}: ${esc(d.title)}</b><ul>${d.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>`).join('')}</ol></div>`).join('')}</div>
       <p class="muted small">${esc(a.plan.recheck)} Children who want more can use KitePrep’s <a href="try.html">free practice</a> and <a href="try.html#papers">practice papers</a>.</p></section>
 
     <section class="card sk-panel"><h2>Every answer</h2>${run_answers(a, rec)}</section>
-    <p class="muted small sk-fine">This check is a guide to strengths and gaps at the start of Year ${a.year}, written by KitePrep. It is not a standardised test and does not predict an 11+ result: children who strengthen their core skills can improve a great deal. The score bands are KitePrep’s own guide, and the age adjustment is a simple allowance for birth month. Mark scheme: blank answers count as not correct; spellings must be exact.</p>
+    <p class="muted small sk-fine">${a.sats ? `This KS2 SATs standard check was written by KitePrep. It is not an official test and is not linked to the Standards and Testing Agency. The scaled-score range is an estimate from a short check, using published conversion tables from past years; it is not a SATs result and does not predict one. Writing is assessed by teachers and is not included. Mark scheme: blank answers count as not correct; spellings must be exact; fractions are accepted in any equivalent form.` : `This check is a guide to strengths and gaps at the start of Year ${a.year}, written by KitePrep. It is not a standardised test and does not predict an 11+ result: children who strengthen their core skills can improve a great deal. The score bands are KitePrep’s own guide, and the age adjustment is a simple allowance for birth month. Mark scheme: blank answers count as not correct; spellings must be exact.`}</p>
     </div>`, 'reports');
   view.querySelector('[data-print]').onclick = () => { view.querySelectorAll('details').forEach(d => d.open = true); window.print(); };
 }
+/* ---------- KS2 SATs standard: estimated scaled scores, always shown as a snapshot ---------- */
+const rangeText = x => x.lo === x.hi ? scaledLabel(x.lo) : x.hi < 80 ? 'below 80' : `${scaledLabel(x.lo)} to ${scaledLabel(x.hi)}`;
+const scalePos = v => ((Math.max(79.5, Math.min(120, v)) - 79.5) / 40.5) * 100;
+function satsBlock(rec, a, who) {
+  const mine = acct.reports.filter(r => isSats(r) && r.subject === rec.subject && (rec.childId ? r.childId === rec.childId : !r.childId && (r.name || '') === (rec.name || ''))).sort((x, y) => x.at - y.at);
+  const hist = mine.map(r => { try { return { r, s: rebuild(r).sats }; } catch { return null; } }).filter(Boolean);
+  const area = x => { const o = SATS_OUTCOMES[x.outcome], lo = scalePos(x.lo), hi = scalePos(x.hi);
+    return `<div class="sk-sats"><div class="sk-sats-h"><h3>${esc(x.name)}</h3><span class="sk-band b-${o.colour === 'warn' ? 'building' : o.colour === 'brand' ? 'good' : 'secure'}">${o.name}</span></div>
+      <p class="sk-sats-n">Likely range <b>${rangeText(x)}</b> <span class="muted">· best single estimate ${scaledLabel(x.est)}</span></p>
+      <div class="sk-sscale" role="img" aria-label="Likely range ${rangeText(x)} on the SATs scale from 80 to 120. 100 meets the expected standard."><span class="sk-sr" style="left:${lo}%;width:${Math.max(1.5, hi - lo)}%"></span><span class="sk-se" style="left:${scalePos(x.est)}%"></span><span class="sk-sm" style="left:${scalePos(100)}%"></span><span class="sk-sm hi" style="left:${scalePos(110)}%"></span></div>
+      <div class="sk-sscale-l" aria-hidden="true"><span style="left:0">80</span><span style="left:${scalePos(100)}%">100 · expected standard</span><span style="left:${scalePos(110)}%">110</span><span style="left:100%">120</span></div>
+      <p>${o.text}</p><p class="muted small">From ${x.questions} questions (${x.sections.map(esc).join(' and ')}): ${x.pct}% of the marks, with each section weighted as in the real tests.${x.ended ? ' This check was ended early, so the estimate is lower than it would be for a finished check.' : ''}</p></div>`; };
+  return `<section class="card sk-panel sk-snapshot"><h2>📸 A snapshot, not a final level</h2>
+      <p><b>This is just a snapshot from a short assessment.</b> The information from this check is not enough to make a definite conclusion about ${who}’s actual level. It will be developed over time: as more checks are taken, there will be enough information to determine their level with more confidence.</p>
+      <p class="muted small">The real KS2 tests are taken in May of Year 6 and are much longer (maths is three papers, reading is one hour). One short check can be affected by a good or bad day, by which questions came up, and by timing.</p></section>
+    <section class="card sk-panel"><h2>Estimated SATs scaled scores</h2><p class="muted">KS2 results are reported as scaled scores from 80 to 120. A score of 100 or more meets the expected standard. Because this check is short, we show a likely range, not a single score.</p>${a.sats.map(area).join('')}
+      <details class="sk-how"><summary>How the estimate works</summary><p>Each section is weighted by the marks it carries in the real tests (maths: arithmetic 40 and reasoning 70 of 110 marks; grammar, punctuation and spelling: grammar and punctuation 50 and spelling 20 of 70; reading: 50). The weighted percentage is converted to the SATs scale using the average of the Standards and Testing Agency’s published scaled score conversion tables for 2024, 2025 and 2026. In those years, meeting the expected standard (100) needed 25 to 28 of 50 reading marks, 34 or 35 of 70 grammar, punctuation and spelling marks, and 54 to 58 of 110 maths marks. The tables change every year to keep the standard the same when tests differ in difficulty. The range is about one margin of error either side of the estimate, and is wider when there are fewer questions.</p>
+      <p class="small">Read more: <a href="https://www.gov.uk/guidance/understanding-scaled-scores-at-key-stage-2" target="_blank" rel="noopener">Understanding scaled scores at key stage 2 (GOV.UK)</a>.</p></details></section>
+    <section class="card sk-panel"><h2>Building the picture over time</h2>${hist.length > 1 ? `<p>${hist.length} SATs ${SUBJECTS[rec.subject].name === 'English' ? 'English' : 'maths'} checks are saved for ${who}. ${hist.length >= 3 ? 'Look at the pattern across them rather than any single result.' : 'A third check, a few weeks from now, will make the pattern clearer.'}</p>
+      <div class="scrollx"><table class="ptable"><thead><tr><th>Date</th>${hist[0].s.map(x => `<th>${esc(x.name)}</th>`).join('')}</tr></thead><tbody>${hist.map(h => `<tr${h.r.id === rec.id ? ' class="sk-this"' : ''}><td>${new Date(h.r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}${h.r.id === rec.id ? ' (this check)' : ''}</td>${h.s.map(x => `<td>${rangeText(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      : `<p>This is the first SATs ${SUBJECTS[rec.subject].name === 'English' ? 'English' : 'maths'} check saved for ${who}. Each new check, a few weeks apart, adds more information. Over several checks, the pattern gives a much more reliable picture of their level than any one result.</p>`}</section>`;
+}
 function run_answers(a, rec) {
-  const A = buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed });
+  const A = buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed, standard: rec.standard });
   return A.sections.map(s => { const m = s.questions.map(q => a.marked[q.id]); const c = m.filter(x => x.status === 'correct').length;
     return `<details class="sk-ans"><summary><b>${esc(s.title)}</b> <span class="muted">${c} of ${s.questions.length} correct</span></summary><ol>${s.questions.map(q => { const r = a.marked[q.id];
       return `<li class="st-${r.status}"><span class="sk-st">${r.status === 'correct' ? '✔' : r.status === 'blank' ? '–' : '✖'}</span><div><p>${esc(q.kind === 'spell' ? `Spell: “${q.sentence}”` : q.prompt).replace(/\n/g, '<br>')}</p><p class="small"><b>Answer given:</b> ${r.given ? esc(r.given) : '<i>left blank</i>'}${r.status !== 'correct' ? ` · <b>Correct answer:</b> ${esc(q.answer)}` : ''}</p>${r.status !== 'correct' ? `<p class="small muted">${esc(q.explain)}</p>` : ''}</div></li>`; }).join('')}</ol></details>`; }).join('');
@@ -344,6 +383,8 @@ function guideView() {
     <section class="card sk-panel"><h2>How the timing works</h2><p>Each section has its own timer. The tutor says when to start and when one minute is left. When time is up, the check moves on to the next section by itself. All the questions in a section are on one page, like a test paper, so children can work straight down without pressing Next. They can skip a question and come back to it, change any answer while the section’s time lasts, and finish early if they’re done.</p></section>
     <section class="card sk-panel"><h2>What the scores mean</h2><p>The <b>adjusted score</b> makes a small allowance for age: a child born in August is almost a year younger than one born the previous September, so we add up to 3 points for younger children and take off up to 3 for older ones. The bands are a guide to where to focus, not a prediction.</p>
       <div class="scrollx"><table class="ptable"><thead><tr><th>Adjusted score</th><th>Band</th><th>What it means</th></tr></thead><tbody>${BANDS.map((b, i) => `<tr><td>${b.min}${i ? `–${BANDS[i - 1].min - 1}` : '+'}%</td><td><span class="sk-band b-${b.key}">${b.name}</span></td><td>${b.text}</td></tr>`).join('')}</tbody></table></div></section>
+    <section class="card sk-panel"><h2>The KS2 SATs standard check</h2><p>This is a separate, shorter check at the end-of-Year-6 standard, for children in Years 5 and 6. Maths has an arithmetic section and a reasoning section; English has reading, grammar and punctuation, and spelling, like the real KS2 tests. The report gives an estimated range on the SATs scale of 80 to 120, where 100 or more meets the expected standard. The estimate uses the Standards and Testing Agency’s published conversion tables from recent years.</p>
+      <p><b>It is a snapshot.</b> One short check is not enough information to make a definite conclusion about a child’s actual level. The picture builds over time: take a new check every few weeks and look at the pattern across the reports, not a single result. Writing is assessed by teachers in Year 6 and is not part of the estimate.</p></section>
     <section class="card sk-panel"><h2>Why Years 3 to 5?</h2><p>Most 11+ tests are sat in September of Year 6, so the useful time to find gaps is from the start of Year 3 to the start of Year 5. That leaves time to build strong foundations calmly, rather than cramming in the final weeks. The Year 3 check covers what children learn by the end of Year 2.</p></section>
     <section class="card sk-panel"><h2>Try again later</h2><p>Every check uses new questions, so repeating it in four to six weeks is a fair way to see progress.</p></section>`, 'guide');
 }

@@ -20,7 +20,7 @@ import { resultFromSummary, nextSteps } from '../assets/js/freecheck.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
 import { paperSubject, isFreePaper, paperFileName, PAPER_COUNT } from '../assets/js/papers.js';
 import { SUBTOPICS } from '../assets/js/data/skills.js';
-import { buildAssessment, SUBJECTS as SKILL_SUBJECTS, YEARS as SKILL_YEARS } from '../assets/js/skills.js';
+import { buildAssessment, SUBJECTS as SKILL_SUBJECTS, YEARS as SKILL_YEARS, SATS_YEAR } from '../assets/js/skills.js';
 import { CREW_ORDER } from '../assets/js/crew.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
@@ -164,16 +164,16 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   // A saved check is small: the seed rebuilds the questions, so we keep only answers to real question ids, timings and the parent's notes.
   const SKILL_ADULT = ['fingers', 'rushed', 'worried', 'skipped', 'paused', 'corrected', 'expression', 'capitals', 'order', 'spelling', 'joining', 'speech', 'paragraphs', 'vocabulary'];
   function skillRecord(b, user) {
-    const subject = String(b.subject || ''), year = Number(b.year), seed = String(b.seed ?? '');
-    if (!SKILL_SUBJECTS[subject] || !SKILL_YEARS.includes(year) || !/^[A-Za-z0-9_-]{1,32}$/.test(seed)) bad('That check result is not valid.');
-    const A = buildAssessment({ subject, year, seed }); const ids = new Set(A.sections.flatMap(s => s.questions.map(q => q.id))); const keys = new Set(A.sections.map(s => s.key));
+    const subject = String(b.subject || ''), year = Number(b.year), seed = String(b.seed ?? ''), standard = b.standard === 'sats' ? 'sats' : undefined; // the KS2 SATs standard check is always Year 6
+    if (!SKILL_SUBJECTS[subject] || !(standard ? year === SATS_YEAR : SKILL_YEARS.includes(year)) || !/^[A-Za-z0-9_-]{1,32}$/.test(seed)) bad('That check result is not valid.');
+    const A = buildAssessment({ subject, year, seed, standard }); const ids = new Set(A.sections.flatMap(s => s.questions.map(q => q.id))); const keys = new Set(A.sections.map(s => s.key));
     const responses = {}; for (const [k, v] of Object.entries(b.responses || {})) if (ids.has(k) && v != null && String(v).trim()) responses[k] = String(v).slice(0, 80);
     const timing = {}; for (const [k, v] of Object.entries(b.timing || {})) if (keys.has(k) && v) timing[k] = { used: Math.max(0, Math.min(3600, Math.round(Number(v.used) || 0))), timedOut: !!v.timedOut, ...(v.ended ? { ended: true } : {}) };
     const a = b.adult || {}; const pick = x => (Array.isArray(x) ? x : []).map(String).filter(v => SKILL_ADULT.includes(v)).slice(0, 12);
     const adult = { obs: pick(a.obs), read: pick(a.read), wr: pick(a.wr), writing: String(a.writing || '').slice(0, 3000) };
     const month = Number(b.birthMonth); const childId = b.childId ? childOf(user, String(b.childId)).id : null;
     const at = Number(b.at); const when = Number.isFinite(at) && at > Date.now() - 400 * DAY && at <= Date.now() + 60e3 ? Math.round(at) : Date.now();
-    return { childId, subject, year, seed, at: when, name: String(b.name || '').trim().slice(0, 30), tutor: CREW_ORDER.includes(b.tutor) ? b.tutor : CREW_ORDER[0],
+    return { childId, subject, year, seed, ...(standard ? { standard } : {}), at: when, name: String(b.name || '').trim().slice(0, 30), tutor: CREW_ORDER.includes(b.tutor) ? b.tutor : CREW_ORDER[0],
       birthMonth: Number.isInteger(month) && month >= 1 && month <= 12 ? month : null, responses, timing, adult };
   }
   const skillJson = r => ({ ...JSON.parse(r.data), id: r.id, childId: r.child_id, subject: r.subject, year: r.year, at: r.created_at });

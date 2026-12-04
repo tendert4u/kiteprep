@@ -5,9 +5,12 @@
 import { seeded, esc } from './util.js';
 import { WORDS } from './data/words.js';
 import { similar } from './vocab.js';
+import { satsSections, satsResult, numValue, SATS_SKILLS } from './sats-check.js';
 import { PASSAGES, SPELLING, CAPITALS, CONTRACTIONS, OWNERS, VERBS, WORD_CLASS, CONJUNCTIONS, A_AN, SPEECH, FRONTED, TENSE_PAIRS } from './data/skills-bank.js';
 
 export const YEARS = [3, 4, 5];
+// The KS2 SATs standard check is a separate check at the end-of-Year-6 standard (sats-check.js), for Years 5 and 6.
+export const SATS_YEAR = 6;
 export const SUBJECTS = { maths: { name: 'Maths', icon: '🔢' }, english: { name: 'English', icon: '📖' } };
 const fmt = n => Number(n).toLocaleString('en-GB');
 const MINUS = '−';
@@ -74,6 +77,7 @@ export const SKILLS = {
   commas: { area: 'english', name: 'Commas after opening phrases', why: 'A comma after a fronted adverbial (After lunch, …) is a Year 4 skill that improves writing and appears in grammar tests.',
     practice: ['Start sentences with when, where or how phrases (After lunch, Under the bridge, Slowly) and add the comma.', 'Read sentences aloud and pause where the comma goes.', 'Find fronted adverbials in a reading book.'] },
 };
+Object.assign(SKILLS, SATS_SKILLS);
 
 /* ---------- maths: worked methods ---------- */
 const digits = n => String(n).split('').map(Number).reverse();
@@ -280,15 +284,16 @@ function englishSections(R, year) {
 }
 
 /** What the studio cards show before a check is built: time and number of parts. */
-export function overview(subject, year) { const A = buildAssessment({ subject, year, seed: 'overview' }); return { seconds: A.seconds, parts: A.sections.length, questions: A.total, sections: A.sections.map(s => ({ title: s.title, seconds: s.seconds, count: s.questions.length })) }; }
+export function overview(subject, year, standard) { const A = buildAssessment({ subject, year, seed: 'overview', standard }); return { seconds: A.seconds, parts: A.sections.length, questions: A.total, sections: A.sections.map(s => ({ title: s.title, seconds: s.seconds, count: s.questions.length })) }; }
 /** A fresh assessment. Same seed → same questions (so a saved report can be rebuilt); new seed → new questions. */
-export function buildAssessment({ subject, year, seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }) {
-  year = +year; if (!SUBJECTS[subject] || !YEARS.includes(year)) throw new Error('Unknown subject or year');
-  const R = rng(`${subject}|${year}|${seed}`);
-  const sections = (subject === 'maths' ? mathsSections : englishSections)(R, year);
+export function buildAssessment({ subject, year, seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), standard }) {
+  const sats = standard === 'sats'; if (sats) year = SATS_YEAR;
+  year = +year; if (!SUBJECTS[subject] || (!sats && !YEARS.includes(year))) throw new Error('Unknown subject or year');
+  const R = rng(sats ? `sats|${subject}|${seed}` : `${subject}|${year}|${seed}`);
+  const sections = sats ? satsSections(R, subject) : (subject === 'maths' ? mathsSections : englishSections)(R, year);
   let n = 0;
   for (const s of sections) s.questions = s.questions.map(q => ({ kind: 'number', ...q, id: `${s.key}-${++n}`, n, section: s.key }));
-  return { subject, year, seed, sections, total: n, seconds: sections.reduce((t, s) => t + s.seconds, 0) };
+  return { subject, year, seed, sections, total: n, seconds: sections.reduce((t, s) => t + s.seconds, 0), ...(sats ? { standard: 'sats' } : {}) };
 }
 
 /* ---------- marking ---------- */
@@ -305,7 +310,7 @@ function errorTag(q, given) {
 }
 export function markQuestion(q, given) {
   if (given == null || String(given).trim() === '') return { status: 'blank' };
-  const ok = q.kind === 'choice' ? given === q.answer : q.kind === 'spell' ? String(given).trim().toLowerCase() === q.answer.toLowerCase() : normAnswer(given) === normAnswer(q.answer);
+  const ok = q.num ? Math.abs(numValue(given) - numValue(q.answer)) < 1e-9 : q.kind === 'choice' ? given === q.answer : q.kind === 'spell' ? String(given).trim().toLowerCase() === q.answer.toLowerCase() : normAnswer(given) === normAnswer(q.answer);
   return ok ? { status: 'correct' } : { status: 'incorrect', tag: errorTag(q, given) };
 }
 
@@ -335,7 +340,7 @@ export function analyse({ assessment: A, responses = {}, timing = {}, birthMonth
   const sections = A.sections.map(s => { const qs = s.questions.map(q => marked[q.id]); const c = qs.filter(m => m.status === 'correct').length, att = qs.filter(m => m.status !== 'blank').length; const t = timing[s.key] || {};
     return { key: s.key, title: s.title, total: qs.length, correct: c, attempted: att, blank: qs.length - att, pct: pct(c, qs.length), accuracy: pct(c, att), seconds: s.seconds, used: Math.min(s.seconds, Math.round(t.used ?? s.seconds)), timedOut: !!t.timedOut, ended: !!t.ended }; });
   const correct = sections.reduce((n, s) => n + s.correct, 0), raw = pct(correct, A.total);
-  const adj = birthMonth ? ageAdjustment(birthMonth) : 0, adjusted = Math.max(0, Math.min(100, raw + adj));
+  const sats = A.standard === 'sats'; const adj = birthMonth && !sats ? ageAdjustment(birthMonth) : 0, adjusted = Math.max(0, Math.min(100, raw + adj));
   const band = bandFor(adjusted);
   // a short check can't be exact: show a range either side (about one question's worth, at least 3 points)
   const spread = Math.max(3, Math.round(100 / A.total * 1.5)); const range = [Math.max(0, adjusted - spread), Math.min(100, adjusted + spread)];
@@ -345,7 +350,7 @@ export function analyse({ assessment: A, responses = {}, timing = {}, birthMonth
   const gaps = list.filter(k => k.pct < 65).map(k => ({ ...k, type: gapType(k, secOf(k.key)), section: secOf(k.key)?.title, detail: gapDetail(k, A, marked) })).sort((a, b) => a.pct - b.pct || b.total - a.total);
   const nearly = list.filter(k => k.pct >= 65 && k.pct < 80);
   const insights = insightsFor(A, sections, list, marked);
-  return { subject: A.subject, year: A.year, seed: A.seed, total: A.total, correct, raw, adjustment: adj, adjusted, birthMonth, band, range, sections, skills: list, strengths, gaps, nearly, insights, marked, adult, plan: planFor({ subject: A.subject, year: A.year, gaps, nearly, strengths }) };
+  return { subject: A.subject, year: A.year, seed: A.seed, total: A.total, correct, raw, adjustment: adj, adjusted, birthMonth, band, range, sections, skills: list, strengths, gaps, nearly, insights, marked, adult, ...(sats ? { standard: 'sats', sats: satsResult(A, sections) } : {}), plan: planFor({ subject: A.subject, year: A.year, gaps, nearly, strengths, standard: A.standard }) };
 }
 function gapType(k, sec) {
   const misses = k.incorrect + k.blank;
@@ -388,19 +393,21 @@ function lev(a, b) { const d = Array.from({ length: a.length + 1 }, (_, i) => [i
 
 /* ---------- two-week plan ---------- */
 const WARM = { maths: 'Warm-up (3 min): quick-fire times tables, out loud.', english: 'Warm-up (5 min): read aloud together from a book your child enjoys.' };
-export function planFor({ subject, year, gaps, nearly, strengths }) {
+const SATS_WARM = { maths: 'Warm-up (3 min): four quick calculations, one for each operation, with no calculator.', english: 'Warm-up (5 min): read aloud together, then ask one “why do you think…?” question.' };
+export function planFor({ subject, year, gaps, nearly, strengths, standard }) {
+  const sats = standard === 'sats', warm = sats ? SATS_WARM[subject] : WARM[subject];
   const focus = [...gaps, ...nearly].slice(0, 3).map(g => g.key);
-  if (!focus.length) focus.push(...(subject === 'maths' ? ['problems', 'tables'] : ['inference', 'vocabulary']));
+  if (!focus.length) focus.push(...(sats ? (subject === 'maths' ? ['sats-problems', 'sats-fractions'] : ['sats-inference', 'gps-punctuation']) : subject === 'maths' ? ['problems', 'tables'] : ['inference', 'vocabulary']));
   const keep = strengths[0]?.key || null; const days = [];
   for (let d = 1; d <= 10; d++) {
     const week = d <= 5 ? 1 : 2, f = SKILLS[focus[(d - 1) % focus.length]];
     const act = f.practice[Math.floor((d - 1) / focus.length) % f.practice.length];
-    if (d === 5) { days.push({ day: d, week, title: 'Review day', minutes: 15, items: [WARM[subject], `Mixed review: revisit one activity from each focus area this week (${focus.map(k => SKILLS[k].name.toLowerCase()).join(', ')}).`, 'Talk about what feels easier now, and what still feels tricky.'] }); continue; }
-    if (d === 10) { days.push({ day: d, week, title: 'Check progress', minutes: 25, items: [`Take the ${subject === 'maths' ? 'maths' : 'English'} check again: it will have new questions, so it is a fair test of progress.`, 'Compare the two reports. Celebrate improvements, then choose the focus for the next two weeks.'] }); continue; }
-    const items = [WARM[subject], `Focus (10 min) – ${f.name}: ${act}`];
+    if (d === 5) { days.push({ day: d, week, title: 'Review day', minutes: 15, items: [warm, `Mixed review: revisit one activity from each focus area this week (${focus.map(k => SKILLS[k].name.toLowerCase()).join(', ')}).`, 'Talk about what feels easier now, and what still feels tricky.'] }); continue; }
+    if (d === 10) { days.push({ day: d, week, title: 'Check progress', minutes: 25, items: [`Take the ${sats ? 'KS2 SATs standard ' : ''}${subject === 'maths' ? 'maths' : 'English'} check again: it will have new questions, so it is a fair test of progress.`, 'Compare the two reports. Celebrate improvements, then choose the focus for the next two weeks.'] }); continue; }
+    const items = [warm, `Focus (10 min) – ${f.name}: ${act}`];
     if (keep && d % 3 === 0) items.push(`Keep it strong (5 min) – ${SKILLS[keep].name}: ${SKILLS[keep].practice[0]}`);
-    else items.push(subject === 'maths' ? 'Finish (2 min): one word problem from everyday life. Ask “how did you work it out?”' : 'Finish (2 min): learn one new word together and use it in a sentence at dinner.');
+    else items.push(sats ? (subject === 'maths' ? 'Finish (2 min): one reasoning problem from everyday life. Ask “how did you work it out?”' : 'Finish (2 min): one grammar term (like “determiner” or “subordinate clause”) with an example sentence.') : subject === 'maths' ? 'Finish (2 min): one word problem from everyday life. Ask “how did you work it out?”' : 'Finish (2 min): learn one new word together and use it in a sentence at dinner.');
     days.push({ day: d, week, title: f.name, minutes: 15, items });
   }
-  return { focus, days, recheck: 'Repeat this check in about 4 to 6 weeks to see progress; every attempt uses new questions.' };
+  return { focus, days, recheck: sats ? 'Take the SATs standard check again in about 4 to 6 weeks. Every attempt uses new questions, and each report adds to the picture of your child’s level over time.' : 'Repeat this check in about 4 to 6 weeks to see progress; every attempt uses new questions.' };
 }

@@ -113,6 +113,25 @@
 .sk-ans { border-top: 1px solid var(--line); padding: 10px 0; } .sk-ans summary { cursor: pointer; } .sk-ans ol { list-style: none; padding: 0; } .sk-ans li { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line); } .sk-ans li p { margin: 2px 0; }
 .sk-st { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; } .st-correct .sk-st { background: var(--good-bg); color: var(--good); } .st-incorrect .sk-st { background: var(--bad-bg); color: var(--bad); } .st-blank .sk-st { background: var(--soft); color: var(--muted); }
 .sk-fine { margin-top: 18px; }
+
+/* KS2 SATs standard check: studio block, estimated scaled-score bar (80–120) and the snapshot note */
+.sk-satsrow { margin-top: 40px; } .sk-satsrow p.muted { margin: 4px 0 0; max-width: 62ch; }
+.sk-satscard .sk-tiles { height: 110px; } .sk-satscard .sk-tiles span { width: 58px; height: 58px; font-size: 2rem; }
+.sk-satsnote { background: var(--sk-tint); border-radius: 14px; padding: 12px 14px; font-size: .92rem; }
+.sk-snapshot { border: 2px solid var(--sun, #FFC23D); background: color-mix(in srgb, var(--sun, #FFC23D) 10%, var(--card)); }
+.sk-snapshot h2 { margin-top: 0; }
+.sk-sats { border-top: 1px solid var(--line); padding: 18px 0 6px; } .sk-sats:first-of-type { border-top: 0; }
+.sk-sats-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .sk-sats-h h3 { margin: 0; font-size: 1.2rem; }
+.sk-sats-n { margin: 8px 0 12px; font-size: 1.05rem; } .sk-sats-n b { font: 600 1.5rem/1 Fredoka, Nunito, sans-serif; color: var(--sk-purple2); }
+.sk-sscale { position: relative; height: 18px; border-radius: 9px; margin: 0 6px; background: linear-gradient(90deg, var(--warn-bg) 0 50.6%, var(--good-bg) 50.6%); }
+.sk-sr { position: absolute; top: 2px; bottom: 2px; border-radius: 7px; background: var(--sk-purple2); opacity: .45; }
+.sk-se { position: absolute; top: -5px; width: 14px; height: 28px; margin-left: -7px; border-radius: 7px; background: var(--sk-purple2); border: 3px solid var(--card); box-sizing: border-box; }
+.sk-sm { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--ink, #222); } .sk-sm.hi { opacity: .35; }
+.sk-sscale-l { position: relative; height: 1.6em; margin: 6px 6px 8px; font-size: .78rem; color: var(--muted); }
+.sk-sscale-l span { position: absolute; transform: translateX(-50%); white-space: nowrap; } .sk-sscale-l span:first-child { transform: none; } .sk-sscale-l span:last-child { transform: translateX(-100%); }
+.sk-how summary { cursor: pointer; font-weight: 800; color: var(--sk-purple2); margin-top: 10px; } .sk-how p { font-size: .92rem; }
+.ptable tr.sk-this td { font-weight: 800; }
+@media (max-width: 520px) { .sk-sscale-l span:nth-child(3) { display: none; } .sk-sats-n b { font-size: 1.25rem; } }
 @media (max-width: 980px) { .sk-run.with-text .sk-work { grid-template-columns: 1fr; } .sk-run.with-text .sk-buddy { display: none; } .sk-score { grid-template-columns: 1fr; } }
 @media (max-width: 860px) {
   .studio { grid-template-columns: minmax(0, 1fr); } .sk-side { min-width: 0; position: static; min-height: 0; flex-direction: row; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); gap: 2px; }

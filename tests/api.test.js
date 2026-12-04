@@ -102,6 +102,11 @@ ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hija
   ok((await A('POST', '/api/skills/reports', { ...rec, childId: 'c_someone' })).status === 404, 'cannot link a report to another family\'s child');
   r = await A('POST', '/api/skills/reports', { ...rec, year: 3, subject: 'english', responses: {}, timing: {} }); ok(r.status === 200 && r.body.report.year === 3, 'a Year 3 check can be saved');
   ok((await A('DELETE', `/api/skills/reports/${r.body.report.id}`)).status === 200, 'and deleted');
+  { const S = buildAssessment({ subject: 'maths', year: 6, seed: 'sats1', standard: 'sats' }); const q0 = S.sections[0].questions[0];
+    r = await A('POST', '/api/skills/reports', { ...rec, year: 6, standard: 'sats', seed: 'sats1', responses: { [q0.id]: q0.answer, 'facts-1': '9' }, timing: { arithmetic: { used: 300, timedOut: false }, facts: { used: 1 } } });
+    ok(r.status === 200 && r.body.report.standard === 'sats' && r.body.report.year === 6 && Object.keys(r.body.report.responses).join() === q0.id && Object.keys(r.body.report.timing).join() === 'arithmetic', 'a KS2 SATs standard check is saved with its standard, real question ids and sections only');
+    ok((await A('POST', '/api/skills/reports', { ...rec, year: 5, standard: 'sats' })).status === 400, 'a SATs check must be Year 6');
+    ok((await A('DELETE', `/api/skills/reports/${r.body.report.id}`)).status === 200, 'and the SATs report deleted'); }
   r = await A('GET', '/api/skills/reports'); ok(r.body.reports.length === 1 && r.body.reports[0].seed === 'abc123', 'parent lists their reports');
   ok((await B('GET', '/api/skills/reports')).body.reports.length === 0, 'another family sees none of them');
   ok((await B('DELETE', `/api/skills/reports/${saved.id}`)).status === 404, 'another family cannot delete them');
