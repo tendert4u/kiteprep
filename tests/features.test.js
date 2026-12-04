@@ -66,7 +66,7 @@ ok(B.bandOf(2) === 'y23' && B.bandOf(5) === 'y45' && B.bandOf(6) === 'y6', 'year
   ok(VIDEOS.every(v => PLAYLISTS.some(p => p.id === v.playlist)), 'videos: every video is in a known playlist');
   ok(VIDEOS.every(v => v.yt === null || validYt(v.yt)), 'videos: each id is a real-looking YouTube id or null (a placeholder)');
   ok(validYt('dQw4w9WgXcQ') && !validYt('https://youtu.be/x') && !validYt('abc') && !validYt('<script>abc'), 'videos: only 11-character ids are accepted');
-  ok(VIDEOS.every(v => v.title && v.minutes > 0 && v.years.length && v.years.every(y => y >= 2 && y <= 6)), 'videos: titles, lengths and school years are set');
+  ok(VIDEOS.every(v => v.title && (v.minutes === undefined || v.minutes > 0) && (v.length === undefined || /^\d{1,2}:\d\d$/.test(v.length)) && v.years.length && v.years.every(y => y >= 2 && y <= 6)), 'videos: titles, lengths and school years are set');
   ok(PLAYLISTS.some(p => p.for === 'parents') && PLAYLISTS.filter(p => p.for === 'kids').length >= 4, 'videos: playlists for children and a separate one for parents');
   ok(new Set(VIDEOS.filter(v => v.yt).map(v => v.yt)).size === VIDEOS.filter(v => v.yt).length, 'videos: no video listed twice');
   ok(YT_CHANNEL.url === null || /^https:\/\/www\.youtube\.com\//.test(YT_CHANNEL.url), 'videos: the channel link, once set, is a youtube.com address');

@@ -23,9 +23,9 @@ export const PLAYLISTS = [
 /** yt: YouTube video id, or null while the video isn't published (placeholder). years: school years it's shown to (a pupil's
  *  "Just my year" list). length: exact running time, if known. note: replaces the years line on the card, e.g. for catch-up videos. */
 export const VIDEOS = [
+  { yt: 'bHWX8BkTqG4', playlist: 'maths', title: 'Long multiplication, step by step', years: [5, 6] },
   { yt: 'yyNBngKVFVw', playlist: 'maths', title: 'Equivalent fractions adventure', years: [3, 4, 5, 6], minutes: 5, length: '4:56', note: 'Year 3 level · good for filling gaps with fractions' },
   { yt: null, playlist: 'maths', title: 'Adding fractions with different denominators', years: [5, 6], minutes: 6 },
-  { yt: null, playlist: 'maths', title: 'Long multiplication, step by step', years: [5, 6], minutes: 7 },
   { yt: null, playlist: 'maths', title: 'Place value up to a million', years: [4, 5], minutes: 5 },
   { yt: null, playlist: 'maths', title: 'Times tables tricks for 6, 7 and 8', years: [3, 4], minutes: 5 },
   { yt: null, playlist: 'english', title: 'Finding clues: inference questions', years: [4, 5, 6], minutes: 6 },

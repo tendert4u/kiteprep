@@ -35,7 +35,7 @@ export function videosPage(root, { kid = null, nav = '' } = {}) {
   const card = v => { const p = PLAYLISTS.find(x => x.id === v.playlist), ok = ready(v), yrs = v.years.length > 1 ? `Years ${v.years[0]}–${v.years.at(-1)}` : `Year ${v.years[0]}`;
     return `<article class="ytcard${p.subject ? ' s-' + p.subject : ''}${ok ? '' : ' soon'}">
       <div class="ytthumb" aria-hidden="true"><span>${p.icon}</span><small>${esc(CREW[p.tutor]?.name || 'Pip')}</small></div>
-      <div class="ytbody"><h3>${esc(v.title)}</h3><p class="muted sm">${v.note ? esc(v.note) : yrs} · ${v.length ? esc(v.length) : `about ${v.minutes} min`}</p>
+      <div class="ytbody"><h3>${esc(v.title)}</h3><p class="muted sm">${v.note ? esc(v.note) : yrs}${v.length ? ` · ${esc(v.length)}` : v.minutes ? ` · about ${v.minutes} min` : ''}</p>
         ${ok ? `<button class="btn primary sm" data-play="${esc(v.yt)}">▶ Watch</button>` : '<span class="chip c-new">Coming soon</span>'}</div></article>`; };
   const draw = () => {
     const shown = all.filter(v => (state.list === 'all' || v.playlist === state.list) && (!state.mine || v.years.includes(+kid.year)));
