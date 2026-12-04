@@ -35,7 +35,7 @@ export function videosPage(root, { kid = null, nav = '' } = {}) {
   const card = v => { const p = PLAYLISTS.find(x => x.id === v.playlist), ok = ready(v), yrs = v.years.length > 1 ? `Years ${v.years[0]}–${v.years.at(-1)}` : `Year ${v.years[0]}`;
     return `<article class="ytcard${p.subject ? ' s-' + p.subject : ''}${ok ? '' : ' soon'}">
       <div class="ytthumb" aria-hidden="true"><span>${p.icon}</span><small>${esc(CREW[p.tutor]?.name || 'Pip')}</small></div>
-      <div class="ytbody"><h3>${esc(v.title)}</h3><p class="muted sm">${yrs} · about ${v.minutes} min</p>
+      <div class="ytbody"><h3>${esc(v.title)}</h3><p class="muted sm">${v.note ? esc(v.note) : yrs} · ${v.length ? esc(v.length) : `about ${v.minutes} min`}</p>
         ${ok ? `<button class="btn primary sm" data-play="${esc(v.yt)}">▶ Watch</button>` : '<span class="chip c-new">Coming soon</span>'}</div></article>`; };
   const draw = () => {
     const shown = all.filter(v => (state.list === 'all' || v.playlist === state.list) && (!state.mine || v.years.includes(+kid.year)));
@@ -47,7 +47,7 @@ export function videosPage(root, { kid = null, nav = '' } = {}) {
   };
   root.innerHTML = `${nav}<div class="page-h"><p class="eyebrow">Kite Club videos</p><h1>🎬 Videos</h1>
     <p class="muted">${kid ? 'Short lessons from Pip and friends. Watch one, then try the topic in your lessons.' : `Short video lessons from the KitePrep tutors, plus guides for parents. They are only shown here in the members’ area, so your child can watch them without going to YouTube.`}</p></div>
-    ${!kid && live < all.length ? `<div class="banner"><div><b>Not connected yet.</b> ${live ? `${all.length - live} of these videos are` : 'These videos are'} placeholders until they’re published on the KitePrep YouTube channel, so they show as “Coming soon”.</div></div>` : ''}
+    ${!kid && live < all.length ? `<div class="banner"><div><b>${live ? 'More videos on the way.' : 'Not connected yet.'}</b> ${live ? `${all.length - live} of these videos are` : 'These videos are'} placeholders until they’re published on the KitePrep YouTube channel, so they show as “Coming soon”.</div></div>` : ''}
     <div class="ytfilters" role="group" aria-label="Playlists"><button class="chip" data-pl="all">All</button>${lists.map(p => `<button class="chip" data-pl="${p.id}">${p.icon} ${esc(p.name.replace(/ with .*/, ''))}</button>`).join('')}
       ${kid ? `<label class="chk ytyear"><input type="checkbox" data-mine checked> Just Year ${esc(kid.year)}</label>` : ''}</div>
     <div data-vlist></div>
