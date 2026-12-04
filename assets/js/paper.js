@@ -1,7 +1,8 @@
 // Mock exams as test papers (Kite Club members' area). Each section is one page with every question on it, like a
-// real 11+ paper: children work straight down, skip and come back, and change answers while the section's time lasts.
-// There is no "Next" between questions and no marking until the end. Each section has its own clock (from the exam's
-// format), with spoken cues: "Ready? Start now!", "One minute left." and "Time's up! Pencils down."
+// real exam paper: children work straight down, skip and come back, and can go back over any section (tabs, or
+// Previous / Next section) until the time is up. There is no "Next" between questions and no marking until the end.
+// One clock runs for the whole mock (the exam format's minutes added up); each section shows its suggested time.
+// Spoken cues: "Ready? Start now!", "One minute left." and "Time's up! Pencils down."
 // A grown-up can pause (the clock stops and the questions are hidden), resume, or end the mock early.
 import { esc, strip } from './util.js';
 import { TOPICS, question } from './data/syllabus.js';
@@ -38,20 +39,23 @@ export function runPaper(root, opts) {
   const sndBtn = () => canSpeak() ? `<button type="button" class="btn ghost" data-cuesnd aria-pressed="${soundOn()}" title="Spoken timer cues">${soundOn() ? '🔊' : '🔇'}<span class="sr">Spoken timer cues ${soundOn() ? 'on' : 'off'}</span></button>` : '';
   const wireSnd = () => { const b = root.querySelector('[data-cuesnd]'); if (b) b.onclick = () => { setSound(!soundOn()); b.setAttribute('aria-pressed', soundOn()); b.firstChild.textContent = soundOn() ? '🔊' : '🔇'; b.querySelector('.sr').textContent = `Spoken timer cues ${soundOn() ? 'on' : 'off'}`; }; };
 
-  /* ---------- before each section: what's in it, then the child starts the clock ---------- */
-  function intro(i) {
-    s = i; live = false; const sec = secs[i];
-    root.innerHTML = `<div class="paper"><div class="pp-intro card"><p class="eyebrow">${esc(opts.title)} · Section ${i + 1} of ${secs.length}</p><h1>${esc(sec.title)}</h1>
-      <p class="lede">${sec.questions.length} question${sec.questions.length > 1 ? 's' : ''} in ${mmss(sec.seconds).replace(/:00$/, '')} minute${sec.seconds === 60 ? '' : 's'}.</p>
-      <p class="muted">All the questions are on one page. Work straight down, skip any you’re stuck on and come back to them. You can change an answer until time runs out.${i ? '' : ' Have some paper ready for working out.'}</p>
-      <div class="pp-go"><button class="btn primary big-btn" data-go>Start section ${i + 1}</button>${sndBtn()}<button type="button" class="btn ghost" data-end>End the mock</button></div></div></div>`;
-    root.querySelector('[data-go]').onclick = () => begin(); root.querySelector('[data-end]').onclick = end; wireSnd();
+  const total = secs.reduce((n, x) => n + x.seconds, 0);
+  const mins = sec => `${Math.round(sec / 60)} minute${Math.round(sec / 60) === 1 ? '' : 's'}`;
+  /* ---------- before the paper: what's in it, then the child starts the clock ---------- */
+  function intro() {
+    root.innerHTML = `<div class="paper"><div class="pp-intro card"><p class="eyebrow">${esc(opts.title)}</p><h1>Ready for your mock?</h1>
+      <p class="lede">${all.length} questions in ${mins(total)}, in ${secs.length} section${secs.length > 1 ? 's' : ''}:</p>
+      <ol class="pp-plan">${secs.map(x => `<li><b>${esc(x.title)}</b> · ${x.questions.length} questions · about ${mins(x.seconds)}</li>`).join('')}</ol>
+      <p class="muted">All the questions in a section are on one page. Work straight down, skip any you’re stuck on, and go back over any section before the time runs out, just like a real exam. Have some paper ready for working out.</p>
+      <div class="pp-go"><button class="btn primary big-btn" data-go>Start the mock</button>${sndBtn()}<button type="button" class="btn ghost" data-leave>Not now</button></div></div></div>`;
+    root.querySelector('[data-go]').onclick = begin; root.querySelector('[data-leave]').onclick = () => { stop(); opts.onExit?.(); }; wireSnd();
     root.querySelector('[data-go]').focus();
   }
   function begin() {
-    const sec = secs[s]; live = true; endAt = Date.now() + sec.seconds * 1000; cues = timerCues(sec.seconds, showCue);
+    live = true; s = 0; endAt = Date.now() + total * 1000; cues = timerCues(total, showCue);
     draw(); cues.start(); clearInterval(tick); tick = setInterval(step, 250); step();
   }
+  function goTo(i) { if (!live || paused != null || i < 0 || i >= secs.length) return; credit(); focusQ = null; s = i; draw(); window.scrollTo?.({ top: 0 }); }
 
   /* ---------- a section: every question on one page ---------- */
   function card(q, n) {
@@ -65,6 +69,7 @@ export function runPaper(root, opts) {
   }
   function draw() {
     const sec = secs[s]; const first = secs.slice(0, s).reduce((t, x) => t + x.questions.length, 0);
+    const done = x => x.questions.filter(q => given[q.pid]).length;
     const kind = sec.questions.every(q => q.choices) ? 'Choose the best answer for each question. You can change an answer at any time.' : sec.questions.some(q => q.choices) ? 'Type or choose each answer. Press Enter to move down, or tap any question. Skip one if you need to and come back.' : 'Type each answer. Press Enter to move down, or tap any box. Skip one if you need to and come back to it.';
     // Blocks: a reading text with its questions beside it, or a run of questions in the grid.
     const blocks = []; sec.questions.forEach((q, i) => { const k = q.passage?.title; const last = blocks[blocks.length - 1]; if (k && last?.passage?.title === k) last.qs.push([q, i]); else if (!k && last && !last.passage) last.qs.push([q, i]); else blocks.push({ passage: q.passage, qs: [[q, i]] }); });
@@ -74,21 +79,22 @@ export function runPaper(root, opts) {
     root.innerHTML = `${NVR_DEFS}<div class="paper s-${subj}">
       <header class="pp-head"><div><p class="eyebrow">${esc(opts.title)}</p><h2>Section ${s + 1} of ${secs.length}</h2></div>
         <div class="pp-ctrl">${sndBtn()}<button type="button" class="btn ghost" data-pause>⏸ Pause</button><button type="button" class="btn ghost" data-end>End</button></div>
-        <div class="pp-clock" role="timer" aria-label="Time left in this section"><b data-left>${mmss(sec.seconds)}</b></div></header>
-      <div class="pp-prog" aria-hidden="true"><i style="width:${((s + 1) / secs.length) * 100}%"></i></div>
+        <div class="pp-clock" role="timer" aria-label="Time left for the whole mock"><b data-left>${mmss(Math.max(0, (endAt - Date.now()) / 1000))}</b></div></header>
+      <nav class="pp-tabs" aria-label="Sections">${secs.map((x, i) => `<button type="button" class="pp-tab${i === s ? ' on' : ''}" data-tab="${i}"${i === s ? ' aria-current="step"' : ''}><b>${i + 1}</b><span>${esc(x.title)}</span><small data-tabn="${i}">${done(x)}/${x.questions.length}</small></button>`).join('')}</nav>
       <p class="sess-cue" data-cue aria-live="assertive" hidden></p>
-      <p class="eyebrow">Your turn</p><h1 class="pp-title">${esc(sec.title)}</h1><p class="pp-tip">${kind}</p>
+      <p class="eyebrow">Your turn</p><h1 class="pp-title">${esc(sec.title)}</h1><p class="pp-tip">${kind} Suggested time: about ${mins(sec.seconds)}. You can come back to this section at any time.</p>
       <div class="pp-paper" data-paper>${html}</div>
-      <footer class="pp-foot"><span data-count aria-live="polite"></span><button class="btn primary big-btn" data-finish>${s === secs.length - 1 ? 'Finish the mock' : 'Finish this section'}</button></footer></div>`;
+      <footer class="pp-foot"><span data-count aria-live="polite"></span>
+        <div class="pp-nav">${s ? `<button type="button" class="btn ghost" data-prev>← ${esc(secs[s - 1].title)}</button>` : ''}${s < secs.length - 1 ? `<button type="button" class="btn primary" data-next>Next: ${esc(secs[s + 1].title)} →</button>` : ''}<button type="button" class="btn ${s === secs.length - 1 ? 'primary' : 'ghost'}" data-finish>Finish the mock</button></div></footer></div>`;
     const cards = [...root.querySelectorAll('[data-card]')];
-    const count = () => { const k = sec.questions.filter(q => given[q.pid]).length; root.querySelector('[data-count]').textContent = `${k} of ${sec.questions.length} answered`; };
+    const count = () => { const k = done(sec); root.querySelector('[data-count]').textContent = `${k} of ${sec.questions.length} answered in this section`; const tn = root.querySelector(`[data-tabn="${s}"]`); if (tn) tn.textContent = `${k}/${sec.questions.length}`; };
     root.querySelectorAll('[data-a]').forEach(inp => {
       inp.oninput = () => { const v = inp.value.trim(); if (v) given[inp.dataset.a] = v; else delete given[inp.dataset.a]; count(); };
-      inp.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); const c = cards[cards.indexOf(inp.closest('[data-card]')) + 1]; c ? c.querySelector('input:checked, [data-a], input')?.focus() : root.querySelector('[data-finish]').focus(); };
+      inp.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); const c = cards[cards.indexOf(inp.closest('[data-card]')) + 1]; c ? c.querySelector('input:checked, [data-a], input')?.focus() : (root.querySelector('[data-next]') || root.querySelector('[data-finish]')).focus(); };
     });
     root.querySelectorAll('.pp-opt input').forEach(r => r.onchange = () => { const q = all.find(x => x.pid === r.name); given[q.pid] = q.choices[+r.value]; count(); });
     root.querySelector('[data-paper]').addEventListener('focusin', e => { const c = e.target.closest('[data-card]'); if (c && c.dataset.q !== focusQ) { credit(); focusQ = c.dataset.q; } });
-    root.querySelector('[data-finish]').onclick = finishSection; root.querySelector('[data-pause]').onclick = pause; root.querySelector('[data-end]').onclick = end; wireSnd();
+    root.querySelector('[data-finish]').onclick = finishMock; root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => goTo(+b.dataset.tab)); root.querySelector('[data-prev]')?.addEventListener('click', () => goTo(s - 1)); root.querySelector('[data-next]')?.addEventListener('click', () => goTo(s + 1)); root.querySelector('[data-pause]').onclick = pause; root.querySelector('[data-end]').onclick = end; wireSnd();
     count(); cards[0]?.querySelector('[data-a], input')?.focus();
   }
   function step() {
@@ -96,19 +102,21 @@ export function runPaper(root, opts) {
     if (paused != null) return;
     const left = (endAt - Date.now()) / 1000; el.textContent = mmss(Math.ceil(Math.max(0, left)));
     el.parentElement.classList.toggle('low', left <= 60); el.parentElement.classList.toggle('vlow', left <= 15);
-    cues?.tick(left); if (left <= 0) { cues?.end(); closeSection(true); }
+    cues?.tick(left); if (left <= 0) { cues?.end(); timeUp(); }
   }
   function stop() { clearInterval(tick); }
-  async function finishSection() {
-    const sec = secs[s], blank = sec.questions.filter(q => !given[q.pid]).length, left = Math.ceil((endAt - Date.now()) / 1000);
-    if (blank && left > 5 && !(await ask(`${blank} question${blank > 1 ? 's are' : ' is'} still empty and there ${left > 60 ? `are ${Math.floor(left / 60)} min ${left % 60} sec` : `are ${left} seconds`} left. You can’t come back to this section once you move on.`, { title: s === secs.length - 1 ? 'Finish the mock?' : 'Finish this section?', ok: 'Finish', cancel: 'Keep going' }))) return;
-    if (paused == null && live) closeSection(false);
+  async function finishMock() {
+    const blank = all.filter(q => !given[q.pid]).length, left = Math.ceil((endAt - Date.now()) / 1000);
+    const where = secs.filter(x => x.questions.some(q => !given[q.pid])).map(x => x.title);
+    if (blank && left > 5 && !(await ask(`${blank} question${blank > 1 ? 's are' : ' is'} still empty (${where.join(', ')}) and there ${left > 60 ? `are ${Math.floor(left / 60)} min ${left % 60} sec` : `are ${left} seconds`} left. You can still go back over any section.`, { title: 'Finish the mock?', ok: 'Finish and mark it', cancel: 'Keep going' }))) return;
+    if (paused == null && live) close(false);
   }
-  function closeSection(timedOut) {
+  function timeUp() { close(true); }
+  function close(timedOut) {
     if (!live) return; live = false; credit(); focusQ = null; stop();
     root.querySelectorAll('.paper input, .paper button').forEach(b => b.disabled = true); root.querySelector('[data-paper]')?.classList.add('closing');
-    if (timedOut) toast(s === secs.length - 1 ? '⏰ Time’s up! Let’s see how you did.' : '⏰ Time’s up for this section!');
-    setTimeout(() => (s === secs.length - 1 ? finish() : intro(s + 1)), timedOut ? 1400 : 300);
+    if (timedOut) toast('⏰ Time’s up! Pencils down. Let’s see how you did.');
+    setTimeout(finish, timedOut ? 1400 : 300);
   }
 
   /* ---------- pause, resume, end ---------- */
@@ -116,7 +124,7 @@ export function runPaper(root, opts) {
     if (!live || paused != null) return; credit(); paused = Math.max(1, (endAt - Date.now()) / 1000); if (canSpeak()) speechSynthesis.cancel();
     root.querySelector('[data-paper]').classList.add('paused'); root.querySelectorAll('.paper input, .paper button').forEach(b => b.disabled = true);
     const ov = document.createElement('div'); ov.className = 'pp-pause'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'pp-pause-h');
-    ov.innerHTML = `<div class="card"><p class="pp-pause-i" aria-hidden="true">⏸</p><h2 id="pp-pause-h">Paused</h2><p class="muted">The clock has stopped with <b>${mmss(Math.ceil(paused))}</b> left in this section. The questions are hidden until you carry on.</p>
+    ov.innerHTML = `<div class="card"><p class="pp-pause-i" aria-hidden="true">⏸</p><h2 id="pp-pause-h">Paused</h2><p class="muted">The clock has stopped with <b>${mmss(Math.ceil(paused))}</b> left for the mock. The questions are hidden until you carry on.</p>
       <div class="pp-pause-a"><button class="btn primary big-btn" data-resume>▶ Resume</button><button class="btn ghost" data-endp>End the mock</button></div></div>`;
     root.querySelector('.paper').append(ov); ov.querySelector('[data-resume]').onclick = resume; ov.querySelector('[data-endp]').onclick = end; ov.querySelector('[data-resume]').focus();
   }
@@ -141,6 +149,6 @@ export function runPaper(root, opts) {
     opts.onFinish?.({ mode: 'mock', answers, total: all.length, correct: answers.filter(a => a.correct).length, seconds: (Date.now() - started) / 1000, title: opts.title, hints: 0 });
   }
 
-  intro(0);
+  intro();
   return { stop };
 }

@@ -54,7 +54,7 @@ export const KITE = kiteFrom(170, 89);
 // a body and a waving hand (assets/img/tutors/<id>-body.webp, <id>-hand.webp). They're drawn inside the same 200x240
 // SVG frame the older vector tutors used so every caller keeps working. PARTS (from avatar-parts.py) says where each
 // tutor's eyes are, for the blinking eyelids, where the wrist is, for the hand wave, and where the top of the mouth
-// is: while a tutor talks (.talking), the mouth opens and closes over smooth skin (<id>-jaw.webp, <id>-mouth.webp). blink/wave are
+// is (the mouth layers are kept, but the mouth no longer moves while a tutor talks: it looked unnatural). blink/wave are
 // [seconds per cycle, start offset] so the tutors never blink or wave in step. HAND is where Pip's kite string starts.
 const PARTS = {
   pip: { lids: [[53.7, 98.9, 14.4, 11.8], [103.6, 99.6, 14.2, 11.7]], lid: '#EAB380', wrist: [163.8, 152.2], mouth: [39.36, 50.5], blink: [4.3, 0], wave: [3.6, 0] },

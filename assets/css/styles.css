@@ -688,11 +688,10 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .pip .pip-hand { transform-box: fill-box; animation: avwave 3.8s ease-in-out infinite; }
 @keyframes avwave { 0%, 40%, 100% { transform: rotate(0); } 8%, 24% { transform: rotate(7deg); } 16%, 32% { transform: rotate(-4deg); } }
 .pip.with-kite .pip-hand { animation: none; }
-/* talking: the mouth layer opens and closes from the top lip over a patch of smooth skin (hidden otherwise) */
-.pip .pip-jaw { opacity: 0; } .pip.talking .pip-jaw { opacity: 1; }
+/* talking: the mouth stays still (a moving mouth over a photo-style avatar looked unnatural); the avatar only bobs gently while speaking */
+.pip .pip-jaw { opacity: 0; } .pip.talking .pip-jaw { opacity: 0; }
 .pip .pip-mouth { transform-box: fill-box; animation: none; }
-.pip.talking .pip-mouth { animation-name: avmouth; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
-@keyframes avmouth { 0%, 100% { transform: scaleY(1); } 18% { transform: scaleY(.35); } 36% { transform: scaleY(.85); } 52% { transform: scaleY(.25); } 70% { transform: scaleY(.7); } 86% { transform: scaleY(.4); } }
+.pip.talking .pip-mouth { animation: none; }
 .pip.talking .pip-av { animation: avtalk .32s ease-in-out infinite alternate; } @keyframes avtalk { to { transform: translateY(-2.5px) scale(1.01); } }
 .pip[data-mood="wow"] .pip-av { animation: jump .5s ease-in-out 2; }
 .pip[data-mood="think"] .pip-av { animation: avthink 2s ease-in-out infinite; } @keyframes avthink { 50% { transform: rotate(-2.5deg); } }
@@ -743,3 +742,12 @@ fieldset.pp-q { display: block; } .pp-legend { display: flex; gap: 14px; float: 
 @media (max-width: 720px) { .pp-sheet.two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .pp-ctrl { order: 3; width: 100%; margin-left: 0; } .pp-ctrl .btn { flex: 1; } .pp-clock { margin-left: auto; padding: 8px 12px; } .pp-clock b { font-size: 1.5rem; }
   .pp-q { padding: 12px; gap: 10px; flex-wrap: wrap; } .pp-q:not(fieldset) .pp-body { flex-basis: calc(100% - 40px); } .pp-in { width: 100%; } .pp-in input { width: 100%; } }
+.pp-plan { margin: 6px 0 14px; padding-left: 1.3em; } .pp-plan li { margin: 4px 0; }
+.pp-tabs { display: flex; gap: 8px; margin: 16px 0 8px; overflow-x: auto; padding-bottom: 4px; }
+.pp-tab { display: flex; align-items: center; gap: 8px; flex: 1 0 auto; min-width: 0; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.pp-tab b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); font-size: .85rem; }
+.pp-tab small { margin-left: auto; color: var(--muted); font-weight: 800; font-variant-numeric: tabular-nums; }
+.pp-tab:hover { border-color: var(--sc, var(--brand)); } .pp-tab.on { border-color: var(--sc, var(--brand)); background: color-mix(in srgb, var(--sc, var(--brand)) 12%, var(--card)); } .pp-tab.on b { background: var(--sc, var(--brand)); color: #fff; }
+.pp-nav { display: flex; flex-wrap: wrap; gap: 10px; } .pp-foot .big-btn { width: auto; }
+@media (max-width: 560px) { .pp-tab span { display: none; } .pp-tab { flex: 1 0 auto; justify-content: center; } .pp-nav { width: 100%; } .pp-nav .btn { flex: 1 1 100%; } }
+.pp-q:not(fieldset) { align-items: flex-start; } .pp-q:not(fieldset) .pp-num, .pp-q:not(fieldset) .pp-body { padding-top: 14px; }
