@@ -36,7 +36,7 @@ export function videosPage(root, { kid = null, nav = '' } = {}) {
     return `<article class="ytcard${p.subject ? ' s-' + p.subject : ''}${ok ? '' : ' soon'}">
       <div class="ytthumb" aria-hidden="true"><span>${p.icon}</span><small>${esc(CREW[p.tutor]?.name || 'Pip')}</small></div>
       <div class="ytbody"><h3>${esc(v.title)}</h3><p class="muted sm">${v.note ? esc(v.note) : yrs}${v.length ? ` · ${esc(v.length)}` : v.minutes ? ` · about ${v.minutes} min` : ''}</p>
-        ${ok ? `<button class="btn primary sm" data-play="${esc(v.yt)}">▶ Watch</button>` : '<span class="chip c-new">Coming soon</span>'}</div></article>`; };
+        <div class="ytacts">${ok ? `<button class="btn primary sm" data-play="${esc(v.yt)}">▶ Watch</button>` : `<span class="chip c-new">${v.guide ? 'Video coming soon' : 'Coming soon'}</span>`}${v.guide && !kid ? `<a class="btn sm" href="#/parent/guides/${esc(v.guide)}">📘 Read the guide</a>` : ''}</div></div></article>`; };
   const draw = () => {
     const shown = all.filter(v => (state.list === 'all' || v.playlist === state.list) && (!state.mine || v.years.includes(+kid.year)));
     const groups = lists.filter(p => state.list === 'all' || p.id === state.list).map(p => [p, shown.filter(v => v.playlist === p.id)]).filter(([, vs]) => vs.length);

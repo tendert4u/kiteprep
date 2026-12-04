@@ -5,6 +5,7 @@ import * as B from '../assets/js/data/books.js';
 import { checkQuestions, trainerQuestions, tableStats, factKey } from '../assets/js/mtc.js';
 import { routeText, helpFor, helpers, logHelp, NEEDS } from '../assets/js/askhelp.js';
 import { PLAYLISTS, VIDEOS, YT_CHANNEL, validYt } from '../assets/js/data/videos.js';
+import { PARENT_GUIDES, guideBySlug } from '../assets/js/data/parent-guides.js';
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
 const DAY = 864e5; const kid = (year, exams, extra = {}) => ({ name: 'Ava', year, exams, ...extra });
@@ -70,5 +71,16 @@ ok(B.bandOf(2) === 'y23' && B.bandOf(5) === 'y45' && B.bandOf(6) === 'y6', 'year
   ok(PLAYLISTS.some(p => p.for === 'parents') && PLAYLISTS.filter(p => p.for === 'kids').length >= 4, 'videos: playlists for children and a separate one for parents');
   ok(new Set(VIDEOS.filter(v => v.yt).map(v => v.yt)).size === VIDEOS.filter(v => v.yt).length, 'videos: no video listed twice');
   ok(YT_CHANNEL.url === null || /^https:\/\/www\.youtube\.com\//.test(YT_CHANNEL.url), 'videos: the channel link, once set, is a youtube.com address');
+}
+// --- Guides for parents
+{
+  ok(PARENT_GUIDES.length === 3 && new Set(PARENT_GUIDES.map(g => g.slug)).size === 3, 'guides: three guides with distinct addresses');
+  ok(VIDEOS.filter(v => v.guide).every(v => guideBySlug(v.guide)), 'guides: every video that links a guide points to a real one');
+  ok(PARENT_GUIDES.every(g => g.sections.length >= 8 && g.sections.every(([h, html]) => h && html.length > 150)), 'guides: each is detailed (8+ sections, none empty)');
+  ok(PARENT_GUIDES.flatMap(g => g.sources).every(([l, u]) => l && (u === '' || u.startsWith('https://'))), 'guides: sources are labelled https links');
+  const tags = html => { const open = (html.match(/<(table|ul|ol|p|b|i)\b/g) || []).length, close = (html.match(/<\/(table|ul|ol|p|b|i)>/g) || []).length; return open === close; };
+  ok(PARENT_GUIDES.every(g => g.sections.every(([, html]) => tags(html))), 'guides: every section\'s HTML is balanced');
+  const sats = guideBySlug('ks2-sats-scaled-scores').sections.map(s => s[1]).join(' ');
+  ok(['Monday 10 to Thursday 13 May', '<b>25</b>', '<b>34</b>', '<b>56</b>', '63%', 'Tuesday 6 July 2027'].every(x => sats.includes(x)), 'guides: SATs guide carries the checked 2026/2027 figures');
 }
 console.log(`\n${passed} feature checks passed`);

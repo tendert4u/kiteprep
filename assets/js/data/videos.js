@@ -21,7 +21,8 @@ export const PLAYLISTS = [
 ];
 
 /** yt: YouTube video id, or null while the video isn't published (placeholder). years: school years it's shown to (a pupil's
- *  "Just my year" list). length: exact running time, if known. note: replaces the years line on the card, e.g. for catch-up videos. */
+ *  "Just my year" list). length: exact running time, if known. note: replaces the years line on the card, e.g. for catch-up videos. guide: a written guide
+ *  (data/parent-guides.js) linked from the card. */
 export const VIDEOS = [
   { yt: 'bHWX8BkTqG4', playlist: 'maths', title: 'Long multiplication, step by step', years: [5, 6] },
   { yt: 'yyNBngKVFVw', playlist: 'maths', title: 'Equivalent fractions adventure', years: [3, 4, 5, 6], minutes: 5, length: '4:56', note: 'Year 3 level · good for filling gaps with fractions' },
@@ -37,9 +38,9 @@ export const VIDEOS = [
   { yt: null, playlist: 'nvr', title: 'Reflections and rotations', years: [4, 5, 6], minutes: 5 },
   { yt: null, playlist: 'exam', title: 'Using your time in a timed test', years: [4, 5, 6], minutes: 4 },
   { yt: null, playlist: 'exam', title: 'Checking your answers', years: [3, 4, 5, 6], minutes: 3 },
-  { yt: null, playlist: 'parents', title: 'How the 11+ works', years: [3, 4, 5, 6], minutes: 8 },
-  { yt: null, playlist: 'parents', title: 'Reading your child’s KitePrep report', years: [3, 4, 5, 6], minutes: 6 },
-  { yt: null, playlist: 'parents', title: 'KS2 SATs scaled scores explained', years: [5, 6], minutes: 6 },
+  { yt: null, playlist: 'parents', title: 'How the 11+ works', years: [3, 4, 5, 6], minutes: 8, guide: 'how-the-11-plus-works' },
+  { yt: null, playlist: 'parents', title: 'Reading your child’s KitePrep report', years: [3, 4, 5, 6], minutes: 6, guide: 'reading-your-kiteprep-report' },
+  { yt: null, playlist: 'parents', title: 'KS2 SATs scaled scores explained', years: [5, 6], minutes: 6, guide: 'ks2-sats-scaled-scores' },
 ];
 
 /** A YouTube id is 11 letters, digits, - or _. Anything else is treated as not published. */

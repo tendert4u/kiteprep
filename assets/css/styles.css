@@ -770,3 +770,18 @@ fieldset.pp-q { display: block; } .pp-legend { display: flex; gap: 14px; float: 
 .ytbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; align-items: flex-start; }
 .ytbody h3 { margin: 0; font-size: 1rem; line-height: 1.3; } .ytbody p { margin: 0; flex: 1; }
 .ytframe { position: relative; aspect-ratio: 16 / 9; background: #000; } .ytframe iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* Guides for parents in the members' area (parent-guides.js) */
+.ytacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.mg-card { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; } .mg-card h2 { margin: 0; font-size: 1.15rem; } .mg-card p { flex: 1; margin: 0; }
+.mg-ic { font-size: 2rem; } .mg-card:hover { border-color: var(--brand); }
+.mguide { max-width: 860px; } .mguide .lede { font-size: 1.08rem; color: var(--muted); }
+.mguide section h2 { font-size: 1.25rem; margin-top: 0; } .mguide section p { line-height: 1.65; }
+.mg-toc ol { margin: 8px 0 0; padding-left: 22px; columns: 2 240px; } .mg-toc li { margin: 3px 0; } .mg-toc a { color: var(--brand); font-weight: 700; text-decoration: none; }
+.mg-src ol { padding-left: 22px; } .mg-src li { margin: 6px 0; }
+.mguide .g-list { padding-left: 22px; } .mguide .g-list li { margin: 6px 0; line-height: 1.55; }
+.mguide .g-note { background: var(--warn-bg); border-radius: 12px; padding: 12px 14px; font-size: .95rem; }
+.mguide .g-table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 10px 0; } .mguide .g-table th, .mguide .g-table td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.mguide .g-table th { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.mguide section[id] { scroll-margin-top: 80px; }

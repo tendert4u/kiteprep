@@ -16,6 +16,7 @@ import { mountWords, WORD_COINS, WORD_DAILY_COINS } from './vocab.js';
 import { mountFractions, award, COINS, DAILY_COINS } from './fractions.js';
 import { dayKey } from './learner.js';
 import { videosPage } from './videos.js';
+import { guidesPage } from './parent-guides.js';
 
 /** Give a game's coins (already limited by capDaily) and tell the pupil; once the day's limit is used up, say so once. */
 function gameCoins(kid, key, game, r, cap, reason = game) {
@@ -125,6 +126,7 @@ async function route() {
   if (a === 'parent' && b === 'billing') return billing(m, params);
   if (a === 'parent' && b === 'papers') return papersPage(m);
   if (a === 'parent' && b === 'videos') return videosPage(m, { nav: parentNav('videos') });
+  if (a === 'parent' && b === 'guides') return guidesPage(m, c, parentNav('guides'));
   if (a === 'parent' && b === 'account') return accountPage(m);
   if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');
