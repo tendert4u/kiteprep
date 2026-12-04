@@ -53,6 +53,8 @@ ok(full.plan.days.length === 10, 'plan has ten days');
 const none = S.analyse({ assessment: A, responses: {}, timing: Object.fromEntries(A.sections.map(s => [s.key, { used: s.seconds, timedOut: true }])), birthMonth: 9 });
 ok(none.correct === 0 && none.adjusted === 0 && none.band.key === 'first', 'nothing answered: 0%, never below zero');
 ok(none.gaps.every(g => g.type === 'unreached'), 'nothing reached in time: gaps say so rather than guessing the cause');
+const stopped = S.analyse({ assessment: A, responses: {}, timing: Object.fromEntries(A.sections.map(s => [s.key, { used: 0, timedOut: false, ended: true }])) });
+ok(stopped.gaps.every(g => g.type === 'unreached') && stopped.sections.every(s => s.ended), 'check ended early: unanswered skills are "not reached", not blamed on speed or understanding');
 
 const half = Object.fromEntries(Object.entries(all).filter((_, i) => i % 2));
 const mid = S.analyse({ assessment: A, responses: half, timing, birthMonth: 11 });

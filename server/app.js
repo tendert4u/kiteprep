@@ -168,7 +168,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     if (!SKILL_SUBJECTS[subject] || !SKILL_YEARS.includes(year) || !/^[A-Za-z0-9_-]{1,32}$/.test(seed)) bad('That check result is not valid.');
     const A = buildAssessment({ subject, year, seed }); const ids = new Set(A.sections.flatMap(s => s.questions.map(q => q.id))); const keys = new Set(A.sections.map(s => s.key));
     const responses = {}; for (const [k, v] of Object.entries(b.responses || {})) if (ids.has(k) && v != null && String(v).trim()) responses[k] = String(v).slice(0, 80);
-    const timing = {}; for (const [k, v] of Object.entries(b.timing || {})) if (keys.has(k) && v) timing[k] = { used: Math.max(0, Math.min(3600, Math.round(Number(v.used) || 0))), timedOut: !!v.timedOut };
+    const timing = {}; for (const [k, v] of Object.entries(b.timing || {})) if (keys.has(k) && v) timing[k] = { used: Math.max(0, Math.min(3600, Math.round(Number(v.used) || 0))), timedOut: !!v.timedOut, ...(v.ended ? { ended: true } : {}) };
     const a = b.adult || {}; const pick = x => (Array.isArray(x) ? x : []).map(String).filter(v => SKILL_ADULT.includes(v)).slice(0, 12);
     const adult = { obs: pick(a.obs), read: pick(a.read), wr: pick(a.wr), writing: String(a.writing || '').slice(0, 3000) };
     const month = Number(b.birthMonth); const childId = b.childId ? childOf(user, String(b.childId)).id : null;

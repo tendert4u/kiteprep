@@ -90,13 +90,13 @@ ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hija
 // Kite Club Studio: foundation check reports belong to the parent's account
 { const { buildAssessment } = await import('../assets/js/skills.js'); const As = buildAssessment({ subject: 'maths', year: 4, seed: 'abc123' });
   const q1 = As.sections[0].questions[0]; const rec = { subject: 'maths', year: 4, seed: 'abc123', childId: 'c_maya123', name: 'Maya', tutor: 'kai', birthMonth: 7, at: Date.now(),
-    responses: { [q1.id]: q1.answer, 'not-a-question': '5', [As.sections[0].questions[1].id]: 'x'.repeat(500) }, timing: { facts: { used: 80, timedOut: false }, bogus: { used: 9 } }, adult: { obs: ['fingers', '<script>'], writing: 'hello' } };
+    responses: { [q1.id]: q1.answer, 'not-a-question': '5', [As.sections[0].questions[1].id]: 'x'.repeat(500) }, timing: { facts: { used: 80, timedOut: false }, add: { used: 30, timedOut: false, ended: true }, bogus: { used: 9 } }, adult: { obs: ['fingers', '<script>'], writing: 'hello' } };
   const SR = client();
   ok((await SR('POST', '/api/skills/reports', rec)).status === 401, 'studio report: must be logged in to save');
   ok((await SR('GET', '/api/skills/reports')).status === 401, 'studio reports: must be logged in to list');
   r = await A('POST', '/api/skills/reports', rec); ok(r.status === 200 && r.body.report.id.startsWith('sr_') && r.body.report.childId === 'c_maya123', 'studio report saved to the account, linked to the child');
   const saved = r.body.report;
-  ok(!('not-a-question' in saved.responses) && saved.responses[As.sections[0].questions[1].id].length === 80 && !saved.timing.bogus, 'only real question ids and parts are kept, answers are capped');
+  ok(!('not-a-question' in saved.responses) && saved.responses[As.sections[0].questions[1].id].length === 80 && !saved.timing.bogus && saved.timing.add.ended === true && !('ended' in saved.timing.facts), 'only real question ids and parts are kept, answers are capped');
   ok(saved.adult.obs.join() === 'fingers' && saved.adult.writing === 'hello', 'parent notes are limited to known checklist items');
   ok((await A('POST', '/api/skills/reports', { ...rec, seed: '../x' })).status === 400 && (await A('POST', '/api/skills/reports', { ...rec, year: 6 })).status === 400, 'invalid seed or year 6 rejected');
   ok((await A('POST', '/api/skills/reports', { ...rec, childId: 'c_someone' })).status === 404, 'cannot link a report to another family\'s child');

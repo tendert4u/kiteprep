@@ -333,7 +333,7 @@ export function analyse({ assessment: A, responses = {}, timing = {}, birthMonth
     k.total++; k[m.status]++; if (m.tag) k.tags[m.tag] = (k.tags[m.tag] || 0) + 1;
   }
   const sections = A.sections.map(s => { const qs = s.questions.map(q => marked[q.id]); const c = qs.filter(m => m.status === 'correct').length, att = qs.filter(m => m.status !== 'blank').length; const t = timing[s.key] || {};
-    return { key: s.key, title: s.title, total: qs.length, correct: c, attempted: att, blank: qs.length - att, pct: pct(c, qs.length), accuracy: pct(c, att), seconds: s.seconds, used: Math.min(s.seconds, Math.round(t.used ?? s.seconds)), timedOut: !!t.timedOut }; });
+    return { key: s.key, title: s.title, total: qs.length, correct: c, attempted: att, blank: qs.length - att, pct: pct(c, qs.length), accuracy: pct(c, att), seconds: s.seconds, used: Math.min(s.seconds, Math.round(t.used ?? s.seconds)), timedOut: !!t.timedOut, ended: !!t.ended }; });
   const correct = sections.reduce((n, s) => n + s.correct, 0), raw = pct(correct, A.total);
   const adj = birthMonth ? ageAdjustment(birthMonth) : 0, adjusted = Math.max(0, Math.min(100, raw + adj));
   const band = bandFor(adjusted);
@@ -349,7 +349,7 @@ export function analyse({ assessment: A, responses = {}, timing = {}, birthMonth
 }
 function gapType(k, sec) {
   const misses = k.incorrect + k.blank;
-  if (k.blank === k.total && sec?.timedOut) return 'unreached';
+  if (k.blank === k.total && (sec?.timedOut || sec?.ended)) return 'unreached';
   if (k.blank >= Math.max(1, misses / 2) && sec?.timedOut) return 'speed';
   const slips = ['carrying', 'place-value', 'fact-slip', 'remainder'].reduce((n, t) => n + (k.tags[t] || 0), 0);
   if (slips && slips >= k.incorrect / 2 && k.pct >= 40) return 'accuracy';
