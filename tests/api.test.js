@@ -87,6 +87,24 @@ r = await A('GET', '/api/cohort?childId=c_maya123'); ok(r.body.topics['m-fractio
 await B('POST', '/api/signup', { name: 'Bo', email: 'bo@example.com', password: 'correct-horse' });
 ok((await B('GET', '/api/cohort?childId=c_maya123')).status === 404, 'another family cannot read this child');
 ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hijack') })).status === 404, 'another family cannot overwrite this child');
+// Kite Club Studio: foundation check reports belong to the parent's account
+{ const { buildAssessment } = await import('../assets/js/skills.js'); const As = buildAssessment({ subject: 'maths', year: 4, seed: 'abc123' });
+  const q1 = As.sections[0].questions[0]; const rec = { subject: 'maths', year: 4, seed: 'abc123', childId: 'c_maya123', name: 'Maya', tutor: 'kai', birthMonth: 7, at: Date.now(),
+    responses: { [q1.id]: q1.answer, 'not-a-question': '5', [As.sections[0].questions[1].id]: 'x'.repeat(500) }, timing: { facts: { used: 80, timedOut: false }, bogus: { used: 9 } }, adult: { obs: ['fingers', '<script>'], writing: 'hello' } };
+  const SR = client();
+  ok((await SR('POST', '/api/skills/reports', rec)).status === 401, 'studio report: must be logged in to save');
+  ok((await SR('GET', '/api/skills/reports')).status === 401, 'studio reports: must be logged in to list');
+  r = await A('POST', '/api/skills/reports', rec); ok(r.status === 200 && r.body.report.id.startsWith('sr_') && r.body.report.childId === 'c_maya123', 'studio report saved to the account, linked to the child');
+  const saved = r.body.report;
+  ok(!('not-a-question' in saved.responses) && saved.responses[As.sections[0].questions[1].id].length === 80 && !saved.timing.bogus, 'only real question ids and parts are kept, answers are capped');
+  ok(saved.adult.obs.join() === 'fingers' && saved.adult.writing === 'hello', 'parent notes are limited to known checklist items');
+  ok((await A('POST', '/api/skills/reports', { ...rec, seed: '../x' })).status === 400 && (await A('POST', '/api/skills/reports', { ...rec, year: 6 })).status === 400, 'invalid seed or year 6 rejected');
+  ok((await A('POST', '/api/skills/reports', { ...rec, childId: 'c_someone' })).status === 404, 'cannot link a report to another family\'s child');
+  r = await A('GET', '/api/skills/reports'); ok(r.body.reports.length === 1 && r.body.reports[0].seed === 'abc123', 'parent lists their reports');
+  ok((await B('GET', '/api/skills/reports')).body.reports.length === 0, 'another family sees none of them');
+  ok((await B('DELETE', `/api/skills/reports/${saved.id}`)).status === 404, 'another family cannot delete them');
+  ok((await A('GET', '/api/account/export')).body.skillsStudioReports.length === 1, 'studio reports are in the data export');
+  ok((await A('DELETE', `/api/skills/reports/${saved.id}`)).status === 200 && (await A('GET', '/api/skills/reports')).body.reports.length === 0, 'parent can delete a report'); }
 const today = new Date(); const dk = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
 await A('PUT', '/api/children/c_maya123', { doc: { ...childDoc('c_maya123', 'Maya'), house: 'tide', ledger: [{ d: dk, r: 'Correct answers', c: 70, h: 7, n: 7 }] } });
 r = await A('GET', '/api/houses'); ok(r.body.houses.length === 4 && r.body.houses.find(h => h.id === 'tide').points === 7 && r.body.houses.find(h => h.id === 'tide').active === 1, 'house standings: this week\'s points per house, anonymous');

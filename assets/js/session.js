@@ -15,6 +15,7 @@ import { toast, showCert, ask, tip } from './ui.js';
 import { sessionStat } from './explain.js';
 import { NVR_DEFS } from './gen/nvr.js';
 import { renderDiagram } from './diagrams.js';
+import { timerCues, soundOn, setSound, canSpeak } from './cues.js';
 
 // Shape questions get their picture up front (stage 0 shows only what the question gives you).
 export const Q_PICTURE = new Set(['rect', 'tri-area', 'cuboid', 'lshape', 'line-angles', 'iso', 'polygon']);
@@ -65,6 +66,10 @@ export function runSession(root, opts) {
   if (opts.shuffle) plan.sort(() => Math.random() - .5);
   const level = {}; const answers = []; let idx = 0, q = null, qStart = 0, sessStart = Date.now(), tick = null, locked = false, streak = 0, hintsShown = 0, hintList = [], conf = null, aiUsed = false, offered = false;
   const E = expectedLevel(child); const floor = t => minLevel(child, t);
+  // Timed work (mocks, timed homework): the clock says when to start, when one minute is left and when time is up.
+  let cueText = '', cueAt = 0;
+  const showCue = t => { cueText = t; cueAt = Date.now(); const c = root.querySelector('[data-cue]'); if (c) { c.textContent = t; c.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } };
+  const cues = opts.limitSec ? timerCues(opts.limitSec, showCue) : null;
   // Start at the child's year standard (or their catch-up level); guided learning starts there too, with hints open.
   const lvl = t => level[t] ?? floor(t);
 
@@ -79,7 +84,8 @@ export function runSession(root, opts) {
     const limit = opts.limitSec; const el = (Date.now() - sessStart) / 1000;
     return `<div class="sess-top"><button class="btn ghost sm" data-exit>✕ ${exam ? 'Leave exam' : 'Stop'}</button>
       <div class="st-t"><small>${esc(opts.title)}${q.section ? ' · ' + esc(q.section) : ''}</small><b>Question ${idx + 1} of ${plan.length}</b></div>
-      <div class="timers">${limit ? `<span class="tbox ${limit - el < 60 ? 'hot' : ''}" data-left>⏳ ${mmss(Math.max(0, limit - el))}</span>` : ''}<span class="tbox" data-qt>⏱ 0:00</span>${M.coins !== false && !exam ? `<span class="tbox coin">🪙 ${child.coins}</span>` : ''}</div></div>
+      <div class="timers">${limit ? `<span class="tbox ${limit - el < 60 ? 'hot' : ''}" data-left>⏳ ${mmss(Math.max(0, limit - el))}</span>${canSpeak() ? `<button class="tbox cue-snd" data-cuesnd aria-pressed="${soundOn()}" title="Spoken timer cues">${soundOn() ? '🔊' : '🔇'}<span class="sr">Spoken timer cues ${soundOn() ? 'on' : 'off'}</span></button>` : ''}` : ''}<span class="tbox" data-qt>⏱ 0:00</span>${M.coins !== false && !exam ? `<span class="tbox coin">🪙 ${child.coins}</span>` : ''}</div></div>
+      ${limit ? `<p class="sess-cue" data-cue aria-live="assertive"${cueText && Date.now() - cueAt < 5000 ? '' : ' hidden'}>${esc(cueText)}</p>` : ''}
       <div class="qdots">${plan.map((_, i) => `<i class="${i < idx ? (M.marking ? (answers[i]?.correct ? 'ok' : 'no') : 'done') : i === idx ? 'on' : ''}"></i>`).join('')}</div>`;
   }
   function render() {
@@ -99,6 +105,7 @@ export function runSession(root, opts) {
     root.querySelectorAll('.choice').forEach(b => b.onclick = () => answer(q.choices[+b.dataset.i], b));
     root.querySelectorAll('[data-conf]').forEach(b => b.onclick = () => { conf = b.dataset.conf; root.querySelectorAll('[data-conf]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     const hb = root.querySelector('[data-hint]'); if (hb) hb.onclick = showHint;
+    const cs = root.querySelector('[data-cuesnd]'); if (cs) cs.onclick = () => { setSound(!soundOn()); cs.setAttribute('aria-pressed', soundOn()); cs.firstChild.textContent = soundOn() ? '🔊' : '🔇'; cs.querySelector('.sr').textContent = `Spoken timer cues ${soundOn() ? 'on' : 'off'}`; };
     const ai = root.querySelector('[data-ai]'); if (ai) ai.onclick = askAi;
     const f = root.querySelector('[data-form]'); if (f) { f.onsubmit = e => { e.preventDefault(); answer(f.querySelector('input').value.trim()); }; setTimeout(() => f.querySelector('input').focus(), 30); }
     startTick();
@@ -121,7 +128,8 @@ export function runSession(root, opts) {
       const el = (Date.now() - qStart) / 1000; const qt = root.querySelector('[data-qt]'); if (qt && !locked) qt.textContent = '⏱ ' + mmss(el);
       // Offer a hint when a question seems to be hard for this child.
       if (M.hints === 'offer' && !offered && !locked && hintsShown === 0 && (el > q.target * 1.3 || (el > 12 && ['gap', 'new'].includes(stage(child, q.topic).key)))) { offered = true; const hb = root.querySelector('[data-hint]'); if (hb) { hb.classList.add('pulse'); hb.firstChild.textContent = '💡 Stuck? Try a hint '; } }
-      if (opts.limitSec) { const left = opts.limitSec - (Date.now() - sessStart) / 1000; const l = root.querySelector('[data-left]'); if (l) { l.textContent = '⏳ ' + mmss(Math.max(0, left)); l.classList.toggle('hot', left < 60); } if (left <= 0) { toast('⏰ Time is up! Let\'s see how you did.'); finish(); } }
+      if (opts.limitSec) { const left = opts.limitSec - (Date.now() - sessStart) / 1000; const l = root.querySelector('[data-left]'); if (l) { l.textContent = '⏳ ' + mmss(Math.max(0, left)); l.classList.toggle('hot', left < 60); } cues?.tick(left); if (left <= 0) { cues?.end(); toast('⏰ Time is up! Let\'s see how you did.'); finish(); } }
+      const cueEl = root.querySelector('[data-cue]'); if (cueEl && !cueEl.hidden && Date.now() - cueAt > 5000) cueEl.hidden = true;
     }, 500);
   }
   function stop() { clearInterval(tick); document.removeEventListener('keydown', keys); }
@@ -165,7 +173,7 @@ export function runSession(root, opts) {
     else if (locked && e.key === 'Enter') { const n = root.querySelector('[data-next]'); n && (e.preventDefault(), n.click()); }
   };
   document.addEventListener('keydown', keys);
-  next();
+  next(); cues?.start();
   return { stop };
 }
 const PRAISE = ['Brilliant!', 'Spot on!', 'Superstar!', 'Nailed it!', 'Fantastic!', 'Great thinking!', 'You\'re on fire!', 'Correct!'];

@@ -48,10 +48,16 @@ function authPage(mode = 'login') {
   bindTop();
   $('[data-demo]').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Loading the demo…'; try { await st.seedDemo(); } catch (x) { e.target.disabled = false; e.target.textContent = '✨ Explore the demo family'; return toast(x.message, 'bad'); } toast('👋 Welcome to the demo family: Maya (Kent Test) and Leo (All-Rounder)'); go('#/parent'); };
   $('[data-auth]').onsubmit = async e => { e.preventDefault(); const d = new FormData(e.target); const err = $('.err', e.target);
-    try { if (mode === 'signup') { await st.signup({ name: d.get('name'), email: d.get('email'), password: d.get('password') }); toast('🎉 Account created: now add your child'); go('#/parent/add'); } else { await st.login(d.get('email'), d.get('password')); go('#/parent'); } }
+    try { if (mode === 'signup') { await st.signup({ name: d.get('name'), email: d.get('email'), password: d.get('password') }); if (backToStudio()) return; toast('🎉 Welcome to the Kite Club! Now add your child'); go('#/parent/add'); } else { await st.login(d.get('email'), d.get('password')); if (backToStudio()) return; go('#/parent'); } }
     catch (x) { err.hidden = false; err.textContent = x.message; } };
 }
 
+/** Parents sent here from the Kite Club Studio go back to the check they were starting (same-site pages only). */
+function backToStudio() {
+  let to = null; try { to = sessionStorage.getItem('kp-after-login'); sessionStorage.removeItem('kp-after-login'); } catch (e) { /* ignore */ }
+  if (!to || !/^skills\.html(#[A-Za-z0-9/_-]*)?$/.test(to)) return false;
+  location.href = to; return true;
+}
 function bindTop() {
   const t = document.querySelector('button[data-themetoggle]'); if (t) t.onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('studywise:theme', r.dataset.theme); } catch (e) { /* ignore */ } };
   const l = document.querySelector('[data-logout]'); if (l) l.onclick = async () => { await st.logout(); go('#/login'); };

@@ -24,7 +24,7 @@ export const GUIDES = [
 
 function page({ title, desc, body, depth = 0, active = '', scripts = [], styles = [], bodyClass = 'landing site' }) {
   const p = depth ? '../' : '';
-  const nav = [['index.html#school', 'How it works', ''], ['check.html', 'Free readiness check', 'check'], ['try.html', 'Try it free', 'try'], ['guides/index.html', '11+ guides', 'guides'], ['index.html#pricing', 'Pricing', '']];
+  const nav = [['index.html#school', 'How it works', ''], ['skills.html', 'Kite Club Studio', 'skills'], ['try.html', 'Try it free', 'try'], ['guides/index.html', '11+ guides', 'guides'], ['index.html#pricing', 'Pricing', '']];
   return `<!doctype html>
 <html lang="en-GB">
 <head>
@@ -51,7 +51,7 @@ ${body}
 </main>
 <footer class="sitefoot"><div class="wrap sf-grid">
   <div><a class="brand" href="${p}index.html">${LOGO}<span>KitePrep</span></a><p class="slogan-f">11+ ready. SATs ready. Secondary school ready.</p><p class="muted sm">The online 11+ and SATs school for Years 3–6. Short lessons, adaptive practice and clear reports for parents.</p></div>
-  <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}try.html#papers">Free practice papers</a><a href="${p}skills.html">Skills Studio</a><a href="${p}app.html#/login">Demo family</a></div>
+  <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}try.html#papers">Free practice papers</a><a href="${p}skills.html">11+ Foundation Assessment Check</a><a href="${p}app.html#/login">Demo family</a></div>
   <div><h4>11+ guides</h4>${GUIDES.slice(0, 6).map(([s, t]) => `<a href="${p}guides/${s}.html">${t}</a>`).join('')}</div>
   <div><h4>KitePrep</h4><a href="${p}index.html#pricing">Pricing</a><a href="${p}privacy.html">Privacy policy</a><a href="${p}terms.html">Terms and refunds</a><a href="mailto:hello@kiteprep.co.uk">Contact us</a></div>
 </div><p class="wrap muted sm sf-legal">© ${new Date().getFullYear()} KitePrep. Exam information is checked regularly, but formats and dates change: always confirm with the school or local authority.</p><p class="wrap muted sm sf-indep">${esc(INDEPENDENCE)}</p></footer>
@@ -73,7 +73,7 @@ const guideShell = (slug, title, lede, sections, { faq = [] } = {}) => {
     ${sections.map(([h, html]) => `<section id="${id(h)}"><h2>${esc(h)}</h2>${html}</section>`).join('\n    ')}
     ${faq.length ? `<section id="questions"><h2>Common questions</h2>${faq.map(([q, a]) => `<details class="g-faq"><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</section>` : ''}
     <p class="g-note g-indep"><b>About this guide:</b> ${esc(INDEPENDENCE)}</p>
-    <div class="g-cta"><div><h3>See where your child is now</h3><p>Our free readiness check takes about 8 minutes. Questions are matched to your child's year group, and you get a clear summary with next steps. No account needed.</p></div><a class="btn primary" href="../check.html">Start the free check</a></div>
+    <div class="g-cta"><div><h3>Find your starting point</h3><p>The 11+ Foundation Assessment Check in the Kite Club Studio: timed maths and English checks for children starting Year 4 or Year 5, with a parent report and a two-week plan.</p></div><a class="btn primary" href="../skills.html">Start the check</a></div>
   </article>
   <aside class="g-side"><div class="g-toc"><h4>On this page</h4>${toc.map(h => `<a href="#${id(h)}">${esc(h)}</a>`).join('')}${faq.length ? '<a href="#questions">Common questions</a>' : ''}</div>
     <div class="g-toc"><h4>More guides</h4>${others.map(([s, t]) => `<a href="${s}.html">${esc(t)}</a>`).join('')}</div></aside></div></div>
@@ -155,7 +155,7 @@ G['index'] = `<div class="wrap guide"><nav class="crumbs" aria-label="Breadcrumb
   <p class="eyebrow">Free guides for parents · updated ${UPDATED}</p><h1>11+ and SATs guides</h1><p class="lede">Clear, practical information on how the 11+ works, what each test involves, the key dates and how to help at home. Written for parents, and checked regularly.</p>
   <div class="g-cards">${GUIDES.map(([s, t, d]) => `<a class="g-card" href="${s}.html"><h2>${esc(t)}</h2><p>${esc(d)}</p><span>Read the guide →</span></a>`).join('')}</div>
   <p class="g-note g-indep"><b>About these guides:</b> ${esc(INDEPENDENCE)}</p>
-  <div class="g-cta"><div><h3>Free readiness check</h3><p>About 8 minutes, matched to your child's year group, with a clear summary and next steps. No account needed.</p></div><a class="btn primary" href="../check.html">Start the free check</a></div></div>`;
+  <div class="g-cta"><div><h3>Find your starting point</h3><p>The 11+ Foundation Assessment Check in the Kite Club Studio: timed maths and English checks for children starting Year 4 or Year 5, with a parent report and a two-week plan.</p></div><a class="btn primary" href="../skills.html">Start the check</a></div></div>`;
 
 /* ---------- write ---------- */
 mkdirSync(ROOT + 'guides', { recursive: true });
@@ -164,16 +164,17 @@ writeFileSync(`${ROOT}guides/index.html`, page({ title: '11+ and SATs guides for
 
 writeFileSync(`${ROOT}check.html`, page({ title: 'Free 11+ readiness check | KitePrep', desc: 'A free 8-minute 11+ readiness check matched to your child\'s year group, with a clear summary and next steps. No account needed.', active: 'check', scripts: ['assets/js/check-page.js'], body: `<div class="wrap tool" id="check-app">
   <section class="tool-intro"><p class="eyebrow">Free · no account needed</p><h1>11+ readiness check</h1><p class="lede">Twelve questions matched to your child's year group and target test. Each one adapts to how they're doing. At the end you'll see how they're getting on in each subject, with the answers, worked solutions and clear next steps.</p>
-    <ul class="tool-facts"><li><b>About 8 minutes</b><span>Best done in one sitting</span></li><li><b>Year 3 to Year 6</b><span>Judged against their own year</span></li><li><b>Nothing to install</b><span>Phone, tablet or computer</span></li></ul></section>
+    <p class="muted">Want a fuller picture? The <a class="link" href="skills.html">11+ Foundation Assessment Check</a> in the Kite Club Studio is a timed maths and English check with a detailed parent report.</p>
+    <ul class="tool-facts"><li><b>About 8 minutes</b><span>Best done in one sitting</span></li><li><b>Year 3 to Year 5</b><span>Judged against their own year</span></li><li><b>Nothing to install</b><span>Phone, tablet or computer</span></li></ul></section>
   <section class="card tool-card" data-setup><noscript><p>The check needs JavaScript switched on.</p></noscript></section>
 </div>` }));
 
-writeFileSync(`${ROOT}skills.html`, page({ title: 'Kite Club 11+ Skills Studio: free foundation skills check | KitePrep', desc: 'A free, timed maths and English foundation check for children starting Year 4 or Year 5, with spoken timing cues, new questions every time and a parent report with gaps, strengths and a two-week plan.', active: 'try', scripts: ['assets/js/skills-page.js'], styles: ['assets/css/skills.css'], body: `<div class="studio" id="studio">
-  <aside class="sk-side"><div class="sk-brand">${LOGO}<div><b>Kite Club</b><small>11+ Skills Studio</small></div></div>
-    <h4>Workspace</h4><nav aria-label="Skills Studio"><a href="#" data-nav="studio"><span aria-hidden="true">▦</span>Learning studio</a><a href="#reports" data-nav="reports"><span aria-hidden="true">📊</span>Parent reports</a><a href="#guide" data-nav="guide"><span aria-hidden="true">📖</span>Parent guide</a></nav>
-    <p class="sk-foot">Foundation programme by KitePrep</p></aside>
+writeFileSync(`${ROOT}skills.html`, page({ title: 'Kite Club Studio: 11+ Foundation Assessment Check | KitePrep', desc: 'The 11+ Foundation Assessment Check: a timed maths and English check for children starting Year 4 or Year 5, with spoken timing cues, new questions every time and a parent report with gaps, strengths and a two-week plan.', active: 'skills', scripts: ['assets/js/skills-page.js'], styles: ['assets/css/skills.css'], body: `<div class="studio" id="studio">
+  <aside class="sk-side"><div class="sk-brand">${LOGO}<div><b>Kite Club</b><small>Studio</small></div></div>
+    <h4>Workspace</h4><nav aria-label="Kite Club Studio"><a href="#" data-nav="studio"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg></span>Learning studio</a><a href="#reports" data-nav="reports"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 17v-3M12 17v-5M15 17v-2"/></svg></span>Parent reports</a><a href="#guide" data-nav="guide"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5C5.5 4.5 8.5 4.5 12 6.5c3.5-2 6.5-2 9-1V19c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1z"/><path d="M12 6.5V20"/></svg></span>Parent guide</a></nav>
+    <p class="sk-foot">The Kite Club is KitePrep’s members’ programme</p></aside>
   <div class="sk-main"><div class="sk-top"><h2 data-title>Learning studio</h2><button class="sk-sound" data-sound aria-pressed="true"><span>Sound on</span></button></div>
-    <div data-view tabindex="-1"><noscript><p>The Skills Studio needs JavaScript switched on.</p></noscript></div></div>
+    <div data-view tabindex="-1"><noscript><p>The Kite Club Studio needs JavaScript switched on.</p></noscript></div></div>
 </div>` }));
 
 writeFileSync(`${ROOT}try.html`, page({ title: 'Try KitePrep free: 11+ practice, lessons and word games', desc: 'Try KitePrep without signing up: 11+ practice questions with worked solutions, a lesson from Pip and vocabulary games, all matched to your child\'s year group.', active: 'try', scripts: ['assets/js/try-page.js'], body: `<div class="wrap tool" id="try-app">
@@ -183,7 +184,7 @@ writeFileSync(`${ROOT}try.html`, page({ title: 'Try KitePrep free: 11+ practice,
   <section class="card tool-card" id="lesson"><div class="tc-h"><div><h2>A lesson from Pip</h2><p class="muted">Short animated lessons teach each topic before practice. Pip reads them aloud (turn your sound on).</p></div></div><div data-lesson></div></section>
   <section class="card tool-card" id="words"><div class="tc-h"><div><h2>Word games</h2><p class="muted">Vocabulary is tested in English and verbal reasoning. These games use words chosen for each year group.</p></div></div><div data-words></div></section>
   <section class="card tool-card" id="fractions"><div class="tc-h"><div><h2>Fraction Arcade</h2><p class="muted">Fractions come up in every 11+ maths paper. Shade, compare, match, add and place them on a number line, at three levels, or race the 60-second blitz.</p></div></div><div data-fractions></div></section>
-  <section class="card tool-card" id="studio"><div class="tc-h"><div><h2>Foundation skills check</h2><p class="muted">For children starting Year 4 or Year 5: timed maths and English checks with a friendly tutor who reads out the timings. New questions every time, and a parent report with gaps, strengths and a two-week plan.</p></div><a class="btn primary" href="skills.html">Open the Skills Studio</a></div></section>
+  <section class="card tool-card" id="studio"><div class="tc-h"><div><h2>11+ Foundation Assessment Check</h2><p class="muted">Find your starting point. For children starting Year 4 or Year 5: timed maths and English checks with a friendly tutor who reads out the timings. New questions every time, and a parent report with gaps, strengths and a two-week plan, saved to your account.</p></div><a class="btn primary" href="skills.html">Open the Kite Club Studio</a></div></section>
   <section class="card tool-card" id="papers"><div class="tc-h"><div><h2>Free 11+ practice papers</h2><p class="muted">A full timed paper in each subject to download and print, with a separate answer booklet. Papers 2 to 10 for every subject come with a KitePrep plan or free trial.</p></div></div>
     <div class="scrollx"><table class="ptable"><tbody>${PAPER_SUBJECTS.map(s => `<tr><td><b>${s.icon} ${s.name}: Paper 1</b><br><small class="muted">${s.time} · ${s.format}</small></td><td style="text-align:right;white-space:nowrap"><a class="btn sm" href="${paperUrl(s.key, 1)}" target="_blank" rel="noopener">Questions (PDF)</a> <a class="btn sm ghost" href="${paperUrl(s.key, 1, true)}" target="_blank" rel="noopener">Answers (PDF)</a></td></tr>`).join('')}</tbody></table></div>
     <p class="muted small">${esc(INDEPENDENCE)}</p></section>

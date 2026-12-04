@@ -697,3 +697,10 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .pip[data-mood="wow"] .pip-av { animation: jump .5s ease-in-out 2; }
 .pip[data-mood="think"] .pip-av { animation: avthink 2s ease-in-out infinite; } @keyframes avthink { 50% { transform: rotate(-2.5deg); } }
 @media (prefers-reduced-motion: reduce) { .pip .pip-av, .pip .pip-lids, .pip .pip-hand, .pip.talking .pip-mouth { animation: none; } .pip.talking .pip-jaw { opacity: 0; } }
+/* spoken timer cues in timed sessions (assets/js/cues.js) */
+button.tbox.cue-snd { cursor: pointer; font: inherit; color: inherit; }
+.sess-cue { margin: 8px auto 0; width: fit-content; padding: 6px 16px; border-radius: 99px; background: var(--brand); color: #fff; font-weight: 800; }
+.sess-cue.pop { animation: cuepop .5s ease; } @keyframes cuepop { 0% { transform: scale(.85); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .sess-cue.pop { animation: none; } }
+.clubchip { display: inline-flex; align-items: center; gap: 6px; background: #EDE9FE; color: #4C3FA8; font-family: var(--display); font-weight: 600; padding: 4px 12px; border-radius: 99px; font-size: 1rem; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clubchip { background: #2A2650; color: #D9D3FF; } } :root[data-theme="dark"] .clubchip { background: #2A2650; color: #D9D3FF; }

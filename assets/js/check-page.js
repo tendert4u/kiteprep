@@ -14,15 +14,14 @@ const BAR = { ahead: 'var(--good)', secure: 'var(--brand)', developing: 'var(--w
 function renderSetup() {
   setup.innerHTML = `<h2>Before you start</h2>
     <form class="form" data-start>
-      <fieldset class="yr-pick" role="radiogroup" aria-label="Year group"><legend>Which year is your child in?</legend>${[3, 4, 5, 6].map(y => `<label><input type="radio" name="year" value="${y}" required${state.year === y ? ' checked' : ''}><span>Year ${y}</span></label>`).join('')}</fieldset>
-      <label>Which test are they preparing for?<select name="exam">${EXAM_CHOICES.map(k => `<option value="${k}"${k === state.exam ? ' selected' : ''}>${k === 'universal' ? 'Not sure yet (all four subjects)' : esc(EXAMS[k].name)}</option>`).join('')}</select></label>
+      <fieldset class="yr-pick" role="radiogroup" aria-label="Year group"><legend>Which year is your child in?</legend>${[3, 4, 5].map(y => `<label><input type="radio" name="year" value="${y}" required${state.year === y ? ' checked' : ''}><span>Year ${y}</span></label>`).join('')}</fieldset>
+      <label>Which test are they preparing for?<select name="exam">${EXAM_CHOICES.filter(k => k !== 'sats').map(k => `<option value="${k}"${k === state.exam ? ' selected' : ''}>${k === 'universal' ? 'Not sure yet (all four subjects)' : esc(EXAMS[k].name)}</option>`).join('')}</select></label>
       <p class="err" hidden></p>
       <button class="btn primary big-btn">Start the check</button>
     </form>
     <div class="tool-tips"><h3>For the best result</h3><ul><li>Let your child answer on their own. Sit nearby, but please don't help: it's a snapshot of where they are, not a test to pass.</li><li>Paper and a pencil for working out are fine. No calculator.</li><li>Answers aren't marked until the end, just like a real test.</li></ul></div>`;
   const f = setup.querySelector('[data-start]');
   f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); state.year = +d.get('year'); state.exam = d.get('exam');
-    if (state.exam === 'sats' && state.year !== 6) { const er = f.querySelector('.err'); er.hidden = false; er.textContent = 'The SATs check is for Year 6. Choose Year 6, or a different test.'; return; }
     run(); };
 }
 

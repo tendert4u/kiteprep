@@ -1,10 +1,13 @@
 // Kite Club · 11+ Skills Studio (skills.html). A free, timed foundation check in maths or English for children starting
 // Year 4 or Year 5. The chosen tutor reads out when to start, when one minute is left and when time is up, then moves on
 // to the next part by itself. Parents get a report with gaps, strengths, an age-adjusted score and a two-week plan.
-// Nothing is sent anywhere: reports are kept only in this browser (localStorage) and can be printed or saved as PDF.
+// Reports are saved to the parent's KitePrep account (api/skills/reports), so parents log in before a check starts.
+// Only the seed, answers, timings and the parent's notes are stored; the report is rebuilt from them here.
+// Without a KitePrep server (the static preview) reports fall back to this browser, and the page says so.
 import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS } from './skills.js';
 import { tutorSVG, CREW, CREW_ORDER } from './crew.js';
 import { esc } from './util.js';
+import { call, probe } from './api.js';
 
 const app = document.querySelector('#studio');
 const view = app.querySelector('[data-view]'), heading = app.querySelector('[data-title]'), soundBtn = app.querySelector('[data-sound]');
@@ -13,10 +16,29 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: still works, just not saved */ } };
 const prefs = Object.assign({ year: 4, sound: true, tutor: 'kai' }, load(PREFS, {}));
 const keep = () => save(PREFS, prefs);
+
+/* ---------- where reports live ---------- */
+// mode: 'account' (signed in: reports in the parent's account), 'signedout' (server, not logged in),
+// 'preview' (no KitePrep server, e.g. the static preview: reports kept on this device and labelled as such), 'error'.
+const acct = { mode: 'loading', children: [], reports: [], parent: '', error: '' };
+const sortReports = () => acct.reports.sort((a, b) => b.at - a.at);
+async function loadAccount() {
+  if (!(await probe())) { acct.mode = 'preview'; acct.reports = load(KEY, []); return; }
+  try { const m = await call('GET', 'api/me'); acct.parent = m.user?.name || ''; acct.children = (m.children || []).map(c => ({ id: c.id, name: c.name, year: c.year })); }
+  catch (e) { acct.mode = e.status === 401 ? 'signedout' : 'error'; acct.error = e.message; return; }
+  acct.mode = 'account';
+  // Reports made on this device before saving moved to accounts (or saved while offline): move them into the account.
+  const local = load(KEY, []); const left = [];
+  for (const r of local) { try { await call('POST', 'api/skills/reports', r); } catch (e) { if (e.status !== 400) left.push(r); } }
+  if (local.length) save(KEY, left);
+  try { acct.reports = (await call('GET', 'api/skills/reports')).reports; } catch (e) { acct.mode = 'error'; acct.error = e.message; }
+}
+const loginHref = (back, signup) => { try { sessionStorage.setItem('kp-after-login', back); } catch { /* fine */ } return `app.html#/${signup ? 'signup' : 'login'}`; };
+const where = () => acct.mode === 'preview' ? 'on this device (preview)' : 'in your account';
 const mins = s => { const m = Math.floor(s / 60), r = Math.round(s % 60); return r ? `${m} min ${r} sec` : `${m} min`; };
 const clock = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 const sayTime = s => { const m = Math.floor(s / 60), r = s % 60; return [m ? `${m} minute${m > 1 ? 's' : ''}` : '', r ? `${r} seconds` : ''].filter(Boolean).join(' and '); };
-const ICON = { clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>', layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>' };
+const ICON = { report: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 17v-3M12 17v-5M15 17v-2"/></svg>', kite: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 10l8 8 8-8z"/><path d="M12 2v16M4 10h16M12 18c-1 2-3 3-5 3"/></svg>', clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>', layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>' };
 
 /* ---------- voice: every cue is also shown on screen, so the check still works with the sound off ---------- */
 const speech = typeof speechSynthesis !== 'undefined';
@@ -45,7 +67,7 @@ function route() {
   if (run && !run.done) { if (!confirm('Leave the check? The answers so far will not be saved.')) { history.replaceState(null, '', '#check'); return; } stopRun(); }
   const [v, id] = location.hash.slice(1).split('/');
   if (v === 'reports') return reportsView(); if (v === 'guide') return guideView(); if (v === 'report' && id) return reportView(id);
-  if (v === 'start' && SUBJECTS[id]) return setupView(id);
+  if (v === 'start' && SUBJECTS[id]) return acct.mode === 'signedout' || acct.mode === 'error' ? gateView(id) : setupView(id);
   return studioView();
 }
 window.addEventListener('hashchange', route);
@@ -54,20 +76,22 @@ const frame = (title, html, nav) => { heading.textContent = title; setNav(nav); 
 /* ---------- learning studio ---------- */
 const CARD = {
   maths: { blurb: 'Times tables and the four operations.', tiles: ['+', '×', '÷'], cta: 'Explore maths' },
-  english: { blurb: 'Reading, vocabulary, spelling and sentence skills.', tiles: ['A', 'b', 'c'], cta: 'Explore English' },
+  english: { blurb: 'Reading, spelling and sentence skills.', tiles: ['A', 'b', 'c'], cta: 'Explore English' },
 };
 function studioView() {
   const card = s => { const o = overview(s, prefs.year), c = CARD[s];
     return `<article class="sk-card sk-${s}"><div class="sk-tiles" aria-hidden="true">${c.tiles.map((t, i) => `<span style="--r:${[-8, 4, 10][i]}deg">${t}</span>`).join('')}</div>
-      <div class="sk-card-b"><h3>${SUBJECTS[s].name}</h3><p>${c.blurb}</p><p class="sk-meta"><span>${ICON.clock}${mins(o.seconds)}</span><span>${ICON.layers}${o.parts} sections</span><span>${o.questions} questions</span></p>
+      <div class="sk-card-b"><h3>${SUBJECTS[s].name}</h3><p>${c.blurb}</p><p class="sk-meta"><span>${ICON.clock}${mins(o.seconds)}</span><span>${ICON.layers}${o.parts} sections</span></p>
       <a class="btn sk-go" href="#start/${s}">${c.cta}</a></div></article>`; };
-  const n = load(KEY, []).length;
+  const n = acct.reports.length;
   frame('Learning studio', `
-    <section class="sk-hero"><div><p class="sk-eyebrow">Free 11+ foundation assessments</p><h1>Find your starting point.</h1><p>Explore your maths and English skills with a friendly tutor by your side.</p></div>
+    <section class="sk-hero"><div><p class="sk-eyebrow">11+ Foundation Assessment Check</p><h1>Find your starting point.</h1><p>Explore your maths and English skills with a friendly tutor by your side.</p></div>
       <div class="sk-hero-av" aria-hidden="true"><span class="sk-spark">✦</span>${tutorSVG('kai')}${tutorSVG('amara')}</div></section>
-    <div class="sk-row"><h2>Your assessments</h2><div class="sk-seg" role="radiogroup" aria-label="Year group">${[4, 5].map(y => `<button role="radio" aria-checked="${prefs.year === y}" data-year="${y}">Starting Year ${y}</button>`).join('')}</div></div>
+    <div class="sk-row"><h2>Your assessments</h2><div class="sk-seg" role="radiogroup" aria-label="Year group">${[4, 5].map(y => `<button role="radio" aria-checked="${prefs.year === y}" data-year="${y}">Year ${y}</button>`).join('')}</div></div>
     <div class="sk-cards">${card('maths')}${card('english')}</div>
-    <section class="sk-strip"><span class="sk-strip-i" aria-hidden="true">📊</span><div><h3>Parent reports</h3><p>${n ? `${n} saved on this device. See` : 'See'} what clicked, what needs practice and what to try next.</p></div><a class="btn ghost" href="#reports">View reports</a></section>`, 'studio');
+    <section class="sk-strip"><span class="sk-strip-i" aria-hidden="true">${ICON.report}</span><div><h3>Parent reports</h3><p>${n ? `${n} saved ${where()}. See` : 'See'} what clicked, what needs practice and what to try next.</p></div><a class="btn ghost" href="#reports">View reports</a></section>
+    ${acct.mode === 'account' ? `<section class="sk-strip sk-club"><span class="sk-strip-i" aria-hidden="true">${ICON.kite}</span><div><h3>Welcome back to the Kite Club</h3><p>Your members’ area has daily lessons, homework, and timed tests with the same spoken start, one-minute and finish cues.</p></div><a class="btn primary" href="app.html">Go to the members’ area</a></section>`
+    : `<section class="sk-strip sk-club"><span class="sk-strip-i" aria-hidden="true">${ICON.kite}</span><div><h3>Join the Kite Club</h3><p>Kite Club members get short daily lessons, homework, mock tests with spoken timings, and every report saved in one place. Try it free for 3 days.</p></div><a class="btn primary" href="${loginHref('skills.html', true)}">Join the Kite Club</a></section>`}`, 'studio');
   view.querySelectorAll('[data-year]').forEach(b => b.onclick = () => { prefs.year = +b.dataset.year; keep(); studioView(); });
 }
 
@@ -79,7 +103,8 @@ function setupView(subject) {
     <div class="sk-setup">
       <section class="card sk-panel"><h2>Before you start</h2>
         <form data-form class="form">
-          <label>Child’s first name <span class="muted">(optional, stays on this device)</span><input name="name" maxlength="30" autocomplete="off"></label>
+          ${acct.children.length ? `<label>Which child? <select name="child"><option value="">Someone else</option>${acct.children.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></label>` : ''}
+          <label>Child’s first name <span class="muted">(optional, shown on the report)</span><input name="name" maxlength="30" autocomplete="off"></label>
           <label>Birth month <span class="muted">(optional, for the age adjustment)</span><select name="month"><option value="">Prefer not to say</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
           <fieldset class="sk-tutors"><legend>Choose a tutor</legend>${CREW_ORDER.map(id => `<label><input type="radio" name="tutor" value="${id}"${prefs.tutor === id ? ' checked' : ''}><span>${tutorSVG(id, 'mini')}<b>${CREW[id].name}</b></span></label>`).join('')}</fieldset>
           <div class="sk-cuetest"><button type="button" class="btn ghost" data-test>🔊 Test the spoken cues</button><span class="muted small">${speech ? 'Turn the volume up. Every cue is also shown on screen.' : 'This browser can’t speak, so cues will be shown on screen.'}</span></div>
@@ -93,7 +118,18 @@ function setupView(subject) {
   const f = view.querySelector('[data-form]');
   f.tutor.forEach?.(r => r.onchange = () => { prefs.tutor = r.value; keep(); });
   view.querySelector('[data-test]').onclick = async () => { for (const t of ['Ready? Start now!', 'One minute left.', 'Time’s up! Let’s move on to the next part.']) { await say(t); await wait(450); } };
-  f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); prefs.tutor = d.get('tutor') || prefs.tutor; keep(); startRun({ subject, year: prefs.year, name: String(d.get('name') || '').trim().slice(0, 30), month: +d.get('month') || null }); };
+  if (f.child) f.child.onchange = () => { const c = acct.children.find(x => x.id === f.child.value); if (c) f.name.value = c.name; };
+  f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); prefs.tutor = d.get('tutor') || prefs.tutor; keep(); startRun({ subject, year: prefs.year, childId: String(d.get('child') || ''), name: String(d.get('name') || '').trim().slice(0, 30), month: +d.get('month') || null }); };
+}
+/* Not logged in: reports belong to a parent account, so ask the parent to log in (or join) first. */
+function gateView(subject) {
+  const back = `skills.html#start/${subject}`;
+  frame(`${SUBJECTS[subject].name} · Year ${prefs.year}`, `<a class="sk-back" href="#">← Back to the studio</a>
+    <section class="card sk-panel sk-gate"><div class="sk-av" aria-hidden="true">${tutorSVG(prefs.tutor, 'mini')}</div><div>
+      ${acct.mode === 'error' ? `<h2>We couldn’t reach your account</h2><p>${esc(acct.error)}</p><button class="btn primary" data-retry>Try again</button>` : `<h2>Log in to save the report</h2>
+      <p>Reports are saved to your parent account, so you can open them on any device and compare checks over time. It takes a minute to join, and the 3-day trial is free.</p>
+      <div class="sk-gate-a"><a class="btn primary" href="${loginHref(back)}">Log in</a><a class="btn ghost" href="${loginHref(back, true)}">Join the Kite Club free</a></div>`}</div></section>`, 'studio');
+  view.querySelector('[data-retry]')?.addEventListener('click', async () => { await loadAccount(); route(); });
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -187,24 +223,39 @@ function finished() {
   const f = view.querySelector('[data-adult]');
   f.onsubmit = e => { e.preventDefault(); const d = new FormData(f);
     const adult = eng ? { read: d.getAll('read'), writing: String(d.get('writing') || '').slice(0, 3000), wr: d.getAll('wr') } : { obs: d.getAll('obs') };
-    const rec = { id: Date.now().toString(36), at: Date.now(), name: run.name, tutor: prefs.tutor, subject: run.A.subject, year: run.A.year, seed: run.A.seed, birthMonth: run.month, responses: run.responses, timing: run.timing, adult };
-    const all = load(KEY, []); all.unshift(rec); save(KEY, all.slice(0, 20)); run = null; go(`#report/${rec.id}`); };
+    const rec = { id: Date.now().toString(36), at: Date.now(), childId: run.childId || undefined, name: run.name, tutor: prefs.tutor, subject: run.A.subject, year: run.A.year, seed: run.A.seed, birthMonth: run.month, responses: run.responses, timing: run.timing, adult };
+    const btn = f.querySelector('button.big-btn'); btn.disabled = true; btn.textContent = 'Saving the report…';
+    saveReport(rec).then(saved => { run = null; go(`#report/${saved.id}`); }); }
+}
+/** Save to the account; if that fails, keep it on this device and move it to the account next time. */
+async function saveReport(rec) {
+  if (acct.mode === 'account') {
+    try { const { report } = await call('POST', 'api/skills/reports', rec); acct.reports.unshift(report); return report; }
+    catch (e) { alert(`We couldn’t save this report to your account (${e.message}). It is kept on this device and will be moved to your account next time you open the studio.`); }
+  }
+  const all = load(KEY, []); all.unshift(rec); save(KEY, all.slice(0, 20)); acct.reports.unshift(rec); sortReports(); return rec;;
 }
 
 /* ---------- reports ---------- */
 const rebuild = rec => analyse({ assessment: buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed }), responses: rec.responses, timing: rec.timing, birthMonth: rec.birthMonth, adult: rec.adult });
 function reportsView() {
-  const all = load(KEY, []);
-  frame('Parent reports', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent reports</h1><p class="muted">Completed checks are saved in this browser on this device only. Nothing is sent to KitePrep.</p>
+  const all = acct.reports;
+  frame('Parent reports', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent reports</h1><p class="muted">${acct.mode === 'preview' ? '<b>Preview:</b> there is no KitePrep server here, so completed checks are kept in this browser only. On the live site they are saved to the parent’s account.' : acct.mode === 'account' ? 'Completed checks are saved to your KitePrep account, so you can open them on any device.' : 'Completed checks are saved to your parent account.'}</p>
+    ${acct.mode === 'signedout' ? `<section class="card sk-panel"><h2>Log in to see your reports</h2><p>Reports are saved to your parent account.</p><div class="sk-gate-a"><a class="btn primary" href="${loginHref('skills.html#reports')}">Log in</a><a class="btn ghost" href="${loginHref('skills.html#reports', true)}">Join the Kite Club free</a></div></section>` : ''}
     ${all.length ? `<div class="sk-list">${all.map(r => { let a; try { a = rebuild(r); } catch { return ''; } return `<article class="card sk-item"><div><h3>${esc(r.name || 'Your child')} · ${SUBJECTS[r.subject].name}, starting Year ${r.year}</h3><p class="muted">${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · ${a.correct} of ${a.total} correct</p></div><span class="sk-band b-${a.band.key}">${a.band.name}</span><div class="sk-item-a"><a class="btn primary sm" href="#report/${r.id}">Open</a><button class="btn ghost sm" data-del="${r.id}">Delete</button></div></article>`; }).join('')}</div>`
-    : `<section class="card sk-panel"><h2>Your first report</h2><p>Complete a maths or English check to see the skill breakdown, answers and a two-week plan here.</p><a class="btn primary" href="#">Choose an assessment</a></section>`}`, 'reports');
-  view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete this report from this device?')) { save(KEY, load(KEY, []).filter(r => r.id !== b.dataset.del)); reportsView(); } });
+    : acct.mode === 'signedout' ? '' : `<section class="card sk-panel"><h2>Your first report</h2><p>Complete a maths or English check to see the skill breakdown, answers and a two-week plan here.</p><a class="btn primary" href="#">Choose an assessment</a></section>`}`, 'reports');
+  view.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const rid = b.dataset.del, remote = acct.mode === 'account' && rid.startsWith('sr_');
+    if (!confirm(remote ? 'Delete this report from your account? This can’t be undone.' : 'Delete this report from this device?')) return;
+    if (remote) { try { await call('DELETE', `api/skills/reports/${encodeURIComponent(rid)}`); } catch (e) { return alert(e.message); } }
+    else save(KEY, load(KEY, []).filter(r => r.id !== rid));
+    acct.reports = acct.reports.filter(r => r.id !== rid); reportsView(); });
 }
 const TYPE = { unreached: ['Not reached in time', 'Time ran out before these questions, so this check can’t tell whether the skill is secure. Practise for speed in this part, then try it again.'], speed: ['Needs more speed', 'Some questions were not reached in time. Practise for fluency.'], accuracy: ['Careless slips', 'The method is there, but small slips cost marks. Practise checking.'], understanding: ['Needs teaching or revisiting', 'Errors suggest the method or idea is not secure yet. Go back to the basics of this skill.'] };
 const ADULT = { fingers: 'Counted on fingers or wrote working for simple facts: recall is not yet automatic, even where answers were right.', rushed: 'Rushed and made quick slips: practise slowing down to check.', worried: 'Seemed worried by the timer: keep practice short and relaxed, and celebrate personal bests.',
   skipped: 'Skipped or changed words when reading aloud: practise reading aloud daily, following with a finger if it helps.', paused: 'Paused often or sounded out many words: reading fluency needs building, which also speeds up comprehension.', corrected: 'Self-corrected when reading aloud: a good sign of reading for meaning.', expression: 'Read smoothly and with expression: a real strength.' };
 function reportView(id) {
-  const rec = load(KEY, []).find(r => r.id === id); if (!rec) return go('#reports');
+  const rec = acct.reports.find(r => r.id === id); if (!rec) return go('#reports');
   const a = rebuild(rec), who = esc(rec.name || 'Your child'), subj = SUBJECTS[a.subject].name;
   const pos = Math.max(1, Math.min(99, a.adjusted));
   const skillRow = k => `<li><span>${esc(k.name)}</span><span class="sk-mini"><i style="width:${k.pct}%"></i></span><b>${k.correct}/${k.total}</b></li>`;
@@ -247,14 +298,17 @@ function run_answers(a, rec) {
 
 /* ---------- parent guide ---------- */
 function guideView() {
-  frame('Parent guide', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent guide</h1><p class="muted">Set your child up somewhere quiet. The studio handles the timing, the marking and the report.</p>
-    <section class="card sk-panel"><h2>Before they begin</h2><ol><li>Choose the year your child is starting and one subject. Maths and English can be done on different days.</li><li>Choose a tutor and test the spoken cues with the volume up. Every cue is also shown on screen.</li><li>For maths, give your child scrap paper and a pencil. Let them work on their own, and leave a question blank if they’re stuck.</li></ol></section>
+  frame('Parent guide', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent guide</h1><p class="muted sk-lede">Set your child up in a quiet place. The programme handles the timing, marking and results.</p>
+    <section class="card sk-panel"><h2>Before they begin</h2><ol><li>Choose the year your child is starting and one subject. Maths and English can be taken on different days.</li><li>Choose a tutor and test the spoken cues with the device volume on. The clock also shows each time cue on screen.</li><li>For maths, give your child scrap paper and a pencil. Let them work on their own, and leave a question blank if they’re stuck.</li></ol></section>
+    <section class="card sk-panel"><h2>Read the results together</h2><p>Look at correct, incorrect and unanswered questions separately. Try a missed question again without a timer: a correct untimed answer suggests recall or pace needs practice. If the same mistake comes up again, use the worked explanation and practise the method. Small groups of mistakes give you clues about what to look at next.</p></section>
+    <section class="card sk-panel"><h2>Keep a copy</h2><p>Reports are saved to your parent account, so you can open them on any device and compare checks over time. Select “Print / save as PDF” on a report for a paper or PDF copy to keep or share. You can delete a report at any time.</p></section>
     <section class="card sk-panel"><h2>How the timing works</h2><p>Each part has its own timer. The tutor says when to start and when one minute is left. When time is up, the check moves on to the next part by itself. Children can go back to any question in the part they’re on, and finish early if they’re done.</p></section>
-    <section class="card sk-panel"><h2>Reading the results together</h2><p>Look at correct, incorrect and blank answers separately. Try a missed question again without a timer: if it’s right when slower, the skill is there but needs more speed. If the same kind of mistake comes up again, use the worked explanation to practise the method. A few mistakes are normal at this age.</p>
-      <p>The <b>adjusted score</b> makes a small allowance for age: a child born in August is almost a year younger than one born the previous September, so we add up to 3 points for younger children and take off up to 3 for older ones. The bands are a guide to where to focus, not a prediction.</p>
+    <section class="card sk-panel"><h2>What the scores mean</h2><p>The <b>adjusted score</b> makes a small allowance for age: a child born in August is almost a year younger than one born the previous September, so we add up to 3 points for younger children and take off up to 3 for older ones. The bands are a guide to where to focus, not a prediction.</p>
       <div class="scrollx"><table class="ptable"><thead><tr><th>Adjusted score</th><th>Band</th><th>What it means</th></tr></thead><tbody>${BANDS.map((b, i) => `<tr><td>${b.min}${i ? `–${BANDS[i - 1].min - 1}` : '+'}%</td><td><span class="sk-band b-${b.key}">${b.name}</span></td><td>${b.text}</td></tr>`).join('')}</tbody></table></div></section>
-    <section class="card sk-panel"><h2>Keep a copy</h2><p>Reports are kept in this browser on this device only, and nothing is sent to KitePrep. Use “Print / save as PDF” on a report to keep it or share it. Clearing your browser data also clears saved reports.</p></section>
+    <section class="card sk-panel"><h2>Why Year 4 and Year 5?</h2><p>Most 11+ tests are sat in September of Year 6, so the useful time to find gaps is the start of Year 4 or Year 5. That leaves time to build strong foundations calmly, rather than cramming in the final weeks.</p></section>
     <section class="card sk-panel"><h2>Try again later</h2><p>Every check uses new questions, so repeating it in four to six weeks is a fair way to see progress.</p></section>`, 'guide');
 }
 
-route();
+// Load the account first (reports live there), then show the page.
+view.innerHTML = '<p class="muted">Loading…</p>';
+loadAccount().finally(route);

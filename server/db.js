@@ -73,7 +73,13 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS leads (
     id TEXT PRIMARY KEY, email TEXT NOT NULL, tips INTEGER NOT NULL DEFAULT 0, year INTEGER, exam TEXT, overall TEXT, result TEXT NOT NULL,
     unsub_hash TEXT NOT NULL, unsubscribed_at INTEGER, created_at INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS leads_email ON leads(email, created_at)`
+  `CREATE INDEX IF NOT EXISTS leads_email ON leads(email, created_at)`,
+  // Skills Studio: foundation check results saved to the parent's account. `data` holds the seed, answers, timings and the
+  // parent's notes; the report itself is rebuilt from these by assets/js/skills.js. child_id links it to a child on the account (optional).
+  `CREATE TABLE IF NOT EXISTS skill_reports (
+    id TEXT PRIMARY KEY, family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE, child_id TEXT REFERENCES children(id) ON DELETE SET NULL,
+    subject TEXT NOT NULL, year INTEGER NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS skill_reports_family ON skill_reports(family_id, created_at)`
 ];
 
 export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') {

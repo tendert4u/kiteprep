@@ -126,3 +126,14 @@
   .top, .sitefoot, .skip, .sk-side, .sk-top, .no-print, .mnav { display: none !important; } .studio { display: block; background: #fff; } [data-view] { padding: 0; max-width: none; }
   .card { box-shadow: none !important; break-inside: avoid; } .sk-two, .sk-plan { grid-template-columns: 1fr 1fr; } .sk-ans { break-inside: auto; } body { background: #fff; }
 }
+/* line icons, club strip, log-in gate, hero orbit */
+.sk-side a span svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.sk-side a span { display: grid; place-items: center; }
+.sk-strip-i { color: var(--sk-purple2); } .sk-strip .sk-strip-i svg { width: 26px; height: 26px; stroke-width: 1.8; }
+.sk-club { background: var(--sk-tint); border-color: transparent; } .sk-club .sk-strip-i { background: var(--card); }
+.sk-hero::after { content: ""; position: absolute; left: 46%; top: 26%; width: 46%; height: 120%; border: 2px dashed rgba(255,255,255,.28); border-radius: 50%; transform: rotate(-12deg); pointer-events: none; }
+.sk-gate { display: flex; gap: 22px; align-items: center; max-width: 720px; } .sk-gate .sk-av { width: 110px; flex: none; } .sk-gate h2 { margin-top: 0; }
+.sk-gate-a { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.sk-lede { margin-bottom: 18px; font-size: 1.05rem; }
+@media (max-width: 520px) { .sk-gate { flex-direction: column; align-items: flex-start; } .sk-hero::after { display: none; } }
+.sk-strip .btn { white-space: nowrap; }

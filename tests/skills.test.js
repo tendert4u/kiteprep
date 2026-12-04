@@ -2,6 +2,7 @@
 // timings match the published overview, and the report maths (age adjustment, bands, range, plan) holds together.
 import assert from 'node:assert/strict';
 import * as S from '../assets/js/skills.js';
+import { timerCues, CUE } from '../assets/js/cues.js';
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; };
 const low = s => String(s).toLowerCase().trim();
@@ -59,5 +60,11 @@ ok(mid.adjustment === -2 && mid.adjusted === Math.max(0, mid.raw - 2), 'November
 ok(mid.range[0] <= mid.adjusted && mid.range[1] >= mid.adjusted && mid.range[1] - mid.range[0] >= 6, 'range surrounds the adjusted score');
 ok(mid.plan.days.length === 10 && mid.plan.focus.length >= 1, 'plan focuses on the gaps');
 ok(mid.sections.every(s => s.correct <= s.total && s.attempted >= s.correct), 'section counts are consistent');
+
+// spoken timer cues for timed work in the members' area: start, one minute left (once), time's up (once)
+{ const said = []; const c = timerCues(600, t => said.push(t)); c.start(); for (let left = 600; left >= 0; left -= 0.5) c.tick(left); c.end(); c.end();
+  ok(said.join('|') === [CUE.start, CUE.minute, CUE.end].join('|'), 'timed session: start, one minute left once, time up once');
+  const short = []; const d = timerCues(60, t => short.push(t)); d.start(); for (let left = 60; left >= 0; left--) d.tick(left); d.end();
+  ok(short.join('|') === [CUE.start, CUE.end].join('|'), 'no one-minute warning when the whole session is a minute or so'); }
 
 console.log(`skills: ${passed} checks passed`);

@@ -20,6 +20,8 @@ import { resultFromSummary, nextSteps } from '../assets/js/freecheck.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
 import { paperSubject, isFreePaper, paperFileName, PAPER_COUNT } from '../assets/js/papers.js';
 import { SUBTOPICS } from '../assets/js/data/skills.js';
+import { buildAssessment, SUBJECTS as SKILL_SUBJECTS, YEARS as SKILL_YEARS } from '../assets/js/skills.js';
+import { CREW_ORDER } from '../assets/js/crew.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
 const scrypt = promisify(_scrypt);
@@ -158,6 +160,23 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     D.q('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
     return cookie(req, token, SESSION_DAYS * 86400);
   }
+  /* ---------- Skills Studio reports ---------- */
+  // A saved check is small: the seed rebuilds the questions, so we keep only answers to real question ids, timings and the parent's notes.
+  const SKILL_ADULT = ['fingers', 'rushed', 'worried', 'skipped', 'paused', 'corrected', 'expression', 'capitals', 'order', 'spelling', 'joining', 'speech', 'paragraphs', 'vocabulary'];
+  function skillRecord(b, user) {
+    const subject = String(b.subject || ''), year = Number(b.year), seed = String(b.seed ?? '');
+    if (!SKILL_SUBJECTS[subject] || !SKILL_YEARS.includes(year) || !/^[A-Za-z0-9_-]{1,32}$/.test(seed)) bad('That check result is not valid.');
+    const A = buildAssessment({ subject, year, seed }); const ids = new Set(A.sections.flatMap(s => s.questions.map(q => q.id))); const keys = new Set(A.sections.map(s => s.key));
+    const responses = {}; for (const [k, v] of Object.entries(b.responses || {})) if (ids.has(k) && v != null && String(v).trim()) responses[k] = String(v).slice(0, 80);
+    const timing = {}; for (const [k, v] of Object.entries(b.timing || {})) if (keys.has(k) && v) timing[k] = { used: Math.max(0, Math.min(3600, Math.round(Number(v.used) || 0))), timedOut: !!v.timedOut };
+    const a = b.adult || {}; const pick = x => (Array.isArray(x) ? x : []).map(String).filter(v => SKILL_ADULT.includes(v)).slice(0, 12);
+    const adult = { obs: pick(a.obs), read: pick(a.read), wr: pick(a.wr), writing: String(a.writing || '').slice(0, 3000) };
+    const month = Number(b.birthMonth); const childId = b.childId ? childOf(user, String(b.childId)).id : null;
+    const at = Number(b.at); const when = Number.isFinite(at) && at > Date.now() - 400 * DAY && at <= Date.now() + 60e3 ? Math.round(at) : Date.now();
+    return { childId, subject, year, seed, at: when, name: String(b.name || '').trim().slice(0, 30), tutor: CREW_ORDER.includes(b.tutor) ? b.tutor : CREW_ORDER[0],
+      birthMonth: Number.isInteger(month) && month >= 1 && month <= 12 ? month : null, responses, timing, adult };
+  }
+  const skillJson = r => ({ ...JSON.parse(r.data), id: r.id, childId: r.child_id, subject: r.subject, year: r.year, at: r.created_at });
   function me(user) {
     const f = fam(user);
     return { user: { email: user.email, name: user.name, admin: isAdmin(user), emailVerified: !!user.email_verified_at }, family: familyDoc(D, f, user), children: D.q('SELECT doc FROM children WHERE family_id = ? ORDER BY created_at').all(f.id).map(r => JSON.parse(r.doc)), stripe: stripeEnabled() };
@@ -348,6 +367,14 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       const f = fam(u); const out = await mail('readiness-resend', { to: u.email, subject: trialReportSubject(r), html: withFooter(renderTrialReportHTML(r, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${r.verdict}\n\nOpen KitePrep to see ${r.child.name}'s full readiness report.`, familyId: f.id, childId: k.id });
       return { ...out, to: u.email }; },
     // Admin dashboard (ADMIN_EMAILS only)
+    'GET /api/skills/reports': req => { const u = need(req); return { reports: D.q('SELECT * FROM skill_reports WHERE family_id = ? ORDER BY created_at DESC LIMIT 200').all(u.family_id).map(skillJson) }; },
+    'POST /api/skills/reports': async req => {
+      const u = need(req); const r = skillRecord(await json(req), u);
+      if (D.q('SELECT COUNT(*) n FROM skill_reports WHERE family_id = ?').get(u.family_id).n >= 200) bad('You have 200 saved reports. Please delete some old ones first.', 409);
+      const rid = id('sr_'); const { childId, subject, year, at, ...data } = r;
+      D.q('INSERT INTO skill_reports (id, family_id, child_id, subject, year, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(rid, u.family_id, childId, subject, year, JSON.stringify(data), at);
+      return { report: skillJson(D.q('SELECT * FROM skill_reports WHERE id = ?').get(rid)) }; },
+    'DELETE /api/skills/reports/:id': (req, res, [rid]) => { const u = need(req); const n = D.q('DELETE FROM skill_reports WHERE id = ? AND family_id = ?').run(rid, u.family_id).changes; if (!n) bad('Report not found', 404); return { ok: true }; },
     'GET /api/admin/overview': req => { needAdmin(req); return adminMetrics(adminInput()); },
     'GET /api/admin/emails': req => { needAdmin(req); return { emails: D.q('SELECT id, kind, to_addr, subject, status, created_at FROM email_log ORDER BY id DESC LIMIT 100').all() }; },
     'POST /api/ai/hint': async req => {
@@ -455,6 +482,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
         monthlyReports: per('SELECT child_id, month, created_at, emailed_at, data FROM reports WHERE child_id = ?', r => ({ ...r, data: JSON.parse(r.data) })),
         readinessReports: per('SELECT child_id, created_at, emailed_at, data FROM trial_reports WHERE child_id = ?', r => ({ ...r, data: JSON.parse(r.data) })),
         whiteboards: D.q('SELECT id, child_id, title, mode, created_at, updated_at, doc FROM boards WHERE family_id = ?').all(f.id).map(b => ({ ...b, doc: JSON.parse(b.doc), pictures: D.q('SELECT id, mime, bytes, created_at FROM board_assets WHERE board_id = ?').all(b.id) })),
+        skillsStudioReports: D.q('SELECT * FROM skill_reports WHERE family_id = ? ORDER BY created_at').all(f.id).map(skillJson),
         aiWorkingChecks: per('SELECT child_id, topic, status, misconceptions, source, corrected, created_at FROM board_checks WHERE child_id = ?', r => ({ ...r, misconceptions: JSON.parse(r.misconceptions) })),
         emailsSent: D.q('SELECT kind, subject, status, created_at FROM email_log WHERE family_id = ? ORDER BY id').all(f.id) };
       send(res, 200, out, { 'Content-Disposition': `attachment; filename="kiteprep-data-${new Date().toISOString().slice(0, 10)}.json"` });
