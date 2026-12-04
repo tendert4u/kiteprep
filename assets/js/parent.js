@@ -16,6 +16,7 @@ import { mtcParentHTML } from './mtc.js';
 import * as KD from './dates.js';
 import { verifyBanner, bindVerifyBanner } from './account.js';
 import { PAPER_SUBJECTS, PAPER_COUNT, isFreePaper, paperUrl } from './papers.js';
+import { ks2Card, mountKs2Reports } from './ks2.js';
 
 export const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['papers', '📄', 'Practice papers'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ['account', '⚙️', 'Account'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 
@@ -259,15 +260,15 @@ function planTab(T, c, pr) {
 const PHASES_LABEL = k => (st.L.PHASES[k] || {}).label || k;
 
 // The pages parents use most are always visible; the rest sit under "More".
-const MAIN_TABS = ['insights', 'plan', 'homework', 'mocks', 'reports', 'trial'];
+const MAIN_TABS = ['insights', 'plan', 'homework', 'mocks', 'ks2', 'reports', 'trial'];
 export function childReport(root, id, tab = 'insights') {
   const c = st.child(id); if (!c) return go('#/parent');
-  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['trial', 'Readiness report'], ['reading', 'Reading'], ['dates', 'Key dates'], ['boards', 'Whiteboards'], ['settings', 'Settings']];
+  const pr = st.profile(c); if (tab === 'overview') tab = 'insights'; c.today = c.today; const tabs = [['insights', 'Insights'], ['reports', 'Monthly reports'], ['plan', 'Study plan'], ['syllabus', 'Syllabus & topics'], ['compare', 'Compare'], ['homework', 'Homework'], ['mocks', 'Mocks'], ['ks2', 'KS2 check'], ['rewards', 'Rewards'], ['certificates', 'Certificates'], ['trial', 'Readiness report'], ['reading', 'Reading'], ['dates', 'Key dates'], ['boards', 'Whiteboards'], ['settings', 'Settings']];
   root.innerHTML = `${nav('')}<p class="crumb"><a class="link" href="#/parent">← Family</a></p>
   <section class="topic-h"><div class="hello-l"><span class="kav">${c.avatar}</span><div><p class="yearline"><span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span><span class="eyebrow">${esc(pr.name)}</span></p><h1>${esc(c.name)}'s report</h1><p class="muted sm">${c.schools.length ? 'Target schools: ' + c.schools.map(esc).join(', ') : 'No schools chosen yet: following the All-Rounder plan'}</p></div></div><span${tip(X.readiness(c), 'readiness', c.id)}>${ring(st.readiness(c), { size: 84 })}</span></section>
   <div class="tabs" role="tablist">${tabs.filter(([k]) => MAIN_TABS.includes(k) || k === tab).map(([k, l]) => `<a role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" href="#/parent/child/${id}/${k}">${l}</a>`).join('')}<label class="more-tabs"><span class="sr-only">More</span><select data-moretab aria-label="More pages"><option value="">More ▾</option>${tabs.filter(([k]) => !MAIN_TABS.includes(k) && k !== tab).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div><div data-tab></div>`;
   $('[data-moretab]', root).onchange = e => { if (e.target.value) go(`#/parent/child/${id}/${e.target.value}`); };
-  const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, rewards, certificates, settings, boards: parentBoards, trial: trialTab, reading: parentReading, dates: datesTab })[tab] || insights)(T, c, pr);
+  const T = $('[data-tab]', root); (({ insights, reports: reportsTab, plan: planTab, syllabus, compare, homework, mocks, ks2: ks2Tab, rewards, certificates, settings, boards: parentBoards, trial: trialTab, reading: parentReading, dates: datesTab })[tab] || insights)(T, c, pr);
 }
 function overview(T, c, pr) {
   const days = st.activity(c, 14); const weak = st.weakest(c, 4); const strong = pr.subjects.flatMap(s => SYLLABUS[s].filter(t => !t.writing)).map(t => ({ t, x: st.topicStats(c, t.id) })).filter(o => o.x.answered).sort((a, b) => b.x.perf - a.x.perf).slice(0, 3);
@@ -326,6 +327,11 @@ export function homeworkModal(c, preset) {
   const f = m.el.querySelector('[data-f]');
   f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); const topics = d.getAll('t'); if (!topics.length) { const p = f.querySelector('.err'); p.hidden = false; p.textContent = 'Pick at least one topic.'; return; }
     st.setHomework(c, { title: d.get('title'), topics, n: +d.get('n'), dueDays: +d.get('due'), mins: +d.get('mins'), note: d.get('note'), setBy: 'parent' }); m.close(); toast(`📒 Homework set for ${esc(c.name)}`); go(`#/parent/child/${c.id}/homework`); };
+}
+/* KS2 SATs standard check: start it in the studio for this child, and see their saved KS2 reports. */
+function ks2Tab(T, c) {
+  T.innerHTML = `${ks2Card(c)}<section class="card"><h3>${esc(c.name)}’s KS2 checks</h3><div data-ks2list></div></section>`;
+  mountKs2Reports($('[data-ks2list]', T), c);
 }
 function mocks(T, c) {
   T.innerHTML = `<section class="card"><h3>Mock exam results</h3>${c.mocks.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Date</th><th>Exam</th><th class="num">Score</th><th class="num">%</th><th class="num">Est. standardised</th><th class="num">Percentile</th><th class="num">Time</th></tr></thead><tbody>${c.mocks.map(m => `<tr><td>${date(m.date)}</td><td>${esc(m.examName)}</td><td class="num">${m.correct}/${m.total}</td><td class="num">${m.pct}%</td><td class="num"><b>${m.std}</b></td><td class="num">${m.liveCohort ? m.cohortPct : '<span class="muted" title="Shown once enough pupils have sat this mock">–</span>'}</td><td class="num">${Math.round(m.seconds / 60)}m</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${esc(c.name)} hasn't taken a mock yet. Mocks unlock in the pupil's "Mock exams" tab.</p>`}

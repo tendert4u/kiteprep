@@ -71,10 +71,10 @@ function go(hash) { if (location.hash !== hash) location.hash = hash; else route
 function setNav(k) { app.querySelectorAll('[data-nav]').forEach(a => a.toggleAttribute('aria-current', a.dataset.nav === k)); }
 function route() {
   if (run && !run.done) { if (!confirm('Leave the check? The answers so far will not be saved.')) { history.replaceState(null, '', '#check'); return; } stopRun(); }
-  const [v, id] = location.hash.slice(1).split('/');
+  const [v, id, who] = location.hash.slice(1).split('/');
   if (v === 'reports') return reportsView(); if (v === 'guide') return guideView(); if (v === 'report' && id) return reportView(id);
   if (v === 'start' && SUBJECTS[id]) return setupView(id);
-  if (v === 'start' && id?.startsWith('sats-') && SUBJECTS[id.slice(5)]) return setupView(id.slice(5), 'sats');
+  if (v === 'start' && id?.startsWith('sats-') && SUBJECTS[id.slice(5)]) return setupView(id.slice(5), 'sats', who ? decodeURIComponent(who) : null);
   return studioView();
 }
 window.addEventListener('hashchange', route);
@@ -118,11 +118,14 @@ function studioView() {
 }
 
 /* ---------- set up: who, tutor, cue test ---------- */
-function setupView(subject, standard) {
+function setupView(subject, standard, childId) {
+  // From the members' area (app.html): the child is chosen and the KS2 year follows their school year.
+  const kid = childId ? acct.children.find(c => c.id === childId) : null;
+  if (kid && standard === 'sats' && SATS_YEARS.includes(+kid.year)) { prefs.satsYear = +kid.year; keep(); }
   const sats = standard === 'sats', year = sats ? prefs.satsYear : prefs.year;
   const o = overview(subject, year, standard);
   frame(sats ? `${ks2Label(year)} · ${SUBJECTS[subject].name}` : `${SUBJECTS[subject].name} · Starting Year ${prefs.year}`, `
-    <a class="sk-back" href="#">← Back to the studio</a>
+    ${childId ? `<a class="sk-back" href="app.html">← Back to the members’ area</a>` : '<a class="sk-back" href="#">← Back to the studio</a>'}
     <div class="sk-setup">
       <section class="card sk-panel"><h2>Before you start</h2>
         <form data-form class="form">
@@ -143,6 +146,7 @@ function setupView(subject, standard) {
   f.tutor.forEach?.(r => r.onchange = () => { prefs.tutor = r.value; keep(); });
   view.querySelector('[data-test]').onclick = async () => { for (const t of ['Ready? Start now!', 'One minute left.', 'Time’s up! Let’s move on to the next section.']) { await say(t); await wait(450); } };
   if (f.child) f.child.onchange = () => { const c = acct.children.find(x => x.id === f.child.value); if (c) f.name.value = c.name; };
+  if (kid && f.child) { f.child.value = kid.id; f.name.value = kid.name; }
   f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); prefs.tutor = d.get('tutor') || prefs.tutor; keep(); startRun({ subject, year, standard, childId: String(d.get('child') || ''), name: String(d.get('name') || '').trim().slice(0, 30), month: +d.get('month') || null }); };
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));

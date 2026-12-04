@@ -751,3 +751,8 @@ fieldset.pp-q { display: block; } .pp-legend { display: flex; gap: 14px; float: 
 .pp-nav { display: flex; flex-wrap: wrap; gap: 10px; } .pp-foot .big-btn { width: auto; }
 @media (max-width: 560px) { .pp-tab span { display: none; } .pp-tab { flex: 1 0 auto; justify-content: center; } .pp-nav { width: 100%; } .pp-nav .btn { flex: 1 1 100%; } }
 .pp-q:not(fieldset) { align-items: flex-start; } .pp-q:not(fieldset) .pp-num, .pp-q:not(fieldset) .pp-body { padding-top: 14px; }
+
+/* KS2 SATs standard check in the members' area (ks2.js) */
+.ks2-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.ks2card h4 { margin: 18px 0 6px; }
+.ks2table .ks2r { display: block; } .ks2table .ks2r small { margin-left: 4px; }

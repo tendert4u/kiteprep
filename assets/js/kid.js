@@ -13,6 +13,7 @@ import * as T from './trial.js';
 import { subName } from './data/skills.js';
 import * as X from './explain.js';
 import * as H from './houses.js';
+import { ks2Card, ks2Year, mountKs2Reports } from './ks2.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const avatar = c => { const bg = st.SHOP.find(s => s.id === c.equipped.bg); const hat = st.SHOP.find(s => s.id === c.equipped.hat); return `<span class="kav" style="background:${bg ? bg.css : ''}">${c.avatar}${hat ? `<span class="khat">${hat.emoji}</span>` : ''}</span>`; };
@@ -324,7 +325,9 @@ export function kidMocks(root, c, examId) {
   }
   root.innerHTML = `${kidNav('mocks')}<div class="page-h"><p class="eyebrow">Exam practice</p><h1>Mock exams</h1><p class="muted">Real exam conditions: timed sections, no feedback until the end, then a full review with Pip's explanations.</p></div>
   <div class="mockgrid">${[...new Set([...ids, 'universal'])].map(id => { const ex = EXAMS[id]; const q = ex.mock.reduce((t, s) => t + s.n, 0), m = ex.mock.reduce((t, s) => t + s.mins, 0); return `<section class="card mockcard"><p class="eyebrow">${esc(ex.board)}</p><h3>${esc(ex.name)}</h3><p class="muted sm">${esc(ex.answerFormat)}</p><ul class="secs">${ex.mock.map(s => `<li>${subjTag(s.subject)}${s.title ? ` <b>${esc(s.title)}</b>` : ''} ${s.n} questions · ${s.mins} min</li>`).join('')}</ul><p><b>${q} questions · ${m} minutes</b></p><a class="btn primary" href="#/kid/mocks/${id}" data-start>Start mock</a></section>`; }).join('')}</div>
+  ${ks2Card(c, { kid: true })}
   <section class="card"><h3>My mock results</h3>${c.mocks.length ? `<div class="scrollx"><table class="ptable"><thead><tr><th>Date</th><th>Exam</th><th class="num">Score</th><th class="num">%</th><th class="num">Std score</th><th class="num">Percentile</th></tr></thead><tbody>${c.mocks.map(m => `<tr><td>${date(m.date)}</td><td>${esc(m.examName)}</td><td class="num">${m.correct}/${m.total}</td><td class="num">${m.pct}%</td><td class="num"><b>${m.std}</b></td><td class="num">${m.liveCohort ? m.cohortPct : '<span class="muted" title="Shown once enough pupils have sat this mock">–</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No mocks yet. Try one when you feel ready!</p>'}</section>`;
+  if (ks2Year(c)) { $('.ks2card', root).insertAdjacentHTML('beforeend', '<h4>My KS2 checks</h4><div data-ks2list></div>'); mountKs2Reports($('[data-ks2list]', root), c, { kid: true }); }
   $$('[data-start]', root).forEach(a => a.onclick = e => { e.preventDefault(); ask('This is a timed mock exam, just like the real thing. Find a quiet place and have some paper ready for working out.', { title: 'Ready to start?', ok: 'Start the clock', cancel: 'Not yet' }).then(y => y && go(a.getAttribute('href'))); });
 }
 
