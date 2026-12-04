@@ -1,0 +1,260 @@
+// Kite Club · 11+ Skills Studio (skills.html). A free, timed foundation check in maths or English for children starting
+// Year 4 or Year 5. The chosen tutor reads out when to start, when one minute is left and when time is up, then moves on
+// to the next part by itself. Parents get a report with gaps, strengths, an age-adjusted score and a two-week plan.
+// Nothing is sent anywhere: reports are kept only in this browser (localStorage) and can be printed or saved as PDF.
+import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS } from './skills.js';
+import { tutorSVG, CREW, CREW_ORDER } from './crew.js';
+import { esc } from './util.js';
+
+const app = document.querySelector('#studio');
+const view = app.querySelector('[data-view]'), heading = app.querySelector('[data-title]'), soundBtn = app.querySelector('[data-sound]');
+const KEY = 'kp-studio-reports', PREFS = 'kp-studio-prefs';
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: still works, just not saved */ } };
+const prefs = Object.assign({ year: 4, sound: true, tutor: 'kai' }, load(PREFS, {}));
+const keep = () => save(PREFS, prefs);
+const mins = s => { const m = Math.floor(s / 60), r = Math.round(s % 60); return r ? `${m} min ${r} sec` : `${m} min`; };
+const clock = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
+const sayTime = s => { const m = Math.floor(s / 60), r = s % 60; return [m ? `${m} minute${m > 1 ? 's' : ''}` : '', r ? `${r} seconds` : ''].filter(Boolean).join(' and '); };
+const ICON = { clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>', layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>' };
+
+/* ---------- voice: every cue is also shown on screen, so the check still works with the sound off ---------- */
+const speech = typeof speechSynthesis !== 'undefined';
+let voice = null; const pickVoice = () => { if (!speech) return; const vs = speechSynthesis.getVoices(); voice = vs.find(v => /en-GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null; };
+if (speech) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text, { cue = true } = {}) {
+  if (cue) { const c = view.querySelector('[data-cue]'); if (c) { c.textContent = text; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
+  const av = view.querySelectorAll('.sk-av .pip');
+  if (!prefs.sound || !speech) return Promise.resolve();
+  return new Promise(done => {
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.lang = 'en-GB'; u.rate = .95; u.pitch = CREW[prefs.tutor]?.pitch || 1;
+    let fin = false; const end = () => { if (fin) return; fin = true; av.forEach(a => a.classList.remove('talking')); done(); };
+    u.onstart = () => av.forEach(a => a.classList.add('talking')); u.onend = end; u.onerror = end; setTimeout(end, 9000);
+    speechSynthesis.speak(u);
+  });
+}
+function setSound(on) { prefs.sound = on; keep(); soundBtn.setAttribute('aria-pressed', on); soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'; if (!on && speech) speechSynthesis.cancel(); }
+soundBtn.onclick = () => setSound(!prefs.sound); setSound(prefs.sound);
+if (!speech) soundBtn.title = 'This browser cannot speak, so the cues are shown on screen instead.';
+
+/* ---------- navigation ---------- */
+let run = null; // the check in progress
+function go(hash) { if (location.hash !== hash) location.hash = hash; else route(); }
+function setNav(k) { app.querySelectorAll('[data-nav]').forEach(a => a.toggleAttribute('aria-current', a.dataset.nav === k)); }
+function route() {
+  if (run && !run.done) { if (!confirm('Leave the check? The answers so far will not be saved.')) { history.replaceState(null, '', '#check'); return; } stopRun(); }
+  const [v, id] = location.hash.slice(1).split('/');
+  if (v === 'reports') return reportsView(); if (v === 'guide') return guideView(); if (v === 'report' && id) return reportView(id);
+  if (v === 'start' && SUBJECTS[id]) return setupView(id);
+  return studioView();
+}
+window.addEventListener('hashchange', route);
+const frame = (title, html, nav) => { heading.textContent = title; setNav(nav); view.innerHTML = html; view.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); };
+
+/* ---------- learning studio ---------- */
+const CARD = {
+  maths: { blurb: 'Times tables and the four operations.', tiles: ['+', '×', '÷'], cta: 'Explore maths' },
+  english: { blurb: 'Reading, vocabulary, spelling and sentence skills.', tiles: ['A', 'b', 'c'], cta: 'Explore English' },
+};
+function studioView() {
+  const card = s => { const o = overview(s, prefs.year), c = CARD[s];
+    return `<article class="sk-card sk-${s}"><div class="sk-tiles" aria-hidden="true">${c.tiles.map((t, i) => `<span style="--r:${[-8, 4, 10][i]}deg">${t}</span>`).join('')}</div>
+      <div class="sk-card-b"><h3>${SUBJECTS[s].name}</h3><p>${c.blurb}</p><p class="sk-meta"><span>${ICON.clock}${mins(o.seconds)}</span><span>${ICON.layers}${o.parts} sections</span><span>${o.questions} questions</span></p>
+      <a class="btn sk-go" href="#start/${s}">${c.cta}</a></div></article>`; };
+  const n = load(KEY, []).length;
+  frame('Learning studio', `
+    <section class="sk-hero"><div><p class="sk-eyebrow">Free 11+ foundation assessments</p><h1>Find your starting point.</h1><p>Explore your maths and English skills with a friendly tutor by your side.</p></div>
+      <div class="sk-hero-av" aria-hidden="true"><span class="sk-spark">✦</span>${tutorSVG('kai')}${tutorSVG('amara')}</div></section>
+    <div class="sk-row"><h2>Your assessments</h2><div class="sk-seg" role="radiogroup" aria-label="Year group">${[4, 5].map(y => `<button role="radio" aria-checked="${prefs.year === y}" data-year="${y}">Starting Year ${y}</button>`).join('')}</div></div>
+    <div class="sk-cards">${card('maths')}${card('english')}</div>
+    <section class="sk-strip"><span class="sk-strip-i" aria-hidden="true">📊</span><div><h3>Parent reports</h3><p>${n ? `${n} saved on this device. See` : 'See'} what clicked, what needs practice and what to try next.</p></div><a class="btn ghost" href="#reports">View reports</a></section>`, 'studio');
+  view.querySelectorAll('[data-year]').forEach(b => b.onclick = () => { prefs.year = +b.dataset.year; keep(); studioView(); });
+}
+
+/* ---------- set up: who, tutor, cue test ---------- */
+function setupView(subject) {
+  const o = overview(subject, prefs.year);
+  frame(`${SUBJECTS[subject].name} · Starting Year ${prefs.year}`, `
+    <a class="sk-back" href="#">← Back to the studio</a>
+    <div class="sk-setup">
+      <section class="card sk-panel"><h2>Before you start</h2>
+        <form data-form class="form">
+          <label>Child’s first name <span class="muted">(optional, stays on this device)</span><input name="name" maxlength="30" autocomplete="off"></label>
+          <label>Birth month <span class="muted">(optional, for the age adjustment)</span><select name="month"><option value="">Prefer not to say</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
+          <fieldset class="sk-tutors"><legend>Choose a tutor</legend>${CREW_ORDER.map(id => `<label><input type="radio" name="tutor" value="${id}"${prefs.tutor === id ? ' checked' : ''}><span>${tutorSVG(id, 'mini')}<b>${CREW[id].name}</b></span></label>`).join('')}</fieldset>
+          <div class="sk-cuetest"><button type="button" class="btn ghost" data-test>🔊 Test the spoken cues</button><span class="muted small">${speech ? 'Turn the volume up. Every cue is also shown on screen.' : 'This browser can’t speak, so cues will be shown on screen.'}</span></div>
+          <p class="sk-cue" data-cue aria-live="polite"></p>
+          <button class="btn primary big-btn">Start the ${SUBJECTS[subject].name.toLowerCase()} check</button>
+        </form></section>
+      <section class="card sk-panel"><h3>What’s in it</h3><ol class="sk-parts">${o.sections.map(s => `<li><b>${esc(s.title)}</b><span>${s.count} question${s.count > 1 ? 's' : ''} · ${mins(s.seconds)}</span></li>`).join('')}</ol>
+        <p class="muted small">${o.questions} questions, about ${Math.ceil(o.seconds / 60)} minutes. Every check has new questions, so it can be taken again to see progress.</p>
+        <h3>Tips for grown-ups</h3><ul class="sk-tips"><li>A quiet place and no help with answers: it’s a snapshot, not a test to pass.</li>${subject === 'maths' ? '<li>Scrap paper and a pencil for working out. No calculator.</li><li>For the times tables, notice whether answers come instantly or are counted on fingers.</li>' : '<li>Headphones help with the spelling part.</li><li>Afterwards, you can add notes on reading aloud and a short writing sample.</li>'}<li>Each part has its own timer. When time is up, the check moves on by itself.</li></ul></section>
+    </div>`, 'studio');
+  const f = view.querySelector('[data-form]');
+  f.tutor.forEach?.(r => r.onchange = () => { prefs.tutor = r.value; keep(); });
+  view.querySelector('[data-test]').onclick = async () => { for (const t of ['Ready? Start now!', 'One minute left.', 'Time’s up! Let’s move on to the next part.']) { await say(t); await wait(450); } };
+  f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); prefs.tutor = d.get('tutor') || prefs.tutor; keep(); startRun({ subject, year: prefs.year, name: String(d.get('name') || '').trim().slice(0, 30), month: +d.get('month') || null }); };
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- running the check ---------- */
+const CHEER = ['Nice and steady.', 'Great focus!', 'Keep going!', 'You’re doing well.', 'One at a time.', 'Brilliant effort!', 'Take your time to read it.'];
+function startRun(cfg) {
+  const A = buildAssessment({ subject: cfg.subject, year: cfg.year });
+  run = { ...cfg, A, responses: {}, timing: {}, s: 0, q: 0, endAt: 0, timer: null, warned: false, done: false, started: Date.now() };
+  history.replaceState(null, '', '#check'); intro(0);
+}
+function stopRun() { if (run) clearInterval(run.timer); if (speech) speechSynthesis.cancel(); run = null; }
+function runFrame(html) { heading.textContent = `${SUBJECTS[run.subject].name} check`; setNav('studio'); view.innerHTML = html; }
+async function intro(i) {
+  const s = run.A.sections[i]; run.s = i; run.q = 0; run.warned = false; let left = 12;
+  runFrame(`<section class="sk-intro"><div class="sk-av big">${tutorSVG(prefs.tutor)}</div>
+    <div><p class="sk-eyebrow">Part ${i + 1} of ${run.A.sections.length}</p><h1>${esc(s.kid)}</h1><p class="lede">${esc(s.title)}: ${s.questions.length} question${s.questions.length > 1 ? 's' : ''} in ${sayTime(s.seconds)}.</p><p>${esc(s.note)}</p>
+    <p class="sk-cue" data-cue aria-live="assertive"></p><div class="sk-intro-go"><button class="btn primary big-btn" data-go>I’m ready</button><span class="muted" data-auto></span></div></div></section>`);
+  const btn = view.querySelector('[data-go]'), auto = view.querySelector('[data-auto]'); let started = false;
+  const begin = () => { if (started || !run) return; started = true; clearInterval(t); beginSection(); };
+  btn.onclick = begin;
+  const t = setInterval(() => { if (!run) return clearInterval(t); left--; auto.textContent = left > 0 ? `Starting by itself in ${left}…` : ''; if (left <= 0) begin(); }, 1000);
+  run.timer = t; btn.focus();
+  await say(`Part ${i + 1}. ${s.kid}. ${s.questions.length} questions. You have ${sayTime(s.seconds)}. ${s.note}`);
+}
+function beginSection() {
+  const s = run.A.sections[run.s]; run.endAt = Date.now() + s.seconds * 1000; drawQ(); say('Ready? Start now!');
+  clearInterval(run.timer); run.timer = setInterval(tick, 250); tick();
+}
+function tick() {
+  if (!run) return; const s = run.A.sections[run.s], rem = (run.endAt - Date.now()) / 1000;
+  const el = view.querySelector('[data-clock]'); if (el) { el.textContent = clock(Math.ceil(rem)); el.parentElement.style.setProperty('--p', Math.max(0, rem / s.seconds)); el.parentElement.classList.toggle('low', rem <= 60); el.parentElement.classList.toggle('vlow', rem <= 15); }
+  if (!run.warned && rem <= 60 && s.seconds > 60) { run.warned = true; say('One minute left.'); }
+  if (rem <= 0) endSection(true);
+}
+function readAnswer() { const inp = view.querySelector('[data-answer]'); if (inp) { const q = run.A.sections[run.s].questions[run.q]; const v = inp.value.trim(); if (v) run.responses[q.id] = v; else delete run.responses[q.id]; } }
+async function endSection(timedOut) {
+  readAnswer(); clearInterval(run.timer); const s = run.A.sections[run.s];
+  run.timing[s.key] = { used: timedOut ? s.seconds : Math.round(s.seconds - (run.endAt - Date.now()) / 1000), timedOut };
+  const last = run.s === run.A.sections.length - 1;
+  view.querySelector('.sk-q')?.classList.add('closing'); view.querySelectorAll('.sk-q input, .sk-q button').forEach(b => b.disabled = true);
+  const msg = timedOut ? (last ? 'Time’s up! That’s the end of the check. Well done.' : 'Time’s up! Let’s move on to the next part.') : (last ? 'All finished. Well done!' : 'Great work! Let’s move on to the next part.');
+  const ov = document.createElement('div'); ov.className = 'sk-over'; ov.innerHTML = `<div><div class="sk-av">${tutorSVG(prefs.tutor)}</div><p>${timedOut ? '⏰ Time’s up!' : '⭐ Part finished!'}</p></div>`; view.append(ov);
+  await say(msg, { cue: false }); await wait(900); if (!run) return;
+  if (last) finished(); else intro(run.s + 1);
+}
+function drawQ() {
+  const s = run.A.sections[run.s], q = s.questions[run.q], given = run.responses[q.id] ?? '';
+  const dots = s.questions.map((x, i) => `<button class="sk-dot${i === run.q ? ' on' : ''}${run.responses[x.id] ? ' done' : ''}" data-jump="${i}" aria-label="Question ${i + 1}${run.responses[x.id] ? ', answered' : ''}"></button>`).join('');
+  const passage = s.passage ? `<details class="sk-passage" open><summary>📖 ${esc(s.passage.title)} <span class="muted">(${esc(s.passage.kind)})</span></summary>${s.passage.text.map(p => `<p>${esc(p)}</p>`).join('')}</details>` : '';
+  const body = q.kind === 'choice' ? `<div class="sk-choices" role="radiogroup">${q.choices.map((c, i) => `<button class="sk-choice${given === c ? ' on' : ''}" role="radio" aria-checked="${given === c}" data-choice="${i}"><b>${'ABCD'[i]}</b><span>${esc(c)}</span></button>`).join('')}</div>`
+    : q.kind === 'spell' ? `<div class="sk-spell"><button class="btn ghost" data-hear>🔊 Hear it again</button><p class="sk-sent">${esc(q.sentence)}</p>${!speech || !prefs.sound ? `<details class="sk-adult"><summary>Sound is off: grown-up, tap to see the word to read aloud</summary><p><b>${esc(q.answer)}</b> – ${esc(q.explain.split(': ').slice(1).join(': '))}</p></details>` : ''}<input data-answer class="sk-input" value="${esc(given)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the word"></div>`
+    : `<input data-answer class="sk-input" value="${esc(given)}" inputmode="${/r$|remainder/.test(q.prompt) || /\bas r\b/.test(q.prompt) ? 'text' : 'numeric'}" autocomplete="off" aria-label="Your answer">`;
+  const lastQ = run.q === s.questions.length - 1;
+  runFrame(`<div class="sk-run${s.passage ? ' with-text' : ''}">
+    <header class="sk-bar"><div><p class="sk-eyebrow">Part ${run.s + 1} of ${run.A.sections.length} · ${esc(s.title)}</p><div class="sk-dots">${dots}</div></div>
+      <div class="sk-timer" style="--p:1"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/><circle class="t" cx="18" cy="18" r="16"/></svg><b data-clock>--:--</b></div></header>
+    <p class="sk-cue" data-cue aria-live="assertive"></p>
+    <div class="sk-work">${passage}<section class="sk-q card"><p class="sk-qn">Question ${run.q + 1} of ${s.questions.length}</p><h2 class="sk-prompt">${esc(q.prompt).replace(/\n/g, '<br>')}</h2>${body}
+      <div class="sk-nav"><button class="btn ghost" data-prev ${run.q ? '' : 'disabled'}>← Back</button>${lastQ ? '<button class="btn primary" data-finish>Finish this part</button>' : '<button class="btn primary" data-next>Next →</button>'}</div></section>
+      <aside class="sk-buddy"><div class="sk-av">${tutorSVG(prefs.tutor, 'mini')}</div><p>${CHEER[(run.q + run.s) % CHEER.length]}</p></aside></div></div>`);
+  tick();
+  const inp = view.querySelector('[data-answer]'); if (inp) { inp.focus(); inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); lastQ ? finishPart() : move(1); } }; }
+  view.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => { run.responses[q.id] = q.choices[+b.dataset.choice]; setTimeout(() => lastQ ? drawQ() : move(1), 260); view.querySelectorAll('[data-choice]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); });
+  view.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { readAnswer(); run.q = +b.dataset.jump; drawQ(); });
+  view.querySelector('[data-prev]').onclick = () => move(-1);
+  view.querySelector('[data-next]')?.addEventListener('click', () => move(1));
+  view.querySelector('[data-finish]')?.addEventListener('click', finishPart);
+  const hear = view.querySelector('[data-hear]'); if (hear) { hear.onclick = () => say(q.say, { cue: false }); if (!run.heard?.[q.id]) { (run.heard ||= {})[q.id] = 1; say(q.say, { cue: false }); } }
+}
+function move(d) { readAnswer(); run.q = Math.max(0, Math.min(run.A.sections[run.s].questions.length - 1, run.q + d)); drawQ(); }
+function finishPart() {
+  readAnswer(); const s = run.A.sections[run.s]; const blank = s.questions.filter(q => !run.responses[q.id]).length; const rem = Math.ceil((run.endAt - Date.now()) / 1000);
+  if (blank && rem > 5 && !confirm(`${blank} question${blank > 1 ? 's are' : ' is'} still empty and there ${rem > 60 ? `are ${Math.floor(rem / 60)} min ${rem % 60} sec` : `are ${rem} seconds`} left. Finish this part anyway?`)) return;
+  endSection(false);
+}
+
+/* ---------- all done: optional notes from the grown-up ---------- */
+function finished() {
+  run.done = true; const eng = run.A.subject === 'english';
+  runFrame(`<section class="sk-done"><div class="sk-confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 6) * .15}s;--c:${['#FFC23D', '#3B5BDB', '#E8553A', '#0E9488', '#8E88FF'][i % 5]}"></i>`).join('')}</div>
+    <div class="sk-av big">${tutorSVG(prefs.tutor)}</div><h1>All done${run.name ? `, ${esc(run.name)}` : ''}!</h1><p class="lede">Brilliant effort. Please hand over to your grown-up for the results.</p></section>
+    <section class="card sk-panel sk-adultform"><h2>For the grown-up <span class="muted small">(optional)</span></h2>
+    <form data-adult class="form">${eng ? `
+      <fieldset><legend>Reading aloud: ask your child to read the first paragraph of “${esc(run.A.sections[0].passage.title)}” aloud. Tick anything you noticed.</legend>
+        ${[['skipped', 'Skipped or changed some words'], ['paused', 'Paused often or sounded out many words'], ['corrected', 'Noticed and corrected their own mistakes'], ['expression', 'Read smoothly, with expression']].map(([k, t]) => `<label class="chk"><input type="checkbox" name="read" value="${k}"> ${t}</label>`).join('')}</fieldset>
+      <label>Writing sample: ask your child to write a short paragraph (5 to 8 sentences) about <b>${run.A.year === 4 ? 'the best day out they have ever had' : 'a place they would love to explore, and why'}</b>, untimed. Type or paste it here, or skip.<textarea name="writing" rows="5" maxlength="3000"></textarea></label>
+      <fieldset><legend>In the writing, did your child…</legend>${[['capitals', 'use capital letters and full stops correctly'], ['order', 'put ideas in a sensible order'], ['spelling', 'spell most common words correctly'], ['joining', 'join ideas with words like because, when or although'], ...(run.A.year === 5 ? [['speech', 'punctuate any speech correctly']] : [])].map(([k, t]) => `<label class="chk"><input type="checkbox" name="wr" value="${k}"> ${t}</label>`).join('')}</fieldset>`
+    : `<fieldset><legend>During the times tables, did you notice your child…</legend>${[['fingers', 'counting on fingers or writing working for simple facts'], ['rushed', 'rushing and making quick slips'], ['worried', 'seeming worried by the timer']].map(([k, t]) => `<label class="chk"><input type="checkbox" name="obs" value="${k}"> ${t}</label>`).join('')}</fieldset>`}
+      <button class="btn primary big-btn">See the report</button></form></section>`);
+  say(`All done${run.name ? `, ${run.name}` : ''}! Brilliant effort. Please hand over to your grown-up for the results.`);
+  const f = view.querySelector('[data-adult]');
+  f.onsubmit = e => { e.preventDefault(); const d = new FormData(f);
+    const adult = eng ? { read: d.getAll('read'), writing: String(d.get('writing') || '').slice(0, 3000), wr: d.getAll('wr') } : { obs: d.getAll('obs') };
+    const rec = { id: Date.now().toString(36), at: Date.now(), name: run.name, tutor: prefs.tutor, subject: run.A.subject, year: run.A.year, seed: run.A.seed, birthMonth: run.month, responses: run.responses, timing: run.timing, adult };
+    const all = load(KEY, []); all.unshift(rec); save(KEY, all.slice(0, 20)); run = null; go(`#report/${rec.id}`); };
+}
+
+/* ---------- reports ---------- */
+const rebuild = rec => analyse({ assessment: buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed }), responses: rec.responses, timing: rec.timing, birthMonth: rec.birthMonth, adult: rec.adult });
+function reportsView() {
+  const all = load(KEY, []);
+  frame('Parent reports', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent reports</h1><p class="muted">Completed checks are saved in this browser on this device only. Nothing is sent to KitePrep.</p>
+    ${all.length ? `<div class="sk-list">${all.map(r => { let a; try { a = rebuild(r); } catch { return ''; } return `<article class="card sk-item"><div><h3>${esc(r.name || 'Your child')} · ${SUBJECTS[r.subject].name}, starting Year ${r.year}</h3><p class="muted">${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · ${a.correct} of ${a.total} correct</p></div><span class="sk-band b-${a.band.key}">${a.band.name}</span><div class="sk-item-a"><a class="btn primary sm" href="#report/${r.id}">Open</a><button class="btn ghost sm" data-del="${r.id}">Delete</button></div></article>`; }).join('')}</div>`
+    : `<section class="card sk-panel"><h2>Your first report</h2><p>Complete a maths or English check to see the skill breakdown, answers and a two-week plan here.</p><a class="btn primary" href="#">Choose an assessment</a></section>`}`, 'reports');
+  view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete this report from this device?')) { save(KEY, load(KEY, []).filter(r => r.id !== b.dataset.del)); reportsView(); } });
+}
+const TYPE = { unreached: ['Not reached in time', 'Time ran out before these questions, so this check can’t tell whether the skill is secure. Practise for speed in this part, then try it again.'], speed: ['Needs more speed', 'Some questions were not reached in time. Practise for fluency.'], accuracy: ['Careless slips', 'The method is there, but small slips cost marks. Practise checking.'], understanding: ['Needs teaching or revisiting', 'Errors suggest the method or idea is not secure yet. Go back to the basics of this skill.'] };
+const ADULT = { fingers: 'Counted on fingers or wrote working for simple facts: recall is not yet automatic, even where answers were right.', rushed: 'Rushed and made quick slips: practise slowing down to check.', worried: 'Seemed worried by the timer: keep practice short and relaxed, and celebrate personal bests.',
+  skipped: 'Skipped or changed words when reading aloud: practise reading aloud daily, following with a finger if it helps.', paused: 'Paused often or sounded out many words: reading fluency needs building, which also speeds up comprehension.', corrected: 'Self-corrected when reading aloud: a good sign of reading for meaning.', expression: 'Read smoothly and with expression: a real strength.' };
+function reportView(id) {
+  const rec = load(KEY, []).find(r => r.id === id); if (!rec) return go('#reports');
+  const a = rebuild(rec), who = esc(rec.name || 'Your child'), subj = SUBJECTS[a.subject].name;
+  const pos = Math.max(1, Math.min(99, a.adjusted));
+  const skillRow = k => `<li><span>${esc(k.name)}</span><span class="sk-mini"><i style="width:${k.pct}%"></i></span><b>${k.correct}/${k.total}</b></li>`;
+  frame('Parent report', `
+    <div class="sk-rep">
+    <div class="sk-rep-h"><div class="sk-av">${tutorSVG(rec.tutor || 'pip', 'mini')}</div><div><p class="sk-eyebrow">Foundation skills report</p><h1 class="sk-h1">${who}: ${subj}, starting Year ${a.year}</h1><p class="muted">${new Date(rec.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+      <div class="sk-rep-a no-print"><button class="btn primary" data-print>Print / save as PDF</button><a class="btn ghost" href="#start/${a.subject}">New ${subj === 'English' ? subj : subj.toLowerCase()} check</a></div></div>
+
+    <section class="card sk-score"><div class="sk-big"><span>Adjusted score</span><b>${a.adjusted}%</b><span class="sk-band b-${a.band.key}">${a.band.name}</span><span class="muted small">Likely range ${a.range[0]}–${a.range[1]}%</span></div>
+      <div class="sk-score-t"><p><b>${a.correct} of ${a.total}</b> correct (raw score ${a.raw}%). ${a.birthMonth ? `Born in ${MONTHS[a.birthMonth - 1]}: ${a.adjustment > 0 ? `+${a.adjustment}` : a.adjustment} points for age, so the adjusted score is ${a.adjusted}%.` : 'No birth month given, so no age adjustment was made.'}</p>
+        <div class="sk-scale" aria-hidden="true">${[...BANDS].reverse().map((b, i, arr) => `<span class="b-${b.key}" style="flex:${(arr[i + 1]?.min ?? 100) - b.min}"><em>${b.name}</em><small>${b.min}${arr[i + 1] ? `–${arr[i + 1].min - 1}` : '+'}%</small></span>`).join('')}<i style="left:${pos}%"></i></div>
+        <p>${a.band.text}</p></div></section>
+
+    <section class="card sk-panel"><h2>Section by section</h2><div class="scrollx"><table class="ptable sk-sec"><thead><tr><th>Part</th><th>Score</th><th>Accuracy when answered</th><th>Time</th></tr></thead><tbody>${a.sections.map(s => `<tr><td>${esc(s.title)}</td><td><span class="sk-mini"><i style="width:${s.pct}%"></i></span> ${s.correct}/${s.total}</td><td>${s.attempted ? `${s.accuracy}% of ${s.attempted}` : 'none answered'}</td><td>${s.timedOut ? `Ran out of time${s.blank ? ` (${s.blank} not reached)` : ''}` : `Finished in ${clock(s.used)} of ${clock(s.seconds)}`}</td></tr>`).join('')}</tbody></table></div></section>
+
+    <div class="sk-two">
+      <section class="card sk-panel"><h2>💪 Strengths already in place</h2>${a.strengths.length ? `<ul class="sk-skills">${a.strengths.map(skillRow).join('')}</ul>` : '<p class="muted">No skill reached 80% yet. That’s fine at this stage: the plan below starts with the basics.</p>'}
+        ${a.nearly.length ? `<h3>Nearly there</h3><ul class="sk-skills">${a.nearly.map(skillRow).join('')}</ul>` : ''}</section>
+      <section class="card sk-panel"><h2>🎯 Knowledge gaps</h2>${a.gaps.length ? a.gaps.slice(0, 4).map(g => `<div class="sk-gap"><div class="sk-gap-h"><h3>${esc(g.name)}</h3><b>${g.correct}/${g.total}</b><span class="sk-type t-${g.type}">${TYPE[g.type][0]}</span></div><p>${TYPE[g.type][1]} ${esc(g.why)}</p>${g.detail ? `<p class="muted small">${esc(g.detail)}</p>` : ''}<p class="small"><b>Try:</b> ${esc(g.practice[0])}</p></div>`).join('') + (a.gaps.length > 4 ? `<h3>Also worth practising</h3><p class="muted small">Start with the four above. These come next.</p><ul class="sk-skills">${a.gaps.slice(4).map(g => `<li><span>${esc(g.name)} <small class="sk-type t-${g.type}">${TYPE[g.type][0]}</small></span><span class="sk-mini"><i style="width:${g.pct}%"></i></span><b>${g.correct}/${g.total}</b></li>`).join('')}</ul>` : '') : '<p>No clear gaps in this check. Keep skills sharp and move on to more challenging practice.</p>'}</section>
+    </div>
+
+    ${a.insights.length || rec.adult ? `<section class="card sk-panel"><h2>What we noticed</h2><ul class="sk-notes">${a.insights.map(t => `<li>${t}</li>`).join('')}${[...(rec.adult?.obs || []), ...(rec.adult?.read || [])].map(k => `<li>${esc(ADULT[k] || '')}</li>`).join('')}</ul>
+      ${rec.adult?.writing ? `<h3>Writing sample</h3><blockquote class="sk-writing">${esc(rec.adult.writing).replace(/\n/g, '<br>')}</blockquote><p class="small">${rec.adult.wr?.length ? `Ticked: ${rec.adult.wr.map(k => ({ capitals: 'capital letters and full stops', order: 'ideas in order', spelling: 'common words spelled correctly', joining: 'ideas joined with conjunctions', speech: 'speech punctuated' }[k])).join(', ')}.` : 'Nothing ticked yet: read it together and look for capital letters, full stops and the order of ideas.'} ${(rec.adult.wr?.length || 0) < (a.year === 5 ? 3 : 2) ? 'Writing is worth regular short practice: one good paragraph a week, checked together.' : 'A good foundation for longer writing.'}</p>` : ''}</section>` : ''}
+
+    <section class="card sk-panel"><h2>Next steps: a two-week plan</h2><p>About 15 minutes a day, five days a week, focusing on: <b>${a.plan.focus.map(k => esc(SKILLS[k].name)).join(', ')}</b>.</p>
+      <div class="sk-plan">${[1, 2].map(w => `<div><h3>Week ${w}</h3><ol>${a.plan.days.filter(d => d.week === w).map(d => `<li><b>Day ${d.day}: ${esc(d.title)}</b><ul>${d.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>`).join('')}</ol></div>`).join('')}</div>
+      <p class="muted small">${esc(a.plan.recheck)} Children who want more can use KitePrep’s <a href="try.html">free practice</a> and <a href="try.html#papers">practice papers</a>.</p></section>
+
+    <section class="card sk-panel"><h2>Every answer</h2>${run_answers(a, rec)}</section>
+    <p class="muted small sk-fine">This check is a guide to strengths and gaps at the start of Year ${a.year}, written by KitePrep. It is not a standardised test and does not predict an 11+ result: children who strengthen their core skills can improve a great deal. The score bands are KitePrep’s own guide, and the age adjustment is a simple allowance for birth month. Mark scheme: blank answers count as not correct; spellings must be exact.</p>
+    </div>`, 'reports');
+  view.querySelector('[data-print]').onclick = () => { view.querySelectorAll('details').forEach(d => d.open = true); window.print(); };
+}
+function run_answers(a, rec) {
+  const A = buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed });
+  return A.sections.map(s => { const m = s.questions.map(q => a.marked[q.id]); const c = m.filter(x => x.status === 'correct').length;
+    return `<details class="sk-ans"><summary><b>${esc(s.title)}</b> <span class="muted">${c} of ${s.questions.length} correct</span></summary><ol>${s.questions.map(q => { const r = a.marked[q.id];
+      return `<li class="st-${r.status}"><span class="sk-st">${r.status === 'correct' ? '✔' : r.status === 'blank' ? '–' : '✖'}</span><div><p>${esc(q.kind === 'spell' ? `Spell: “${q.sentence}”` : q.prompt).replace(/\n/g, '<br>')}</p><p class="small"><b>Answer given:</b> ${r.given ? esc(r.given) : '<i>left blank</i>'}${r.status !== 'correct' ? ` · <b>Correct answer:</b> ${esc(q.answer)}` : ''}</p>${r.status !== 'correct' ? `<p class="small muted">${esc(q.explain)}</p>` : ''}</div></li>`; }).join('')}</ol></details>`; }).join('');
+}
+
+/* ---------- parent guide ---------- */
+function guideView() {
+  frame('Parent guide', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent guide</h1><p class="muted">Set your child up somewhere quiet. The studio handles the timing, the marking and the report.</p>
+    <section class="card sk-panel"><h2>Before they begin</h2><ol><li>Choose the year your child is starting and one subject. Maths and English can be done on different days.</li><li>Choose a tutor and test the spoken cues with the volume up. Every cue is also shown on screen.</li><li>For maths, give your child scrap paper and a pencil. Let them work on their own, and leave a question blank if they’re stuck.</li></ol></section>
+    <section class="card sk-panel"><h2>How the timing works</h2><p>Each part has its own timer. The tutor says when to start and when one minute is left. When time is up, the check moves on to the next part by itself. Children can go back to any question in the part they’re on, and finish early if they’re done.</p></section>
+    <section class="card sk-panel"><h2>Reading the results together</h2><p>Look at correct, incorrect and blank answers separately. Try a missed question again without a timer: if it’s right when slower, the skill is there but needs more speed. If the same kind of mistake comes up again, use the worked explanation to practise the method. A few mistakes are normal at this age.</p>
+      <p>The <b>adjusted score</b> makes a small allowance for age: a child born in August is almost a year younger than one born the previous September, so we add up to 3 points for younger children and take off up to 3 for older ones. The bands are a guide to where to focus, not a prediction.</p>
+      <div class="scrollx"><table class="ptable"><thead><tr><th>Adjusted score</th><th>Band</th><th>What it means</th></tr></thead><tbody>${BANDS.map((b, i) => `<tr><td>${b.min}${i ? `–${BANDS[i - 1].min - 1}` : '+'}%</td><td><span class="sk-band b-${b.key}">${b.name}</span></td><td>${b.text}</td></tr>`).join('')}</tbody></table></div></section>
+    <section class="card sk-panel"><h2>Keep a copy</h2><p>Reports are kept in this browser on this device only, and nothing is sent to KitePrep. Use “Print / save as PDF” on a report to keep it or share it. Clearing your browser data also clears saved reports.</p></section>
+    <section class="card sk-panel"><h2>Try again later</h2><p>Every check uses new questions, so repeating it in four to six weeks is a fair way to see progress.</p></section>`, 'guide');
+}
+
+route();

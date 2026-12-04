@@ -22,7 +22,7 @@ export const GUIDES = [
   ['help-at-home', 'Helping your child at home', 'Practical, low-stress ways to support 11+ and SATs preparation.']
 ];
 
-function page({ title, desc, body, depth = 0, active = '', scripts = [], bodyClass = 'landing site' }) {
+function page({ title, desc, body, depth = 0, active = '', scripts = [], styles = [], bodyClass = 'landing site' }) {
   const p = depth ? '../' : '';
   const nav = [['index.html#school', 'How it works', ''], ['check.html', 'Free readiness check', 'check'], ['try.html', 'Try it free', 'try'], ['guides/index.html', '11+ guides', 'guides'], ['index.html#pricing', 'Pricing', '']];
   return `<!doctype html>
@@ -38,7 +38,7 @@ function page({ title, desc, body, depth = 0, active = '', scripts = [], bodyCla
 <link rel="apple-touch-icon" href="${p}assets/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="${p}assets/css/styles.css">
-<link rel="stylesheet" href="${p}assets/css/landing.css">
+<link rel="stylesheet" href="${p}assets/css/landing.css">${styles.map(c => `\n<link rel="stylesheet" href="${p}${c}">`).join('')}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
@@ -51,7 +51,7 @@ ${body}
 </main>
 <footer class="sitefoot"><div class="wrap sf-grid">
   <div><a class="brand" href="${p}index.html">${LOGO}<span>KitePrep</span></a><p class="slogan-f">11+ ready. SATs ready. Secondary school ready.</p><p class="muted sm">The online 11+ and SATs school for Years 3–6. Short lessons, adaptive practice and clear reports for parents.</p></div>
-  <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}try.html#papers">Free practice papers</a><a href="${p}app.html#/login">Demo family</a></div>
+  <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}try.html#papers">Free practice papers</a><a href="${p}skills.html">Skills Studio</a><a href="${p}app.html#/login">Demo family</a></div>
   <div><h4>11+ guides</h4>${GUIDES.slice(0, 6).map(([s, t]) => `<a href="${p}guides/${s}.html">${t}</a>`).join('')}</div>
   <div><h4>KitePrep</h4><a href="${p}index.html#pricing">Pricing</a><a href="${p}privacy.html">Privacy policy</a><a href="${p}terms.html">Terms and refunds</a><a href="mailto:hello@kiteprep.co.uk">Contact us</a></div>
 </div><p class="wrap muted sm sf-legal">© ${new Date().getFullYear()} KitePrep. Exam information is checked regularly, but formats and dates change: always confirm with the school or local authority.</p><p class="wrap muted sm sf-indep">${esc(INDEPENDENCE)}</p></footer>
@@ -168,6 +168,14 @@ writeFileSync(`${ROOT}check.html`, page({ title: 'Free 11+ readiness check | Kit
   <section class="card tool-card" data-setup><noscript><p>The check needs JavaScript switched on.</p></noscript></section>
 </div>` }));
 
+writeFileSync(`${ROOT}skills.html`, page({ title: 'Kite Club 11+ Skills Studio: free foundation skills check | KitePrep', desc: 'A free, timed maths and English foundation check for children starting Year 4 or Year 5, with spoken timing cues, new questions every time and a parent report with gaps, strengths and a two-week plan.', active: 'try', scripts: ['assets/js/skills-page.js'], styles: ['assets/css/skills.css'], body: `<div class="studio" id="studio">
+  <aside class="sk-side"><div class="sk-brand">${LOGO}<div><b>Kite Club</b><small>11+ Skills Studio</small></div></div>
+    <h4>Workspace</h4><nav aria-label="Skills Studio"><a href="#" data-nav="studio"><span aria-hidden="true">▦</span>Learning studio</a><a href="#reports" data-nav="reports"><span aria-hidden="true">📊</span>Parent reports</a><a href="#guide" data-nav="guide"><span aria-hidden="true">📖</span>Parent guide</a></nav>
+    <p class="sk-foot">Foundation programme by KitePrep</p></aside>
+  <div class="sk-main"><div class="sk-top"><h2 data-title>Learning studio</h2><button class="sk-sound" data-sound aria-pressed="true"><span>Sound on</span></button></div>
+    <div data-view tabindex="-1"><noscript><p>The Skills Studio needs JavaScript switched on.</p></noscript></div></div>
+</div>` }));
+
 writeFileSync(`${ROOT}try.html`, page({ title: 'Try KitePrep free: 11+ practice, lessons and word games', desc: 'Try KitePrep without signing up: 11+ practice questions with worked solutions, a lesson from Pip and vocabulary games, all matched to your child\'s year group.', active: 'try', scripts: ['assets/js/try-page.js'], body: `<div class="wrap tool" id="try-app">
   <section class="tool-intro"><p class="eyebrow">Free · no account needed</p><h1>Try KitePrep</h1><p class="lede">Everything here is the real thing, taken from inside KitePrep. Choose your child's year group, and the questions, lessons and words are pitched at the right level.</p>
     <div class="yr-pick" role="radiogroup" aria-label="Year group" data-years></div></section>
@@ -175,9 +183,10 @@ writeFileSync(`${ROOT}try.html`, page({ title: 'Try KitePrep free: 11+ practice,
   <section class="card tool-card" id="lesson"><div class="tc-h"><div><h2>A lesson from Pip</h2><p class="muted">Short animated lessons teach each topic before practice. Pip reads them aloud (turn your sound on).</p></div></div><div data-lesson></div></section>
   <section class="card tool-card" id="words"><div class="tc-h"><div><h2>Word games</h2><p class="muted">Vocabulary is tested in English and verbal reasoning. These games use words chosen for each year group.</p></div></div><div data-words></div></section>
   <section class="card tool-card" id="fractions"><div class="tc-h"><div><h2>Fraction Arcade</h2><p class="muted">Fractions come up in every 11+ maths paper. Shade, compare, match, add and place them on a number line, at three levels, or race the 60-second blitz.</p></div></div><div data-fractions></div></section>
+  <section class="card tool-card" id="studio"><div class="tc-h"><div><h2>Foundation skills check</h2><p class="muted">For children starting Year 4 or Year 5: timed maths and English checks with a friendly tutor who reads out the timings. New questions every time, and a parent report with gaps, strengths and a two-week plan.</p></div><a class="btn primary" href="skills.html">Open the Skills Studio</a></div></section>
   <section class="card tool-card" id="papers"><div class="tc-h"><div><h2>Free 11+ practice papers</h2><p class="muted">A full timed paper in each subject to download and print, with a separate answer booklet. Papers 2 to 10 for every subject come with a KitePrep plan or free trial.</p></div></div>
     <div class="scrollx"><table class="ptable"><tbody>${PAPER_SUBJECTS.map(s => `<tr><td><b>${s.icon} ${s.name}: Paper 1</b><br><small class="muted">${s.time} · ${s.format}</small></td><td style="text-align:right;white-space:nowrap"><a class="btn sm" href="${paperUrl(s.key, 1)}" target="_blank" rel="noopener">Questions (PDF)</a> <a class="btn sm ghost" href="${paperUrl(s.key, 1, true)}" target="_blank" rel="noopener">Answers (PDF)</a></td></tr>`).join('')}</tbody></table></div>
     <p class="muted small">${esc(INDEPENDENCE)}</p></section>
   <section class="card tool-card" id="parents"><div class="tc-h"><div><h2>The parent dashboard</h2><p class="muted">See a demo family's dashboard: progress by topic, gaps, homework, reports and readiness.</p></div><a class="btn" href="app.html" data-try-demo>Open the demo family</a></div></section>
 </div>` }));
-console.log('Built check.html, try.html and', GUIDES.length + 1, 'guide pages');
+console.log('Built check.html, try.html, skills.html and', GUIDES.length + 1, 'guide pages');
