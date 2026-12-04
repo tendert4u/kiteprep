@@ -11,6 +11,8 @@ export const SOCIAL = [
   { key: 'pinterest', name: 'Pinterest', handle: '@kiteprep', url: 'https://www.pinterest.co.uk/kiteprep', live: false },
   { key: 'threads', name: 'Threads', handle: '@kiteprep', url: 'https://www.threads.net/@kiteprep', live: false }
 ];
+// Shown in every site footer and on the guides: we name exam bodies only to describe which tests we prepare for.
+export const INDEPENDENCE = 'KitePrep is independent. We are not affiliated with, endorsed by or connected to CSSE (the Consortium of Selective Schools in Essex), GL Assessment, CEM, ISEB, FSCE, the bodies that run the Kent, Buckinghamshire and Sutton tests, or any school, consortium or local authority. We use these names only to say which tests our practice is designed for. All our questions and practice papers are written by KitePrep and are not past papers.';
 export const liveSocial = () => SOCIAL.filter(s => s.live);
 // Legal identity, shown in the privacy policy and terms. Fill these in before launch (see docs/LAUNCH_PLAN.md, week 1):
 // while any is empty, both pages show a "draft" notice.

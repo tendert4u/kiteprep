@@ -110,4 +110,9 @@ for (const f of ['check.html', 'try.html', 'guides/index.html', 'guides/what-is-
 }
 const links = ['check.html', 'try.html', 'guides/index.html'].flatMap(f => [...readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/href="((?:\.\.\/)?[a-z0-9-/]+\.html)/g)].map(m => [f, m[1]]));
 ok(links.every(([f, h]) => existsSync(new URL((f.startsWith('guides/') ? '../guides/' : '../') + h, import.meta.url))), 'no broken internal links on the new pages');
+{ const { INDEPENDENCE } = await import('../assets/js/brand.js');
+  const pages = ['index.html', 'check.html', 'try.html', 'privacy.html', 'terms.html', 'guides/index.html', 'guides/what-is-the-11-plus.html', 'guides/exams.html', 'guides/schools.html', 'guides/key-dates.html', 'guides/sats.html', 'guides/help-at-home.html', 'guides/11-plus-by-year.html'];
+  const missing = pages.filter(f => !readFileSync(new URL('../' + f, import.meta.url), 'utf8').includes(INDEPENDENCE));
+  ok(/CSSE/.test(INDEPENDENCE) && !missing.length, 'every public page says KitePrep is independent of CSSE and the other exam bodies' + (missing.length ? ' (missing: ' + missing + ')' : ''));
+  ok(pages.filter(f => f.startsWith('guides/')).every(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8').includes('g-indep')), 'each guide also carries the statement in the article'); }
 console.log(`\n${passed} free-tools checks passed`);

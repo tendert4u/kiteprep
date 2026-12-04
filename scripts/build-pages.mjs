@@ -5,6 +5,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { PAPER_SUBJECTS, paperUrl } from '../assets/js/papers.js';
 import { EXAMS, SUBJECTS, SCHOOLS, SCHOOL_NOTES, SCHOOLS_CHECKED } from '../assets/js/data/exams.js';
 import { KEY_DATES } from '../assets/js/dates.js';
+import { INDEPENDENCE } from '../assets/js/brand.js';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -53,7 +54,7 @@ ${body}
   <div><h4>Free tools</h4><a href="${p}check.html">Readiness check</a><a href="${p}try.html">Practice questions</a><a href="${p}try.html#words">Word games</a><a href="${p}try.html#fractions">Fraction Arcade</a><a href="${p}try.html#papers">Free practice papers</a><a href="${p}app.html#/login">Demo family</a></div>
   <div><h4>11+ guides</h4>${GUIDES.slice(0, 6).map(([s, t]) => `<a href="${p}guides/${s}.html">${t}</a>`).join('')}</div>
   <div><h4>KitePrep</h4><a href="${p}index.html#pricing">Pricing</a><a href="${p}privacy.html">Privacy policy</a><a href="${p}terms.html">Terms and refunds</a><a href="mailto:hello@kiteprep.co.uk">Contact us</a></div>
-</div><p class="wrap muted sm sf-legal">© ${new Date().getFullYear()} KitePrep. Exam information is checked regularly, but formats and dates change: always confirm with the school or local authority.</p></footer>
+</div><p class="wrap muted sm sf-legal">© ${new Date().getFullYear()} KitePrep. Exam information is checked regularly, but formats and dates change: always confirm with the school or local authority.</p><p class="wrap muted sm sf-indep">${esc(INDEPENDENCE)}</p></footer>
 ${scripts.map(s => `<script type="module" src="${p}${s}"></script>`).join('\n')}
 </body>
 </html>
@@ -71,6 +72,7 @@ const guideShell = (slug, title, lede, sections, { faq = [] } = {}) => {
     <p class="eyebrow">11+ guide · updated ${UPDATED}</p><h1>${esc(title)}</h1><p class="lede">${lede}</p>
     ${sections.map(([h, html]) => `<section id="${id(h)}"><h2>${esc(h)}</h2>${html}</section>`).join('\n    ')}
     ${faq.length ? `<section id="questions"><h2>Common questions</h2>${faq.map(([q, a]) => `<details class="g-faq"><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</section>` : ''}
+    <p class="g-note g-indep"><b>About this guide:</b> ${esc(INDEPENDENCE)}</p>
     <div class="g-cta"><div><h3>See where your child is now</h3><p>Our free readiness check takes about 8 minutes. Questions are matched to your child's year group, and you get a clear summary with next steps. No account needed.</p></div><a class="btn primary" href="../check.html">Start the free check</a></div>
   </article>
   <aside class="g-side"><div class="g-toc"><h4>On this page</h4>${toc.map(h => `<a href="#${id(h)}">${esc(h)}</a>`).join('')}${faq.length ? '<a href="#questions">Common questions</a>' : ''}</div>
@@ -152,6 +154,7 @@ G['help-at-home'] = guideShell('help-at-home', 'Helping your child at home', 'Yo
 G['index'] = `<div class="wrap guide"><nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> › <span>11+ guides</span></nav>
   <p class="eyebrow">Free guides for parents · updated ${UPDATED}</p><h1>11+ and SATs guides</h1><p class="lede">Clear, practical information on how the 11+ works, what each test involves, the key dates and how to help at home. Written for parents, and checked regularly.</p>
   <div class="g-cards">${GUIDES.map(([s, t, d]) => `<a class="g-card" href="${s}.html"><h2>${esc(t)}</h2><p>${esc(d)}</p><span>Read the guide →</span></a>`).join('')}</div>
+  <p class="g-note g-indep"><b>About these guides:</b> ${esc(INDEPENDENCE)}</p>
   <div class="g-cta"><div><h3>Free readiness check</h3><p>About 8 minutes, matched to your child's year group, with a clear summary and next steps. No account needed.</p></div><a class="btn primary" href="../check.html">Start the free check</a></div></div>`;
 
 /* ---------- write ---------- */
@@ -174,7 +177,7 @@ writeFileSync(`${ROOT}try.html`, page({ title: 'Try KitePrep free: 11+ practice,
   <section class="card tool-card" id="fractions"><div class="tc-h"><div><h2>Fraction Arcade</h2><p class="muted">Fractions come up in every 11+ maths paper. Shade, compare, match, add and place them on a number line, at three levels, or race the 60-second blitz.</p></div></div><div data-fractions></div></section>
   <section class="card tool-card" id="papers"><div class="tc-h"><div><h2>Free 11+ practice papers</h2><p class="muted">A full timed paper in each subject to download and print, with a separate answer booklet. Papers 2 to 10 for every subject come with a KitePrep plan or free trial.</p></div></div>
     <div class="scrollx"><table class="ptable"><tbody>${PAPER_SUBJECTS.map(s => `<tr><td><b>${s.icon} ${s.name}: Paper 1</b><br><small class="muted">${s.time} · ${s.format}</small></td><td style="text-align:right;white-space:nowrap"><a class="btn sm" href="${paperUrl(s.key, 1)}" target="_blank" rel="noopener">Questions (PDF)</a> <a class="btn sm ghost" href="${paperUrl(s.key, 1, true)}" target="_blank" rel="noopener">Answers (PDF)</a></td></tr>`).join('')}</tbody></table></div>
-    <p class="muted small">Original KitePrep papers, not past papers. Not linked to any school or exam board.</p></section>
+    <p class="muted small">${esc(INDEPENDENCE)}</p></section>
   <section class="card tool-card" id="parents"><div class="tc-h"><div><h2>The parent dashboard</h2><p class="muted">See a demo family's dashboard: progress by topic, gaps, homework, reports and readiness.</p></div><a class="btn" href="app.html" data-try-demo>Open the demo family</a></div></section>
 </div>` }));
 console.log('Built check.html, try.html and', GUIDES.length + 1, 'guide pages');
