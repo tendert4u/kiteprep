@@ -20,7 +20,7 @@ import { resultFromSummary, nextSteps } from '../assets/js/freecheck.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
 import { paperSubject, isFreePaper, paperFileName, PAPER_COUNT } from '../assets/js/papers.js';
 import { SUBTOPICS } from '../assets/js/data/skills.js';
-import { buildAssessment, SUBJECTS as SKILL_SUBJECTS, YEARS as SKILL_YEARS, SATS_YEAR } from '../assets/js/skills.js';
+import { buildAssessment, SUBJECTS as SKILL_SUBJECTS, YEARS as SKILL_YEARS, SATS_YEARS } from '../assets/js/skills.js';
 import { CREW_ORDER } from '../assets/js/crew.js';
 import { buildMonthlyReport, renderReportHTML, reportSubject, reportText, prevMonthKey, monthKey } from '../assets/js/report.js';
 
@@ -164,8 +164,8 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   // A saved check is small: the seed rebuilds the questions, so we keep only answers to real question ids, timings and the parent's notes.
   const SKILL_ADULT = ['fingers', 'rushed', 'worried', 'skipped', 'paused', 'corrected', 'expression', 'capitals', 'order', 'spelling', 'joining', 'speech', 'paragraphs', 'vocabulary'];
   function skillRecord(b, user) {
-    const subject = String(b.subject || ''), year = Number(b.year), seed = String(b.seed ?? ''), standard = b.standard === 'sats' ? 'sats' : undefined; // the KS2 SATs standard check is always Year 6
-    if (!SKILL_SUBJECTS[subject] || !(standard ? year === SATS_YEAR : SKILL_YEARS.includes(year)) || !/^[A-Za-z0-9_-]{1,32}$/.test(seed)) bad('That check result is not valid.');
+    const subject = String(b.subject || ''), year = Number(b.year), seed = String(b.seed ?? ''), standard = b.standard === 'sats' ? 'sats' : undefined; // the KS2 SATs standard check: Years 3 to 6
+    if (!SKILL_SUBJECTS[subject] || !(standard ? SATS_YEARS : SKILL_YEARS).includes(year) || !/^[A-Za-z0-9_-]{1,32}$/.test(seed)) bad('That check result is not valid.');
     const A = buildAssessment({ subject, year, seed, standard }); const ids = new Set(A.sections.flatMap(s => s.questions.map(q => q.id))); const keys = new Set(A.sections.map(s => s.key));
     const responses = {}; for (const [k, v] of Object.entries(b.responses || {})) if (ids.has(k) && v != null && String(v).trim()) responses[k] = String(v).slice(0, 80);
     const timing = {}; for (const [k, v] of Object.entries(b.timing || {})) if (keys.has(k) && v) timing[k] = { used: Math.max(0, Math.min(3600, Math.round(Number(v.used) || 0))), timedOut: !!v.timedOut, ...(v.ended ? { ended: true } : {}) };

@@ -1,4 +1,5 @@
-// KS2 SATs standard check (Kite Club Studio, Years 5 and 6). A short, timed check at the end-of-Year-6 standard, set
+// KS2 SATs standard check (Kite Club Studio, Years 3 to 6). A short, timed check at the standard expected by the end of the
+// child's year (Year 6: the end-of-KS2 standard), set
 // out like the KS2 tests: maths has an arithmetic and a reasoning section; English has reading, grammar and punctuation,
 // and spelling. Questions are original and generated from a seed (skills.js calls satsSections with its seeded helpers).
 // The result is an estimated scaled score range on the 80–120 scale, built from the Standards and Testing Agency's
@@ -73,7 +74,7 @@ export const SATS_SKILLS = {
     practice: ['Learn one mark a week with three example sentences of your own.', 'Rewrite a paragraph adding brackets or dashes for extra information.', 'Spot the hyphen that changes the meaning: “man-eating shark” and “man eating shark”.'] },
   'gps-vocab': { area: 'english', name: 'Vocabulary and word structure', why: 'Questions cover prefixes, suffixes, word families, synonyms, antonyms and formal language.',
     practice: ['Build word families from one root: sign, signature, signal, design.', 'Find a synonym and an antonym for three new words a week.', 'Rewrite a chatty sentence formally, and talk about what changed.'] },
-  'sats-spelling': { area: 'english', name: 'Spelling (Years 5 and 6)', why: 'The spelling paper is 20 of the 70 grammar, punctuation and spelling marks, mostly from the Year 5 and 6 word lists and spelling rules.',
+  'sats-spelling': { area: 'english', name: 'Spelling', why: 'In Year 6 the spelling paper is 20 of the 70 grammar, punctuation and spelling marks. The words come from the national curriculum word lists and spelling rules for each year.',
     practice: ['Look, say, cover, write, check: five words from the Year 5 and 6 list a day.', 'Find the tricky part of each word and make a memory trick for it (“necessary: one collar, two sleeves”).', 'Learn the rule families together: -cious/-tious, -cial/-tial, -ant/-ance, -able/-ible.'] },
 };
 
@@ -131,8 +132,130 @@ const choice = (R, skill, prompt, answer, wrong, explain) => ({ skill, kind: 'ch
 const READ_SKILL = { retrieval: 'sats-retrieval', 'vocab-context': 'sats-word-meaning', inference: 'sats-inference', summarise: 'sats-summarise', prediction: 'sats-prediction', structure: 'sats-structure', 'language-effect': 'sats-language' };
 function spellQ(word, sentence) { return { skill: 'sats-spelling', kind: 'spell', prompt: 'Listen, then type the word you hear.', answer: word, say: `${word}. ${sentence} ${word}.`, sentence: sentence.replace(new RegExp(`\\b${word}\\b`, 'i'), '______'), explain: `“${word}”, as in: ${sentence}` }; }
 
-/** The sections of a KS2 SATs standard check. R is skills.js's seeded helper set. */
-export function satsSections(R, subject) {
+
+/* ---------- Years 3 to 5: the same kind of check at the standard expected by the end of that year ---------- */
+// National curriculum programmes of study for each year. There are no official tests for Years 3 to 5, so the report
+// shows where this work would sit on the KS2 scale, as a guide to whether a child is on track.
+const add = (R, skill, lo1, hi1, lo2, hi2) => { const a = R.R(lo1, hi1), b = R.R(lo2, hi2); return num(skill, `${fmt(a)} + ${fmt(b)} = ?`, fmt(a + b), `Line up the digits by place value and add each column from the right, carrying when a column makes 10 or more: ${fmt(a + b)}.`, { check: { type: 'add', a, b } }); };
+const sub = (R, lo1, hi1, lo2, hi2) => { const a = R.R(lo1, hi1), b = R.R(lo2, Math.min(hi2, a - 1)); return num('sats-written', `${fmt(a)} − ${fmt(b)} = ?`, fmt(a - b), `Column subtraction, exchanging when the top digit is smaller: ${fmt(a - b)}. Check by adding: ${fmt(a - b)} + ${fmt(b)} = ${fmt(a)}.`, { check: { type: 'sub', a, b } }); };
+const mulQ = (R, lo, hi, ms) => { const a = R.R(lo, hi), m = R.pick(ms); return num('sats-written', `${fmt(a)} × ${m} = ?`, fmt(a * m), `Multiply each digit by ${m}, starting with the ones, and carry: ${fmt(a * m)}.`, { check: { type: 'mul', a, m } }); };
+const divQ = (R, ds, lo, hi) => { const d = R.pick(ds), x = R.R(lo, hi); return num('sats-written', `${fmt(x * d)} ÷ ${d} = ?`, fmt(x), `Short division: ${fmt(x * d)} ÷ ${d} = ${fmt(x)}. Check: ${fmt(x)} × ${d} = ${fmt(x * d)}.`); };
+const factQ = (R, ts, div) => { const t = R.pick(ts), k = R.R(2, 12); return div ? num('sats-mental', `${t * k} ÷ ${t} = ?`, k, `${k} × ${t} = ${t * k}, so ${t * k} ÷ ${t} = ${k}.`) : num('sats-mental', `${k} × ${t} = ?`, k * t, `${k} × ${t} = ${k * t}.`); };
+const sameDen = (R, over) => { const d = R.pick([5, 6, 7, 8, 9, 10, 12]); let a = R.R(1, d - 1), b = R.R(1, d - 1); if (!over) while (a + b >= d) { a = R.R(1, d - 2); b = R.R(1, d - 1 - a); }
+  return num('sats-fractions', `${a}/${d} + ${b}/${d} = ?`, frac(a + b, d), `The denominators are the same, so add the numerators: ${a + b}/${d}${frac(a + b, d) !== `${a + b}/${d}` ? ` = ${frac(a + b, d)}` : ''}. Any equivalent answer is accepted.`); };
+function lowerArithmetic(R, year) {
+  if (year === 3) return [
+    add(R, 'sats-written', 234, 689, 128, 299), sub(R, 512, 948, 168, 389),
+    (() => { const n = R.R(312, 879), k = R.pick([10, 100]); return num('sats-mental', `${n} − ${k} = ?`, n - k, `Only the ${k === 10 ? 'tens' : 'hundreds'} digit changes: ${n - k}.`, { check: { type: 'pv', ans: n - k } }); })(),
+    mulQ(R, 13, 49, [2, 3, 4, 5, 8]), factQ(R, [3, 4, 8], false), factQ(R, [3, 4, 8], true), divQ(R, [2, 3, 4, 5], 13, 29),
+    sameDen(R, false),
+    (() => { const d = R.pick([5, 7, 8, 9, 10]), a = R.R(3, d - 1), b = R.R(1, a - 1); return num('sats-fractions', `${a}/${d} − ${b}/${d} = ?`, frac(a - b, d), `The denominators are the same, so subtract the numerators: ${a - b}/${d}.`); })(),
+    (() => { const n = R.R(12, 99); return num('sats-mental', `${n} × 10 = ?`, n * 10, `Multiplying by 10 moves every digit one place to the left: ${n * 10}.`, { check: { type: 'pv', ans: n * 10 } }); })(),
+    (() => { const a = 5 * R.R(5, 15), b = 10 * R.R(2, 6), c = 5 * R.R(3, 9); return num('sats-mental', `${a} + ${b} + ${c} = ?`, a + b + c, `Add in the easiest order, looking for pairs that make a multiple of 10: ${a + b + c}.`); })(),
+    (() => { const t = 100 * R.R(4, 9), b = R.R(121, t - 150); return num('sats-mental', `___ + ${b} = ${t}`, t - b, `Use the inverse: ${t} − ${b} = ${t - b}.`); })(),
+  ];
+  if (year === 4) return [
+    add(R, 'sats-written', 2345, 6789, 1234, 2899), sub(R, 4001, 9008, 1234, 3999),
+    mulQ(R, 124, 689, [3, 4, 6, 7, 8, 9]), (() => { const a = R.R(2, 9), b = R.R(2, 9), c = R.pick([2, 5, 10]); return num('sats-mental', `${a} × ${b} × ${c} = ?`, a * b * c, `Multiply two of the numbers first, then the third: ${a} × ${b} = ${a * b}, × ${c} = ${a * b * c}.`); })(),
+    divQ(R, [3, 4, 5, 6, 7, 8], 23, 129), factQ(R, [6, 7, 9, 11, 12], false), factQ(R, [6, 7, 9, 12], true),
+    (() => { const n = R.R(13, 97); return num('sats-mental', `${n} × 100 = ?`, fmt(n * 100), `Multiplying by 100 moves every digit two places to the left: ${fmt(n * 100)}.`, { check: { type: 'pv', ans: n * 100 } }); })(),
+    (() => { let n = R.R(13, 97); if (n % 10 === 0) n++; return num('sats-mental', `${n} ÷ 10 = ?`, fmt(n / 10), `Dividing by 10 moves every digit one place to the right: ${fmt(n / 10)}.`); })(),
+    (() => { let n = R.R(13, 97); if (n % 10 === 0) n++; return num('sats-mental', `${n} ÷ 100 = ?`, fmt(n / 100), `Dividing by 100 moves every digit two places to the right: ${fmt(n / 100)}.`); })(),
+    sameDen(R, true),
+    (() => { const d = R.pick([5, 7, 8, 9, 10]), a = prop(R, d); return num('sats-fractions', `1 − ${a}/${d} = ?`, frac(d - a, d), `1 whole is ${d}/${d}. ${d}/${d} − ${a}/${d} = ${d - a}/${d}.`); })(),
+    (() => { const a = R.R(12, 69), b = R.R(11, 29); return num('sats-percent', `${(a / 10).toFixed(1)} + ${(b / 10).toFixed(1)} = ?`, fmt((a + b) / 10), `Line up the decimal points and add the tenths, then the ones: ${fmt((a + b) / 10)}.`); })(),
+    (() => { const b = R.R(1150, 2850), t = R.R(3100, 4900); return num('sats-mental', `___ − ${fmt(b)} = ${fmt(t)}`, fmt(t + b), `Use the inverse: ${fmt(t)} + ${fmt(b)} = ${fmt(t + b)}.`); })(),
+  ];
+  return [
+    add(R, 'sats-written', 23456, 78999, 1234, 9876), sub(R, 30005, 89999, 12345, 29999),
+    mulQ(R, 1234, 4321, [3, 4, 6, 7, 8, 9]),
+    (() => { let m = R.R(13, 38); if (m % 10 === 0) m++; const a = R.R(124, 489); return num('sats-written', `${a} × ${m} = ?`, fmt(a * m), `Long multiplication: ${a} × ${m % 10} = ${fmt(a * (m % 10))}, and ${a} × ${m - m % 10} = ${fmt(a * (m - m % 10))}. Add them: ${fmt(a * m)}.`, { check: { type: 'mul', a, m } }); })(),
+    divQ(R, [3, 4, 6, 7, 8, 9], 213, 1105),
+    (() => { let x = R.R(12, 98); if (x % 10 === 0) x++; return num('sats-mental', `${(x / 10).toFixed(1)} × 1,000 = ?`, fmt(x * 100), `Multiplying by 1,000 moves every digit three places to the left: ${fmt(x * 100)}.`); })(),
+    (() => { let x = R.R(112, 989); if (x % 10 === 0) x++; return num('sats-mental', `${x} ÷ 100 = ?`, fmt(x / 100), `Dividing by 100 moves every digit two places to the right: ${fmt(x / 100)}.`); })(),
+    (() => R.r() < .5 ? (a => num('sats-mental', `${a}² = ?`, a * a, `${a}² means ${a} × ${a} = ${a * a}.`))(R.R(6, 12)) : (a => num('sats-mental', `${a}³ = ?`, a ** 3, `${a}³ means ${a} × ${a} × ${a} = ${a ** 3}.`))(R.R(2, 5)))(),
+    (() => { const [d, d2] = R.pick([[2, 4], [2, 8], [4, 8], [3, 6], [3, 9], [5, 10], [4, 12]]); const a = prop(R, d), b = prop(R, d2); const n = a * (d2 / d) + b;
+      return num('sats-fractions', `${a}/${d} + ${b}/${d2} = ?`, frac(n, d2), `Change ${a}/${d} to ${a * (d2 / d)}/${d2}, then add: ${n}/${d2}${frac(n, d2) !== `${n}/${d2}` ? ` = ${frac(n, d2)}` : ''}. Any equivalent answer is accepted.`); })(),
+    (() => { const [d, d2] = R.pick([[3, 6], [2, 6], [4, 8], [2, 10], [5, 10], [3, 12]]); let a = prop(R, d), b = prop(R, d2); while (a * (d2 / d) <= b) { a = prop(R, d); b = prop(R, d2); } const n = a * (d2 / d) - b;
+      return num('sats-fractions', `${a}/${d} − ${b}/${d2} = ?`, frac(n, d2), `Change ${a}/${d} to ${a * (d2 / d)}/${d2}, then subtract: ${n}/${d2}${frac(n, d2) !== `${n}/${d2}` ? ` = ${frac(n, d2)}` : ''}.`); })(),
+    (() => { const d = R.R(3, 8), n = prop(R, d); let k = R.R(2, 9); if (k % d === 0) k++; return num('sats-fractions', `${n}/${d} × ${k} = ?`, frac(n * k, d), `Multiply the numerator by ${k}: ${n * k}/${d}${frac(n * k, d) !== `${n * k}/${d}` ? ` = ${frac(n * k, d)}` : ''}.`); })(),
+    (() => { const a = R.R(212, 689), b = R.R(115, 399); return num('sats-percent', `${(a / 100).toFixed(2)} + ${(b / 100).toFixed(2)} = ?`, fmt((a + b) / 100), `Line up the decimal points, then add: ${fmt((a + b) / 100)}.`); })(),
+    (() => { let A = R.R(52, 98) * 10; if (A % 100 === 0) A += 10; let B = R.R(105, A - 110); if (B % 10 === 0) B++; return num('sats-percent', `${(A / 100).toFixed(1)} − ${(B / 100).toFixed(2)} = ?`, fmt((A - B) / 100), `Write ${(A / 100).toFixed(1)} as ${(A / 100).toFixed(2)}, line up the decimal points, then subtract: ${fmt((A - B) / 100)}.`); })(),
+    (() => { const b = R.R(123, 879); return num('sats-mental', `1,000 − ${b} = ?`, 1000 - b, `Count up from ${b} to 1,000: ${1000 - b}.`); })(),
+    factQ(R, [11, 12], true),
+    (() => { const p = R.pick([10, 25, 50]), amt = 20 * R.R(3, 30); return num('sats-percent', `${p}% of ${amt} = ?`, fmt(p * amt / 100), `${p}% is ${p === 50 ? 'a half' : p === 25 ? 'a quarter' : 'a tenth'}: ${amt} ÷ ${100 / p} = ${fmt(p * amt / 100)}.`); })(),
+  ];
+}
+const pounds = x => `£${(x / 100).toFixed(2)}`;
+const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+function lowerReasoning(R, year) {
+  const q = [];
+  if (year === 3) {
+    { const c = R.R(12, 89), pay = c < 50 ? 50 : 100; q.push(num('sats-problems', `Ali buys a pencil for ${c}p. He pays with a ${pay}p coin${pay === 100 ? ' (£1)' : ''}.\nHow much change does he get, in pence?`, pay - c, `${pay} − ${c} = ${pay - c}p. Count up from ${c} to ${pay}.`)); }
+    { const s = 5 * R.R(36, 42), d = 5 * R.R(4, 9); q.push(num('sats-measures', `A film starts at ${hm(s)} in the afternoon and finishes at ${hm(s + d)}.\nHow many minutes long is it?`, d, `Count on from ${hm(s)} to ${hm(s + d)}: ${d} minutes.`)); }
+    { const l = R.R(5, 12), w = R.R(2, l - 1); q.push(num('sats-geometry', `A rectangle is ${l} cm long and ${w} cm wide.\nWhat is its perimeter, in cm?`, 2 * (l + w), `Perimeter is the distance all the way round: ${l} + ${w} + ${l} + ${w} = ${2 * (l + w)} cm.`)); }
+    { const d = R.pick([2, 3, 4, 5, 8, 10]), k = R.R(3, 9); q.push(num('sats-fractions', `What is 1/${d} of ${d * k}?`, k, `To find 1/${d}, divide by ${d}: ${d * k} ÷ ${d} = ${k}.`)); }
+    { const cm = R.R(15, 85); q.push(num('sats-measures', `A ribbon is 2 m long. Sara cuts off ${cm} cm.\nHow many centimetres of ribbon are left?`, 200 - cm, `2 m = 200 cm. 200 − ${cm} = ${200 - cm} cm.`)); }
+    { const n = R.pick([4, 5, 8, 10]), p = R.R(3, 9); q.push(num('sats-problems', `Stickers come in packs of ${n}. Mo buys ${p} packs.\nHow many stickers does he have?`, n * p, `${p} packs of ${n}: ${p} × ${n} = ${n * p}.`)); }
+    { const a = R.R(124, 348), b = R.R(45, 98), c = R.R(30, 80); q.push(num('sats-problems', `A school has ${a} books. It buys ${b} more, then gives ${c} to a charity.\nHow many books does it have now?`, a + b - c, `${a} + ${b} = ${a + b}, then ${a + b} − ${c} = ${a + b - c}.`)); }
+    return q;
+  }
+  if (year === 4) {
+    { const n = R.R(1234, 9876), to = R.pick([100, 1000]); const ans = Math.round(n / to) * to; q.push(num('sats-number', `Round ${fmt(n)} to the nearest ${fmt(to)}.`, fmt(ans), `Look at the ${to === 100 ? 'tens' : 'hundreds'} digit: 5 or more rounds up, less than 5 rounds down. ${fmt(ans)}.`)); }
+    { const t = -R.R(2, 8), r = R.R(4, 12); q.push(num('sats-number', `In the morning it was ${signed(t)}°C. By lunchtime it was ${r} degrees warmer.\nWhat was the temperature at lunchtime, in °C?`, signed(t + r), `Count up ${r} from ${signed(t)} on a number line (like a thermometer): ${signed(t + r)}°C.`)); }
+    { const l = R.R(4, 12), w = R.R(3, 9); q.push(num('sats-geometry', `A rectangle is ${l} cm long and ${w} cm wide.\nWhat is its area, in cm²?`, l * w, `Area = length × width = ${l} × ${w} = ${l * w} cm².`)); }
+    { const k = R.R(2, 9), m = 50 * R.R(1, 19); q.push(num('sats-measures', `A walk is ${k} km and ${m} m long.\nHow long is it in metres?`, fmt(k * 1000 + m), `1 km = 1,000 m, so ${k} km = ${fmt(k * 1000)} m. Add ${m} m: ${fmt(k * 1000 + m)} m.`)); }
+    { const d = R.pick([3, 4, 5, 8]), n = prop(R, d), k = R.R(3, 12); q.push(num('sats-fractions', `What is ${n}/${d} of ${d * k}?`, n * k, `Divide by ${d}: ${d * k} ÷ ${d} = ${k}. Then multiply by ${n}: ${n * k}.`)); }
+    { const h = R.R(2, 5), m = 5 * R.R(1, 11); q.push(num('sats-measures', `How many minutes are there in ${h} hours and ${m} minutes?`, h * 60 + m, `${h} × 60 = ${h * 60} minutes, plus ${m}: ${h * 60 + m} minutes.`)); }
+    { const p = 5 * R.R(25, 70), n = R.R(2, 4), cost = p * n; q.push(num('sats-problems', `A book costs ${pounds(p)}. Jo buys ${n} books and pays with a £${cost < 1000 ? 10 : 20} note.\nHow much change does she get, in pounds?`, pounds((cost < 1000 ? 1000 : 2000) - cost), `${n} × ${pounds(p)} = ${pounds(cost)}. Change: £${cost < 1000 ? 10 : 20} − ${pounds(cost)} = ${pounds((cost < 1000 ? 1000 : 2000) - cost)}.`)); }
+    { const r = R.R(6, 12), s = R.R(7, 12), t = R.R(5, 15); q.push(num('sats-problems', `A hall has ${r} rows of ${s} chairs. ${t} chairs are empty.\nHow many chairs have people sitting on them?`, r * s - t, `${r} × ${s} = ${r * s} chairs, minus ${t} empty: ${r * s - t}.`)); }
+    return q;
+  }
+  { const n = R.R(123456, 987654); const ans = Math.round(n / 1e4) * 1e4; q.push(num('sats-number', `Round ${fmt(n)} to the nearest 10,000.`, fmt(ans), `Look at the thousands digit: 5 or more rounds up, less than 5 rounds down. ${fmt(ans)}.`)); }
+  { const lo = -R.R(3, 9), hi = R.R(2, 9); q.push(num('sats-number', `At night the temperature was ${signed(lo)}°C. In the day it was ${hi}°C.\nHow many degrees warmer was the day than the night?`, hi - lo, `From ${signed(lo)} up to 0 is ${-lo} degrees, then up to ${hi} is ${hi} more: ${hi - lo} degrees.`)); }
+  { const a = R.R(28, 152); q.push(num('sats-geometry', `Two angles sit together on a straight line. One of them is ${a}°.\nWhat is the size of the other angle, in degrees?`, 180 - a, `Angles on a straight line add up to 180°: 180 − ${a} = ${180 - a}°.`)); }
+  { const l = R.R(9, 15), w = R.R(6, 9), s = R.R(2, 4); q.push(num('sats-geometry', `A rectangle of card is ${l} cm by ${w} cm. A square ${s} cm by ${s} cm is cut out of it.\nWhat area of card is left, in cm²?`, l * w - s * s, `${l} × ${w} = ${l * w} cm². The square is ${s} × ${s} = ${s * s} cm². ${l * w} − ${s * s} = ${l * w - s * s} cm².`)); }
+  { const g = R.R(1105, 4895); q.push(num('sats-measures', `A parcel weighs ${(g / 1000).toFixed(3).replace(/0+$/, '')} kg.\nHow many grams is that?`, fmt(g), `1 kg = 1,000 g, so multiply by 1,000: ${fmt(g)} g.`)); }
+  { const P = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53]; const i = R.R(0, P.length - 2); q.push(num('sats-number', `What is the first prime number after ${P[i]}?`, P[i + 1], `A prime number has exactly two factors, 1 and itself. The numbers between ${P[i]} and ${P[i + 1]} all have other factors, so the next prime is ${P[i + 1]}.`)); }
+  { const p1 = 5 * R.R(9, 29), n1 = R.R(2, 5), p2 = 5 * R.R(30, 70); const cost = p1 * n1 + p2, pay = cost < 1000 ? 1000 : 2000; q.push(num('sats-problems', `Juice costs ${pounds(p1)} a bottle and a cake costs ${pounds(p2)}. Ben buys ${n1} bottles of juice and one cake.\nHe pays with a £${pay / 100} note. How much change does he get, in pounds?`, pounds(pay - cost), `${n1} × ${pounds(p1)} = ${pounds(p1 * n1)}. Add the cake: ${pounds(cost)}. Change: £${pay / 100} − ${pounds(cost)} = ${pounds(pay - cost)}.`)); }
+  { const d = R.pick([4, 5, 6, 8]), n = prop(R, d), k = R.R(6, 20); q.push(num('sats-fractions', `A farmer has ${d * k} sheep. ${n}/${d} of them are in the top field.\nHow many sheep are in the top field?`, n * k, `${d * k} ÷ ${d} = ${k}, then × ${n} = ${n * k}.`)); }
+  { const s = 5 * R.R(100, 190), d = 5 * R.R(13, 40); q.push(num('sats-measures', `A train leaves at ${hm(s)} and arrives at ${hm(s + d)}.\nHow many minutes does the journey take?`, d, `Count on from ${hm(s)} to ${hm(s + d)}: ${d} minutes.`)); }
+  return q;
+}
+const GPS_MAP = { capitals: 'gps-punctuation', apostrophes: 'gps-punctuation', 'speech-punctuation': 'gps-punctuation', commas: 'gps-punctuation', tense: 'gps-verbs', 'word-classes': 'gps-word-classes', 'sentence-grammar': 'gps-clauses' };
+const Y5_GPS = [0, 1, 2, 6, 8, 9, 15, 19, 23, 24, 25, 26];
+function lowerEnglish(R, year, kit) {
+  const P = year === 5 ? SATS_PASSAGES : kit.PASSAGES[year + 1], p = R.pick(P), G = kit.grammarMakers(R);
+  const makers = year === 3 ? [G.capitals, G.contraction, G.possession(false), G.tense, G.conjunction, G.aan, G.wordClass, G.speech]
+    : year === 4 ? [G.fronted, G.contraction, G.possession(true), G.tenseConsistent, G.speech, G.wordClass, G.conjunction, G.capitals, G.tense, G.wordClass]
+    : [G.fronted, G.possession(true), G.tenseConsistent, G.speech, G.wordClass];
+  const seen = new Set(), gps = [];
+  for (const m of makers) for (let tries = 0; tries < 8; tries++) { const q = m(); const k = q.prompt + '|' + q.answer; if (seen.has(k)) continue; seen.add(k); gps.push({ ...q, skill: GPS_MAP[q.skill] || q.skill }); break; }
+  if (year === 5) for (const i of R.sample(Y5_GPS, 7)) { const [skill, q, a, w, ex] = SATS_GPS[i]; gps.push(choice(R, skill, q, a, w, ex)); }
+  const S = year === 5 ? null : kit.SPELLING[year + 1]; const pick = (list, n) => R.sample(list, n).map(([w, s]) => spellQ(w, s));
+  const words = year === 3 ? [...pick(S.common, 5), ...pick(S.affixes, 2), ...pick(S.homophones, 1)] : year === 4 ? [...pick(S.common, 6), ...pick(S.affixes, 3), ...pick(S.homophones, 1)]
+    : [...pick(SATS_SPELLING.list, 5), ...pick(SATS_SPELLING.rules, 3), ...pick(kit.SPELLING[5].affixes, 2)];
+  const mins = { 3: [10, 6, 5], 4: [12, 7, 6], 5: [13, 9, 7] }[year];
+  return [
+    { key: 'reading', title: 'Reading', kid: 'Reading', seconds: mins[0] * 60, marks: SATS_MARKS.reading, note: `Read “${p.title}” carefully, then answer the questions. You can look back at the text at any time.`, passage: { title: p.title, kind: p.kind, text: p.text, key: p.key },
+      questions: p.qs.map(([skill, q, a, w, ex]) => choice(R, READ_SKILL[skill], q, a, w, ex)) },
+    { key: 'grammar', title: 'Grammar and punctuation', kid: 'Grammar and punctuation', seconds: mins[1] * 60, marks: SATS_MARKS.grammar, note: 'Choose the best answer for each one.', questions: R.shuffle(gps) },
+    { key: 'spelling', title: 'Spelling', kid: 'Spelling', seconds: mins[2] * 60, marks: SATS_MARKS.spelling, note: 'Listen to each word in a sentence, then type it. Press 🔊 as often as you like.', questions: R.shuffle(words) },
+  ];
+}
+function lowerSections(R, subject, year, kit) {
+  if (subject !== 'maths') return lowerEnglish(R, year, kit);
+  const t = { 3: [10, 10], 4: [11, 12], 5: [13, 14] }[year];
+  return [
+    { key: 'arithmetic', title: 'Arithmetic', kid: 'Arithmetic', seconds: t[0] * 60, marks: SATS_MARKS.arithmetic, note: `Calculations at the Year ${year} standard. No calculator. Use paper for working out.${year > 3 ? ' Fractions can be typed like 3/4 or 1 3/4, and any equivalent fraction counts.' : ' Fractions can be typed like 3/4.'}`, questions: lowerArithmetic(R, year) },
+    { key: 'reasoning', title: 'Reasoning', kid: 'Reasoning', seconds: t[1] * 60, marks: SATS_MARKS.reasoning, note: 'Problems in words. Read each one carefully, check the unit asked for, and use paper for working out.', questions: R.shuffle(lowerReasoning(R, year)) },
+  ];
+}
+
+/** The sections of a KS2 SATs standard check for Year 3, 4, 5 or 6. R is skills.js's seeded helper set; kit holds the studio's year-group banks. */
+export const SATS_YEARS = [3, 4, 5, 6];
+export function satsSections(R, subject, year = 6, kit) {
+  if (year < 6) return lowerSections(R, subject, year, kit);
   if (subject === 'maths') return [
     { key: 'arithmetic', title: 'Arithmetic', kid: 'Arithmetic', seconds: 14 * 60, marks: SATS_MARKS.arithmetic, note: 'Calculations, like the SATs arithmetic paper. No calculator. Use paper for working out. Fractions can be typed like 3/4, mixed numbers like 1 3/4, and any equivalent fraction counts.', questions: arithmetic(R) },
     { key: 'reasoning', title: 'Reasoning', kid: 'Reasoning', seconds: 16 * 60, marks: SATS_MARKS.reasoning, note: 'Problems in words, like the SATs reasoning papers. Read each one carefully, check the unit asked for, and use paper for working out.', questions: R.shuffle(reasoning(R)) },

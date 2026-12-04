@@ -115,7 +115,7 @@
 .sk-fine { margin-top: 18px; }
 
 /* KS2 SATs standard check: studio block, estimated scaled-score bar (80–120) and the snapshot note */
-.sk-satsrow { margin-top: 40px; } .sk-satsrow p.muted { margin: 4px 0 0; max-width: 62ch; }
+.sk-satsrow { margin-top: 40px; scroll-margin-top: 80px; } .sk-satsrow p.muted { margin: 4px 0 0; max-width: 62ch; }
 .sk-satscard .sk-tiles { height: 110px; } .sk-satscard .sk-tiles span { width: 58px; height: 58px; font-size: 2rem; }
 .sk-satsnote { background: var(--sk-tint); border-radius: 14px; padding: 12px 14px; font-size: .92rem; }
 .sk-snapshot { border: 2px solid var(--sun, #FFC23D); background: color-mix(in srgb, var(--sun, #FFC23D) 10%, var(--card)); }

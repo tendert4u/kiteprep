@@ -105,7 +105,9 @@ ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hija
   { const S = buildAssessment({ subject: 'maths', year: 6, seed: 'sats1', standard: 'sats' }); const q0 = S.sections[0].questions[0];
     r = await A('POST', '/api/skills/reports', { ...rec, year: 6, standard: 'sats', seed: 'sats1', responses: { [q0.id]: q0.answer, 'facts-1': '9' }, timing: { arithmetic: { used: 300, timedOut: false }, facts: { used: 1 } } });
     ok(r.status === 200 && r.body.report.standard === 'sats' && r.body.report.year === 6 && Object.keys(r.body.report.responses).join() === q0.id && Object.keys(r.body.report.timing).join() === 'arithmetic', 'a KS2 SATs standard check is saved with its standard, real question ids and sections only');
-    ok((await A('POST', '/api/skills/reports', { ...rec, year: 5, standard: 'sats' })).status === 400, 'a SATs check must be Year 6');
+    ok((await A('POST', '/api/skills/reports', { ...rec, year: 2, standard: 'sats' })).status === 400, 'a KS2 check must be Year 3 to 6');
+    const r4 = await A('POST', '/api/skills/reports', { ...rec, year: 4, standard: 'sats', seed: 'y4', responses: {}, timing: {} }); ok(r4.status === 200 && r4.body.report.year === 4 && r4.body.report.standard === 'sats', 'a Year 4 KS2 check can be saved');
+    await A('DELETE', `/api/skills/reports/${r4.body.report.id}`);
     ok((await A('DELETE', `/api/skills/reports/${r.body.report.id}`)).status === 200, 'and the SATs report deleted'); }
   r = await A('GET', '/api/skills/reports'); ok(r.body.reports.length === 1 && r.body.reports[0].seed === 'abc123', 'parent lists their reports');
   ok((await B('GET', '/api/skills/reports')).body.reports.length === 0, 'another family sees none of them');

@@ -5,12 +5,12 @@
 import { seeded, esc } from './util.js';
 import { WORDS } from './data/words.js';
 import { similar } from './vocab.js';
-import { satsSections, satsResult, numValue, SATS_SKILLS } from './sats-check.js';
+import { satsSections, satsResult, numValue, SATS_SKILLS, SATS_YEARS } from './sats-check.js';
 import { PASSAGES, SPELLING, CAPITALS, CONTRACTIONS, OWNERS, VERBS, WORD_CLASS, CONJUNCTIONS, A_AN, SPEECH, FRONTED, TENSE_PAIRS } from './data/skills-bank.js';
 
 export const YEARS = [3, 4, 5];
-// The KS2 SATs standard check is a separate check at the end-of-Year-6 standard (sats-check.js), for Years 5 and 6.
-export const SATS_YEAR = 6;
+// The KS2 SATs standard check is a separate check (sats-check.js) for Years 3 to 6, at the standard for the end of each year.
+export { SATS_YEARS };
 export const SUBJECTS = { maths: { name: 'Maths', icon: '🔢' }, english: { name: 'English', icon: '📖' } };
 const fmt = n => Number(n).toLocaleString('en-GB');
 const MINUS = '−';
@@ -287,10 +287,10 @@ function englishSections(R, year) {
 export function overview(subject, year, standard) { const A = buildAssessment({ subject, year, seed: 'overview', standard }); return { seconds: A.seconds, parts: A.sections.length, questions: A.total, sections: A.sections.map(s => ({ title: s.title, seconds: s.seconds, count: s.questions.length })) }; }
 /** A fresh assessment. Same seed → same questions (so a saved report can be rebuilt); new seed → new questions. */
 export function buildAssessment({ subject, year, seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), standard }) {
-  const sats = standard === 'sats'; if (sats) year = SATS_YEAR;
-  year = +year; if (!SUBJECTS[subject] || (!sats && !YEARS.includes(year))) throw new Error('Unknown subject or year');
-  const R = rng(sats ? `sats|${subject}|${seed}` : `${subject}|${year}|${seed}`);
-  const sections = sats ? satsSections(R, subject) : (subject === 'maths' ? mathsSections : englishSections)(R, year);
+  const sats = standard === 'sats';
+  year = +year; if (!SUBJECTS[subject] || !(sats ? SATS_YEARS : YEARS).includes(year)) throw new Error('Unknown subject or year');
+  const R = rng(sats ? (year === 6 ? `sats|${subject}|${seed}` : `sats|${subject}|${year}|${seed}`) : `${subject}|${year}|${seed}`);
+  const sections = sats ? satsSections(R, subject, year, { grammarMakers, PASSAGES, SPELLING }) : (subject === 'maths' ? mathsSections : englishSections)(R, year);
   let n = 0;
   for (const s of sections) s.questions = s.questions.map(q => ({ kind: 'number', ...q, id: `${s.key}-${++n}`, n, section: s.key }));
   return { subject, year, seed, sections, total: n, seconds: sections.reduce((t, s) => t + s.seconds, 0), ...(sats ? { standard: 'sats' } : {}) };
