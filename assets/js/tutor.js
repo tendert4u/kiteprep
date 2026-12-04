@@ -2,6 +2,7 @@
 // and plays them with speech (Web Speech API, child-pitched voice), captions, pop-ups and confetti.
 import { tutorSVG, tutorFor, tutorName, CREW, KITE } from './crew.js';
 import { esc, strip, pick } from './util.js';
+import { forSpeech } from './pronounce.js';
 import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
 
 // Put a staged diagram beside the scene text (the diagram builds up one step at a time as Pip talks).
@@ -98,7 +99,7 @@ export const soundSupported = () => typeof window !== 'undefined' && 'speechSynt
 export function say(text, { onstart, onend, rate = 1, who = 'pip' } = {}) {
   if (!soundSupported()) return false;
   try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { /* ignore */ }
-  const u = new SpeechSynthesisUtterance(text); const v = voiceFor(who) || voice || pickVoice(); if (v) u.voice = v;
+  const u = new SpeechSynthesisUtterance(forSpeech(text)); const v = voiceFor(who) || voice || pickVoice(); if (v) u.voice = v;
   u.pitch = pitchFor(who); u.rate = voiceRate() * rate; u.lang = v?.lang || 'en-GB'; if (onstart) u.onstart = onstart; if (onend) { u.onend = onend; u.onerror = onend; }
   speechSynthesis.speak(u); return true;
 }
@@ -138,7 +139,7 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
     const rate = +$('.vrate').value; startedAt = Date.now();
     if (hasTTS && $('.vvoice').checked) {
       speechSynthesis.cancel(); try { speechSynthesis.resume(); } catch (e) { /* Chrome can get stuck paused */ }
-      const u = new SpeechSynthesisUtterance(s.say); const v = voiceFor(who) || voice || pickVoice(); if (v) u.voice = v;
+      const u = new SpeechSynthesisUtterance(forSpeech(s.say)); const v = voiceFor(who) || voice || pickVoice(); if (v) u.voice = v;
       u.pitch = pitchFor(who); u.rate = voiceRate() * rate; u.lang = v?.lang || 'en-GB'; u.onend = done; u.onerror = done; u.onstart = () => { heard = true; $('.vnosound').hidden = true; };
       // No sound after 2.5s? Say so clearly and turn captions on, so nothing is missed.
       if (!heard) setTimeout(() => { if (my === token && !heard && playing && $('.vvoice').checked) { $('.vnosound').hidden = false; $('.vcc').checked = true; $('.vcap').hidden = false; } }, 2500);

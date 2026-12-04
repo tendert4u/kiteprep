@@ -7,6 +7,7 @@
 // Only the seed, answers, timings and the parent's notes are stored; the report is rebuilt from them here.
 // Without a KitePrep server (the static preview) reports fall back to this browser, and the page says so.
 import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS, SATS_YEARS } from './skills.js';
+import { forSpeech } from './pronounce.js';
 import { SATS_OUTCOMES, scaledLabel } from './sats-check.js';
 import { tutorSVG, CREW, CREW_ORDER } from './crew.js';
 import { esc } from './util.js';
@@ -55,7 +56,7 @@ function say(text, { cue = true } = {}) {
   const av = view.querySelectorAll('.sk-av .pip');
   if (!prefs.sound || !speech) return Promise.resolve();
   return new Promise(done => {
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.lang = 'en-GB'; u.rate = .95; u.pitch = CREW[prefs.tutor]?.pitch || 1;
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(forSpeech(text)); if (voice) u.voice = voice; u.lang = 'en-GB'; u.rate = .95; u.pitch = CREW[prefs.tutor]?.pitch || 1;
     let fin = false; const end = () => { if (fin) return; fin = true; av.forEach(a => a.classList.remove('talking')); done(); };
     u.onstart = () => av.forEach(a => a.classList.add('talking')); u.onend = end; u.onerror = end; setTimeout(end, 9000);
     speechSynthesis.speak(u);

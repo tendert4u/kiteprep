@@ -6,6 +6,8 @@ import { checkQuestions, trainerQuestions, tableStats, factKey } from '../assets
 import { routeText, helpFor, helpers, logHelp, NEEDS } from '../assets/js/askhelp.js';
 import { PLAYLISTS, VIDEOS, YT_CHANNEL, validYt } from '../assets/js/data/videos.js';
 import { PARENT_GUIDES, guideBySlug } from '../assets/js/data/parent-guides.js';
+import { forSpeech } from '../assets/js/pronounce.js';
+import { SAY_AS } from '../assets/js/data/pronunciations.js';
 
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('  ✓ ' + m); };
 const DAY = 864e5; const kid = (year, exams, extra = {}) => ({ name: 'Ava', year, exams, ...extra });
@@ -82,5 +84,14 @@ ok(B.bandOf(2) === 'y23' && B.bandOf(5) === 'y45' && B.bandOf(6) === 'y6', 'year
   ok(PARENT_GUIDES.every(g => g.sections.every(([, html]) => tags(html))), 'guides: every section\'s HTML is balanced');
   const sats = guideBySlug('ks2-sats-scaled-scores').sections.map(s => s[1]).join(' ');
   ok(['Monday 10 to Thursday 13 May', '<b>25</b>', '<b>34</b>', '<b>56</b>', '63%', 'Tuesday 6 July 2027'].every(x => sats.includes(x)), 'guides: SATs guide carries the checked 2026/2027 figures');
+}
+// --- How the tutors pronounce things (audio only)
+{
+  ok(forSpeech('Metaphor: says one thing IS another.') === 'Metaphor: says one thing is another.', 'voice: a word in capitals for emphasis is said as a word, not letters');
+  ok(forSpeech('If CAT is DBU, what is DOG?') === 'If CAT is DBU, what is DOG?', 'voice: verbal reasoning letter codes are left as letters');
+  ok(forSpeech('Ready for the 11+ and KS2 SATs?') === 'Ready for the eleven plus and key stage two sats?', 'voice: 11+, KS2 and SATs are said properly');
+  ok(forSpeech('It is 5 km and 30cm, not 2½.') === 'It is 5 kilometres and 30 centimetres, not 2 and a half.', 'voice: units and fractions after numbers are said in full');
+  ok(forSpeech('The cm is small. This 11+ guide') === 'The cm is small. This eleven plus guide' && forSpeech('ISLAND and THIS') === 'ISLAND and this', 'voice: only whole words and units after a number change');
+  ok(SAY_AS.every(([w, s]) => typeof w === 'string' && w && typeof s === 'string' && s), 'voice: every pronunciation fix has a written form and a spoken form');
 }
 console.log(`\n${passed} feature checks passed`);
