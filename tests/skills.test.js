@@ -7,7 +7,7 @@ import { timerCues, CUE } from '../assets/js/cues.js';
 let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; };
 const low = s => String(s).toLowerCase().trim();
 
-for (const subject of ['maths', 'english']) for (const year of [4, 5]) {
+for (const subject of ['maths', 'english']) for (const year of [3, 4, 5]) {
   const o = S.overview(subject, year); const prompts = new Set();
   for (let seed = 1; seed <= 150; seed++) {
     const A = S.buildAssessment({ subject, year, seed });

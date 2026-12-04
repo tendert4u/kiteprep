@@ -7,7 +7,7 @@ import { WORDS } from './data/words.js';
 import { similar } from './vocab.js';
 import { PASSAGES, SPELLING, CAPITALS, CONTRACTIONS, OWNERS, VERBS, WORD_CLASS, CONJUNCTIONS, A_AN, SPEECH, FRONTED, TENSE_PAIRS } from './data/skills-bank.js';
 
-export const YEARS = [4, 5];
+export const YEARS = [3, 4, 5];
 export const SUBJECTS = { maths: { name: 'Maths', icon: '🔢' }, english: { name: 'English', icon: '📖' } };
 const fmt = n => Number(n).toLocaleString('en-GB');
 const MINUS = '−';
@@ -31,6 +31,8 @@ export const SKILLS = {
     practice: ['Do three column additions on squared paper, one digit per square, and say each carry out loud.', 'Estimate first (round to the nearest hundred), then calculate, then check the answer is close to the estimate.', 'Check each answer by subtracting: if 457 + 386 = 843, then 843 − 386 should be 457.'] },
   subtraction: { area: 'maths', name: 'Written subtraction', why: 'Subtraction with exchanging (borrowing) is one of the most common places for marks to slip, especially across zeros.',
     practice: ['Practise three column subtractions that need exchanging, including one with a zero (like 503 − 278).', 'Use base-ten blocks, coins or drawings to show what exchanging a ten for ten ones really means.', 'Always check by adding the answer back on.'] },
+  'number-bonds': { area: 'maths', name: 'Number bonds to 20', why: 'Quick adding and taking away within 20 is the base for every written method, and for mental maths later on.',
+    practice: ['Play “bonds to 10” ping-pong: you say 3, your child says 7, then swap.', 'Use two dice and race to say the total, then the difference.', 'Count on from the bigger number, and practise making 10 first: 8 + 5 = 8 + 2 + 3.'] },
   'missing-number': { area: 'maths', name: 'Missing numbers and inverse operations', why: 'Knowing that addition undoes subtraction (and multiplication undoes division) is the start of algebra and is tested often.',
     practice: ['Turn sums into missing-number puzzles: ___ + 245 = 600. Ask “what could I do to find the missing number?”', 'Draw a bar model: the whole on top, the two parts underneath. Cover one part and find it.', 'Write a fact family for each calculation: four related facts from three numbers.'] },
   'place-value': { area: 'maths', name: 'Place value', why: 'Understanding what each digit is worth is behind multiplying by 10 and 100, rounding, decimals and mental maths.',
@@ -109,9 +111,9 @@ function fact(R, tables, kind) {
     : { skill: 'tables', prompt: R.r() < .5 ? `${a} × ${b}` : `${b} × ${a}`, answer: String(a * b), table: a, explain: `${a} × ${b} = ${a * b}.`, check: { type: 'fact', a, b } };
 }
 function facts(R, year, n, kind) {
-  const core = year === 4 ? [2, 3, 4, 5, 8, 10] : [3, 4, 6, 7, 8, 9, 11, 12], extra = year === 4 ? [6, 7, 9] : [2, 5, 10];
+  const core = year === 3 ? [2, 5, 10] : year === 4 ? [2, 3, 4, 5, 8, 10] : [3, 4, 6, 7, 8, 9, 11, 12], extra = year === 3 ? [2, 5, 10] : year === 4 ? [6, 7, 9] : [2, 5, 10];
   const seen = new Set(), out = [];
-  while (out.length < n) { const tabs = R.r() < (year === 4 ? .8 : .85) ? core : extra; const q = fact(R, tabs, typeof kind === 'function' ? kind(out.length) : kind); if (seen.has(q.prompt)) continue; seen.add(q.prompt); out.push(q); }
+  while (out.length < n) { const tabs = R.r() < (year === 4 ? .8 : .85) ? core : extra; const k = typeof kind === 'function' ? kind(out.length) : kind; const q = fact(R, tabs, k); if (seen.has(q.prompt) || (year === 3 && (k === 'div' ? +q.answer : +q.answer / q.table) > 10)) continue; seen.add(q.prompt); out.push(q); }
   return R.shuffle(out).map(q => ({ ...q, prompt: `${q.prompt} = ?` }));
 }
 const add = (R, lo, hi, carry) => { for (;;) { const a = R.R(lo, hi), b = R.R(lo, hi); const has = digits(a).some((d, i) => d + (digits(b)[i] || 0) > 9); if (has === carry && a + b < hi * 1.9) return { skill: 'addition', prompt: `${fmt(a)} + ${fmt(b)} = ?`, answer: String(a + b), explain: addSteps(a, b), check: { type: 'add', a, b } }; } };
@@ -145,8 +147,45 @@ function problem(R, year, kind) {
   const [prompt, ans, explain] = P[kind]();
   return { skill: 'problems', prompt, answer: String(ans), explain };
 }
+/* Year 3 (start of the year, so the end of the Year 2 curriculum): number bonds to 20, 2-digit adding and taking away, 2, 5 and 10 times tables. */
+function bonds(R, n) {
+  const seen = new Set(), out = [];
+  while (out.length < n) {
+    const t = R.pick(['add', 'add', 'to10', 'to20', 'sub']); let q;
+    if (t === 'add') { const a = R.R(3, 9), b = R.R(11 - a > 2 ? 11 - a : 2, 9); q = { prompt: `${a} + ${b} = ?`, answer: String(a + b), explain: `${a} + ${b} = ${a + b}. Count on from the bigger number, or make 10 first.` }; }
+    else if (t === 'to10') { const a = R.R(1, 9); q = { prompt: `${a} + ___ = 10`, answer: String(10 - a), explain: `${a} and ${10 - a} make 10.` }; }
+    else if (t === 'to20') { const a = R.R(11, 19); q = { prompt: `${a} + ___ = 20`, answer: String(20 - a), explain: `${a} + ${20 - a} = 20. Think of the bond to 10: ${a - 10} + ${20 - a} = 10.` }; }
+    else { const a = R.R(11, 19), b = R.R(2, 9); q = { prompt: `${a} ${MINUS} ${b} = ?`, answer: String(a - b), explain: `${a} ${MINUS} ${b} = ${a - b}. Count back, or use the fact ${a - b} + ${b} = ${a}.` }; }
+    if (seen.has(q.prompt)) continue; seen.add(q.prompt); out.push({ skill: 'number-bonds', ...q });
+  }
+  return out;
+}
+const addOnes = R => { const a = R.R(2, 8) * 10 + R.R(4, 9), b = R.R(10 - (a % 10), 9); return { skill: 'addition', prompt: `${a} + ${b} = ?`, answer: String(a + b), explain: addSteps(a, b), check: { type: 'add', a, b } }; };
+const tenMoreLess = R => { const n = R.R(21, 89), more = R.r() < .5; return { skill: 'place-value', prompt: `What is 10 ${more ? 'more' : 'less'} than ${n}?`, answer: String(more ? n + 10 : n - 10), explain: `10 ${more ? 'more' : 'less'} changes the tens digit by 1 and leaves the ones alone: ${n} ${more ? '+' : MINUS} 10 = ${more ? n + 10 : n - 10}.` }; };
+function missingSmall(R) { const total = R.R(5, 9) * 10, part = R.R(12, total - 8);
+  return R.r() < .5 ? { skill: 'missing-number', prompt: `___ + ${part} = ${total}`, answer: String(total - part), explain: `Use the inverse: ${total} ${MINUS} ${part} = ${total - part}. Check: ${total - part} + ${part} = ${total}.` }
+    : { skill: 'missing-number', prompt: `${total} ${MINUS} ___ = ${total - part}`, answer: String(part), explain: `The missing number is the difference between ${total} and ${total - part}: ${total} ${MINUS} ${total - part} = ${part}.` }; }
+function problem3(R, kind) {
+  const n = R.pick(['Ava', 'Noah', 'Isla', 'Arjun', 'Freya', 'Kofi', 'Mei', 'Oscar']);
+  const P = {
+    groups: () => { const b = R.R(3, 6), e = R.pick([2, 5, 10]); return [`There are ${b} plates with ${e} biscuits on each plate. How many biscuits are there altogether?`, b * e, `Equal groups, so multiply: ${b} × ${e} = ${b * e} biscuits. You could also count in ${e}s.`]; },
+    share: () => { const k = R.pick([2, 5, 10]), each = R.R(2, 6); return [`${n} shares ${k * each} sweets equally between ${k} friends. How many sweets does each friend get?`, each, `Sharing equally means dividing: ${k * each} ÷ ${k} = ${each}.`]; },
+    half: () => { const h = R.R(3, 12) * 2; return [`${n} has ${h} stickers and gives half of them away. How many stickers does ${n} give away?`, h / 2, `Half means sharing into 2 equal groups: ${h} ÷ 2 = ${h / 2}.`]; },
+    more: () => { const a = R.R(31, 58), b = a - R.R(12, 25); return [`${n} has ${a} marbles. Sam has ${b} marbles. How many more marbles does ${n} have than Sam?`, a - b, `“How many more” means find the difference: ${a} ${MINUS} ${b} = ${a - b}.`]; },
+    coins: () => { const a = R.pick([10, 20, 50]), b = R.pick([5, 10, 20]), c = R.pick([1, 2, 5]); return [`${n} has a ${a}p coin, a ${b}p coin and a ${c}p coin. How much money is that altogether, in pence?`, a + b + c, `Add the biggest coin first: ${a}p + ${b}p = ${a + b}p, then + ${c}p = ${a + b + c}p.`]; },
+  };
+  const [prompt, ans, explain] = P[kind]();
+  return { skill: 'problems', prompt, answer: String(ans), explain };
+}
 const PAPER = 'Use paper for working out if you like.';
 function mathsSections(R, year) {
+  if (year === 3) return [
+    { key: 'facts', title: 'Times tables', kid: 'Lightning times tables', seconds: 90, note: 'The 2, 5 and 10 times tables. Answer as many as you can. If one is tricky, skip it and come back.', questions: facts(R, 3, 15, i => i < 4 ? 'div' : 'mul') },
+    { key: 'bonds', title: 'Number bonds', kid: 'Speedy sums', seconds: 75, note: 'Adding and taking away within 20. Answer as many as you can.', questions: bonds(R, 10) },
+    { key: 'add', title: 'Addition', kid: 'Adding up', seconds: 180, note: PAPER, questions: R.shuffle([add(R, 12, 48, false), add(R, 15, 48, true), addOnes(R), tenMoreLess(R)]) },
+    { key: 'sub', title: 'Subtraction', kid: 'Taking away', seconds: 180, note: PAPER, questions: R.shuffle([sub(R, 45, 99, false), sub(R, 42, 96, true), missingSmall(R), problem3(R, 'more')]) },
+    { key: 'groups', title: 'Groups, sharing and money', kid: 'Maths detective', seconds: 210, note: 'Read each one carefully. You can draw a picture to help.', questions: R.shuffle(['groups', 'share', 'half', 'coins'].map(k => problem3(R, k))) },
+  ];
   if (year === 4) return [
     { key: 'facts', title: 'Times tables', kid: 'Lightning times tables', seconds: 90, note: 'Answer as many as you can, as quickly as you can. If one is tricky, skip it and come back.', questions: facts(R, 4, 20, i => i < 6 ? 'div' : 'mul') },
     { key: 'add', title: 'Addition', kid: 'Adding up', seconds: 210, note: PAPER, questions: R.shuffle([add(R, 120, 480, false), add(R, 150, 690, true), add(R, 250, 790, true), placeValue(R, 4, ['10more', '100more'])]) },
@@ -174,7 +213,7 @@ function readingSection(R, year) {
   return { passage: { title: p.title, kind: p.kind, text: p.text, key: p.key }, questions: chosen.map(([skill, q, a, w, ex]) => choice(R, skill, q, a, w, ex)) };
 }
 function vocabSection(R, year) {
-  const pool = WORDS.filter(w => year === 4 ? w.band === 'y34' : (w.band === 'y5' || (w.band === 'y34' && R.r() < .4)));
+  const pool = WORDS.filter(w => year <= 4 ? w.band === 'y34' : (w.band === 'y5' || (w.band === 'y34' && R.r() < .4)));
   const others = (w, f) => R.shuffle(pool.filter(o => o.word !== w.word && !similar(w, o))).map(f).filter((x, i, a) => x && a.indexOf(x) === i && !w.syn.includes(x) && x !== w.ant);
   const inSentence = w => new RegExp(`\\b${w.word}\\b`, 'i').test(w.ex);
   const [w1, w2] = R.sample(pool.filter(w => w.syn.length && w.ant), 2);
@@ -227,16 +266,16 @@ function grammarMakers(R) {
 }
 function grammarSection(R, year) {
   const G = grammarMakers(R);
-  const list = year === 4 ? [G.capitals, G.contraction, G.possession(false), G.tense, G.wordClass, R.pick([G.conjunction, G.aan])] : [G.fronted, R.pick([G.contraction, G.capitals]), G.possession(true), G.tenseConsistent, G.speech, G.wordClass];
+  const list = year === 3 ? [G.capitals, G.contraction, G.possession(false), G.tense, G.conjunction, G.aan] : year === 4 ? [G.capitals, G.contraction, G.possession(false), G.tense, G.wordClass, R.pick([G.conjunction, G.aan])] : [G.fronted, R.pick([G.contraction, G.capitals]), G.possession(true), G.tenseConsistent, G.speech, G.wordClass];
   return R.shuffle(list.map(f => f()));
 }
 function englishSections(R, year) {
   const rd = readingSection(R, year);
   return [
-    { key: 'reading', title: 'Reading', kid: 'Story explorer', seconds: (year === 4 ? 8 : 9) * 60, note: `Read “${rd.passage.title}” carefully, then answer the questions. You can look back at the text at any time.`, passage: rd.passage, questions: rd.questions },
+    { key: 'reading', title: 'Reading', kid: 'Story explorer', seconds: (year === 3 ? 7 : year === 4 ? 8 : 9) * 60, note: `Read “${rd.passage.title}” carefully, then answer the questions. You can look back at the text at any time.`, passage: rd.passage, questions: rd.questions },
     { key: 'vocab', title: 'Vocabulary', kid: 'Word power', seconds: (year === 4 ? 2 : 3) * 60, note: 'Choose the best answer for each one.', questions: vocabSection(R, year) },
     { key: 'spelling', title: 'Spelling', kid: 'Spelling bee', seconds: 3 * 60, note: 'Listen to each word in a sentence, then type it. Press “Hear it again” as often as you like.', questions: spellingSection(R, year) },
-    { key: 'grammar', title: 'Grammar and punctuation', kid: 'Sentence fixer', seconds: 4 * 60, note: 'Choose the best answer for each one.', questions: grammarSection(R, year) },
+    { key: 'grammar', title: 'Grammar and punctuation', kid: 'Sentence fixer', seconds: (year === 3 ? 3 : 4) * 60, note: 'Choose the best answer for each one.', questions: grammarSection(R, year) },
   ];
 }
 

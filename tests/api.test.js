@@ -100,6 +100,8 @@ ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hija
   ok(saved.adult.obs.join() === 'fingers' && saved.adult.writing === 'hello', 'parent notes are limited to known checklist items');
   ok((await A('POST', '/api/skills/reports', { ...rec, seed: '../x' })).status === 400 && (await A('POST', '/api/skills/reports', { ...rec, year: 6 })).status === 400, 'invalid seed or year 6 rejected');
   ok((await A('POST', '/api/skills/reports', { ...rec, childId: 'c_someone' })).status === 404, 'cannot link a report to another family\'s child');
+  r = await A('POST', '/api/skills/reports', { ...rec, year: 3, subject: 'english', responses: {}, timing: {} }); ok(r.status === 200 && r.body.report.year === 3, 'a Year 3 check can be saved');
+  ok((await A('DELETE', `/api/skills/reports/${r.body.report.id}`)).status === 200, 'and deleted');
   r = await A('GET', '/api/skills/reports'); ok(r.body.reports.length === 1 && r.body.reports[0].seed === 'abc123', 'parent lists their reports');
   ok((await B('GET', '/api/skills/reports')).body.reports.length === 0, 'another family sees none of them');
   ok((await B('DELETE', `/api/skills/reports/${saved.id}`)).status === 404, 'another family cannot delete them');

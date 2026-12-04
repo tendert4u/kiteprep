@@ -137,3 +137,4 @@
 .sk-lede { margin-bottom: 18px; font-size: 1.05rem; }
 @media (max-width: 520px) { .sk-gate { flex-direction: column; align-items: flex-start; } .sk-hero::after { display: none; } }
 .sk-strip .btn { white-space: nowrap; }
+.sk-save { max-width: none; background: var(--sk-tint); border-color: transparent; margin-bottom: 18px; } .sk-unsaved { font-size: .75rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); }

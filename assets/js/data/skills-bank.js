@@ -1,9 +1,56 @@
 // Content for the foundation skills check (assets/js/skills.js). Everything here was written for KitePrep:
 // original reading passages with question pools, spelling words in original sentences (the words themselves are
-// from the national curriculum's Years 3–4 spelling list and taught patterns), and grammar sentence banks.
+// from the national curriculum's Year 2 common exception words, the Years 3–4 spelling list and taught patterns), and grammar sentence banks.
 // Reading questions: [skill, question, correct answer, [three wrong answers], explanation for parents].
 
 export const PASSAGES = {
+  3: [
+    { key: 'puddle', title: 'The Puddle Boat', kind: 'story', text: [
+      'It had rained all morning. When the sun came out, Ben and his sister Ruby ran into the garden in their wellies.',
+      'Ruby folded a sheet of paper into a little boat. She put it on the biggest puddle and gave it a gentle push. The boat wobbled, then sailed across to the other side.',
+      '“My turn!” shouted Ben. He blew so hard that the boat tipped over and sank. Ben’s face went red.',
+      'Ruby laughed kindly. “Let’s make another one,” she said, “and this time we can blow softly together.”'],
+    qs: [
+      ['retrieval', 'What did Ruby use to make the boat?', 'A sheet of paper', ['A plastic cup', 'A piece of wood', 'A leaf'], 'The text says Ruby “folded a sheet of paper into a little boat”.'],
+      ['retrieval', 'What were the children wearing on their feet?', 'Wellies', ['Slippers', 'Trainers', 'Sandals'], 'They “ran into the garden in their wellies”.'],
+      ['retrieval', 'Where did Ruby put the boat?', 'On the biggest puddle', ['In the bath', 'In the pond', 'On the kitchen table'], 'She “put it on the biggest puddle”.'],
+      ['vocab-context', 'The boat “wobbled”. What does “wobbled” mean?', 'Moved from side to side', ['Stayed very still', 'Went very fast', 'Flew into the air'], 'Something that wobbles shakes or rocks from side to side.'],
+      ['inference', 'Why did the boat sink when Ben had a turn?', 'He blew too hard', ['The puddle dried up', 'Ruby pushed it', 'It started raining again'], 'Ben “blew so hard that the boat tipped over and sank”.'],
+      ['inference', 'Why did Ben’s face go red?', 'He felt embarrassed', ['He was too hot', 'He was very happy', 'He had a cold'], 'His boat sank in front of his sister, so he probably felt embarrassed.'],
+      ['inference', 'What kind of sister is Ruby?', 'Kind and helpful', ['Mean and bossy', 'Shy and quiet', 'Cross and grumpy'], 'She laughs “kindly” and offers to make another boat together.'],
+      ['structure', 'What happened at the end of the story?', 'Ruby suggested they make another boat together', ['Ben made a boat on his own', 'The children went back inside', 'It started to rain again'], 'In the last paragraph Ruby says, “Let’s make another one.”'],
+    ] },
+    { key: 'owls', title: 'Owls', kind: 'information text', text: [
+      'Owls are birds that hunt at night. They have big eyes that help them to see in the dark.',
+      'An owl cannot move its eyes like we can. Instead, it turns its whole head to look around. Some owls can turn their heads almost all the way round!',
+      'Owls have soft feathers, so they fly without making a sound. This means mice and voles do not hear them coming.',
+      'During the day, most owls rest in trees, barns or old buildings.'],
+    qs: [
+      ['retrieval', 'When do owls hunt?', 'At night', ['In the morning', 'At lunchtime', 'Only in summer'], 'The first sentence says owls “hunt at night”.'],
+      ['retrieval', 'Where do most owls rest during the day?', 'In trees, barns or old buildings', ['In holes under the ground', 'On the beach', 'In ponds'], 'The last paragraph lists trees, barns or old buildings.'],
+      ['retrieval', 'What helps owls to see in the dark?', 'Their big eyes', ['Their soft feathers', 'Their sharp claws', 'Their long tails'], 'They “have big eyes that help them to see in the dark”.'],
+      ['vocab-context', 'Owls “hunt” at night. What does “hunt” mean?', 'Look for animals to catch and eat', ['Sleep', 'Sing loudly', 'Build a nest'], 'Owls hunt mice and voles: they look for them to catch and eat.'],
+      ['inference', 'Why does an owl turn its whole head?', 'Because it cannot move its eyes', ['Because its neck is sore', 'To keep warm', 'To scare other birds'], 'The text says an owl cannot move its eyes, so it turns its head instead.'],
+      ['inference', 'Why is it useful that owls fly without a sound?', 'Their prey does not hear them coming', ['So they do not wake people up', 'So they can sing better', 'So they can fly faster'], 'Mice and voles “do not hear them coming”, so they are easier to catch.'],
+      ['structure', 'What is this text mainly about?', 'How owls live and hunt', ['How to build a bird box', 'A story about a lost owl', 'Why mice live in barns'], 'Every paragraph gives facts about owls.'],
+      ['structure', 'What kind of text is this?', 'An information text', ['A poem', 'A letter', 'A fairy tale'], 'It gives true facts about owls, so it is an information text.'],
+    ] },
+    { key: 'sandwich', title: 'The Picnic Plan', kind: 'story', text: [
+      'Grandma said they could have a picnic in the park if Zoe helped to make the sandwiches.',
+      'Zoe washed her hands. She spread butter on the bread, added cheese and cut each sandwich into four little triangles. Grandma packed apples, a flask of tea and a bottle of water.',
+      'At the park, they chose a sunny spot under a big tree. Just as Zoe opened the box, a cheeky duck waddled over and grabbed a triangle!',
+      'Zoe giggled. “Next time,” she said, “we’ll bring a sandwich for the ducks too.”'],
+    qs: [
+      ['retrieval', 'What did Zoe put in the sandwiches?', 'Cheese', ['Jam', 'Ham', 'Egg'], 'She “spread butter on the bread, added cheese”.'],
+      ['retrieval', 'What shape did Zoe cut the sandwiches into?', 'Triangles', ['Squares', 'Circles', 'Stars'], 'She cut each one “into four little triangles”.'],
+      ['retrieval', 'Where did they sit in the park?', 'Under a big tree', ['Next to the pond', 'On a bench', 'By the swings'], 'They “chose a sunny spot under a big tree”.'],
+      ['vocab-context', 'The duck “waddled” over. What does “waddled” mean?', 'Walked with short, rocking steps', ['Flew quickly', 'Swam fast', 'Ran away'], 'Ducks waddle: they walk with short steps, rocking from side to side.'],
+      ['inference', 'Why did Zoe help to make the sandwiches?', 'So that they could go on a picnic', ['Because she was very hungry', 'Because Grandma was ill', 'To feed the ducks'], 'Grandma said they could have a picnic “if Zoe helped”.'],
+      ['inference', 'How did Zoe feel when the duck took a sandwich?', 'Amused', ['Angry', 'Frightened', 'Sad'], 'She “giggled”, which shows she found it funny.'],
+      ['structure', 'Which of these happened first?', 'Zoe washed her hands', ['A duck grabbed a sandwich', 'They chose a sunny spot', 'Zoe opened the box'], 'Washing her hands comes in the second paragraph, before they go to the park.'],
+      ['structure', 'What does Zoe plan to do next time?', 'Bring a sandwich for the ducks', ['Stay at home', 'Leave the box closed', 'Go to a different park'], 'In the last paragraph she says they will bring a sandwich for the ducks.'],
+    ] },
+  ],
   4: [
     { key: 'kite', title: 'The Runaway Kite', kind: 'story', text: [
       'Maya held the string tightly as the red kite climbed above Hilltop Park. The wind tugged at it like an excited puppy pulling on a lead. Her grandad smiled and told her to let out a little more string.',
@@ -104,6 +151,19 @@ export const PASSAGES = {
 
 // Spelling: [word, sentence]. The child hears the word, the sentence, then the word again, and types it.
 export const SPELLING = {
+  3: {
+    common: [['because', 'I wore my coat because it was cold.'], ['people', 'Lots of people came to the fair.'], ['water', 'Please can I have a glass of water?'], ['again', 'Can we read that story again?'],
+      ['friend', 'My friend lives next door.'], ['school', 'We walk to school every day.'], ['could', 'I could see the sea from my window.'], ['would', 'Would you like an apple?'],
+      ['every', 'We go swimming every Saturday.'], ['pretty', 'She picked a pretty flower.'], ['after', 'We had pudding after dinner.'], ['should', 'You should wear a hat in the sun.'],
+      ['children', 'The children played in the park.'], ['climb', 'The cat likes to climb trees.'], ['busy', 'The road was very busy.'], ['great', 'We had a great day at the beach.'],
+      ['many', 'How many sweets are in the jar?'], ['money', 'I saved my money in a jar.'], ['even', 'It was cold, even in the sunshine.'], ['old', 'My grandad has an old bike.']],
+    affixes: [['careful', 'Be careful with the hot pan.'], ['helpful', 'Thank you for being so helpful.'], ['playing', 'We were playing tag in the garden.'], ['jumped', 'The frog jumped into the pond.'],
+      ['quickly', 'The rabbit ran quickly into its hole.'], ['sadness', 'There was sadness when the holiday ended.'], ['hopeless', 'The old pen was hopeless, so I used a pencil.'], ['enjoyment', 'We read for enjoyment.'],
+      ['happily', 'The baby smiled happily.'], ['baking', 'We are baking a cake for Dad.']],
+    homophones: [['there', 'Put your bag over there.'], ['their', 'The children put on their coats.'], ['see', 'I can see a rainbow.'], ['sea', 'We paddled in the sea.'],
+      ['two', 'I have two brothers.'], ['here', 'Come and sit here next to me.'], ['hear', 'Can you hear the birds singing?'], ['blue', 'The sky is bright blue.'],
+      ['night', 'The owl hoots at night.'], ['one', 'I ate one biscuit.']],
+  },
   4: {
     common: [['answer', 'Please write your answer in the box.'], ['busy', 'The shop was very busy on Saturday.'], ['caught', 'Sam caught the ball with one hand.'], ['different', 'Every snowflake is different.'],
       ['early', 'We woke up early to watch the sunrise.'], ['enough', 'Is there enough cake for everyone?'], ['favourite', 'Blue is my favourite colour.'], ['group', 'Our group made a model volcano.'],

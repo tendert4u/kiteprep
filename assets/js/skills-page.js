@@ -1,7 +1,8 @@
 // Kite Club · 11+ Skills Studio (skills.html). A free, timed foundation check in maths or English for children starting
-// Year 4 or Year 5. The chosen tutor reads out when to start, when one minute is left and when time is up, then moves on
+// Year 3, 4 or 5. The chosen tutor reads out when to start, when one minute is left and when time is up, then moves on
 // to the next part by itself. Parents get a report with gaps, strengths, an age-adjusted score and a two-week plan.
-// Reports are saved to the parent's KitePrep account (api/skills/reports), so parents log in before a check starts.
+// Anyone can take a check. Reports are saved to the parent's KitePrep account (api/skills/reports): until the parent
+// logs in, a finished report is kept in this browser only, then moved into the account when they log in.
 // Only the seed, answers, timings and the parent's notes are stored; the report is rebuilt from them here.
 // Without a KitePrep server (the static preview) reports fall back to this browser, and the page says so.
 import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS } from './skills.js';
@@ -25,16 +26,18 @@ const sortReports = () => acct.reports.sort((a, b) => b.at - a.at);
 async function loadAccount() {
   if (!(await probe())) { acct.mode = 'preview'; acct.reports = load(KEY, []); return; }
   try { const m = await call('GET', 'api/me'); acct.parent = m.user?.name || ''; acct.children = (m.children || []).map(c => ({ id: c.id, name: c.name, year: c.year })); }
-  catch (e) { acct.mode = e.status === 401 ? 'signedout' : 'error'; acct.error = e.message; return; }
+  catch (e) { acct.mode = e.status === 401 ? 'signedout' : 'error'; acct.error = e.message; acct.reports = load(KEY, []); return; }
   acct.mode = 'account';
   // Reports made on this device before saving moved to accounts (or saved while offline): move them into the account.
   const local = load(KEY, []); const left = [];
-  for (const r of local) { try { await call('POST', 'api/skills/reports', r); } catch (e) { if (e.status !== 400) left.push(r); } }
+  for (const r of local) { try { await call('POST', 'api/skills/reports', r); } catch (e) { if (r.at > Date.now() - 30 * 864e5) left.push(r); } } // a rejected report is retried for 30 days (e.g. during an update)
   if (local.length) save(KEY, left);
   try { acct.reports = (await call('GET', 'api/skills/reports')).reports; } catch (e) { acct.mode = 'error'; acct.error = e.message; }
 }
 const loginHref = (back, signup) => { try { sessionStorage.setItem('kp-after-login', back); } catch { /* fine */ } return `app.html#/${signup ? 'signup' : 'login'}`; };
-const where = () => acct.mode === 'preview' ? 'on this device (preview)' : 'in your account';
+const where = () => acct.mode === 'account' ? 'in your account' : acct.mode === 'preview' ? 'on this device (preview)' : 'on this device, not saved yet';
+const unsaved = rec => acct.mode !== 'account' && acct.mode !== 'preview' && !String(rec.id).startsWith('sr_');
+const saveCard = (title, text) => `<section class="card sk-panel sk-gate sk-save no-print"><div><h2>${title}</h2><p>${text}</p><div class="sk-gate-a"><a class="btn primary" href="${loginHref('skills.html#reports')}">Log in to save</a><a class="btn ghost" href="${loginHref('skills.html#reports', true)}">Join the Kite Club free</a></div></div></section>`;
 const mins = s => { const m = Math.floor(s / 60), r = Math.round(s % 60); return r ? `${m} min ${r} sec` : `${m} min`; };
 const clock = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 const sayTime = s => { const m = Math.floor(s / 60), r = s % 60; return [m ? `${m} minute${m > 1 ? 's' : ''}` : '', r ? `${r} seconds` : ''].filter(Boolean).join(' and '); };
@@ -67,7 +70,7 @@ function route() {
   if (run && !run.done) { if (!confirm('Leave the check? The answers so far will not be saved.')) { history.replaceState(null, '', '#check'); return; } stopRun(); }
   const [v, id] = location.hash.slice(1).split('/');
   if (v === 'reports') return reportsView(); if (v === 'guide') return guideView(); if (v === 'report' && id) return reportView(id);
-  if (v === 'start' && SUBJECTS[id]) return acct.mode === 'signedout' || acct.mode === 'error' ? gateView(id) : setupView(id);
+  if (v === 'start' && SUBJECTS[id]) return setupView(id);
   return studioView();
 }
 window.addEventListener('hashchange', route);
@@ -85,9 +88,9 @@ function studioView() {
       <a class="btn sk-go" href="#start/${s}">${c.cta}</a></div></article>`; };
   const n = acct.reports.length;
   frame('Learning studio', `
-    <section class="sk-hero"><div><p class="sk-eyebrow">11+ Foundation Assessment Check</p><h1>Find your starting point.</h1><p>Explore your maths and English skills with a friendly tutor by your side.</p></div>
+    <section class="sk-hero"><div><p class="sk-eyebrow">11+ Foundation Assessment Check</p><h1>Find your starting point.</h1><p>Explore your maths and English skills.</p></div>
       <div class="sk-hero-av" aria-hidden="true"><span class="sk-spark">✦</span>${tutorSVG('kai')}${tutorSVG('amara')}</div></section>
-    <div class="sk-row"><h2>Your assessments</h2><div class="sk-seg" role="radiogroup" aria-label="Year group">${[4, 5].map(y => `<button role="radio" aria-checked="${prefs.year === y}" data-year="${y}">Year ${y}</button>`).join('')}</div></div>
+    <div class="sk-row"><h2>Your assessments</h2><div class="sk-seg" role="radiogroup" aria-label="Year group">${[3, 4, 5].map(y => `<button role="radio" aria-checked="${prefs.year === y}" data-year="${y}">Year ${y}</button>`).join('')}</div></div>
     <div class="sk-cards">${card('maths')}${card('english')}</div>
     <section class="sk-strip"><span class="sk-strip-i" aria-hidden="true">${ICON.report}</span><div><h3>Parent reports</h3><p>${n ? `${n} saved ${where()}. See` : 'See'} what clicked, what needs practice and what to try next.</p></div><a class="btn ghost" href="#reports">View reports</a></section>
     ${acct.mode === 'account' ? `<section class="sk-strip sk-club"><span class="sk-strip-i" aria-hidden="true">${ICON.kite}</span><div><h3>Welcome back to the Kite Club</h3><p>Your members’ area has daily lessons, homework, and timed tests with the same spoken start, one-minute and finish cues.</p></div><a class="btn primary" href="app.html">Go to the members’ area</a></section>`
@@ -120,16 +123,6 @@ function setupView(subject) {
   view.querySelector('[data-test]').onclick = async () => { for (const t of ['Ready? Start now!', 'One minute left.', 'Time’s up! Let’s move on to the next part.']) { await say(t); await wait(450); } };
   if (f.child) f.child.onchange = () => { const c = acct.children.find(x => x.id === f.child.value); if (c) f.name.value = c.name; };
   f.onsubmit = e => { e.preventDefault(); const d = new FormData(f); prefs.tutor = d.get('tutor') || prefs.tutor; keep(); startRun({ subject, year: prefs.year, childId: String(d.get('child') || ''), name: String(d.get('name') || '').trim().slice(0, 30), month: +d.get('month') || null }); };
-}
-/* Not logged in: reports belong to a parent account, so ask the parent to log in (or join) first. */
-function gateView(subject) {
-  const back = `skills.html#start/${subject}`;
-  frame(`${SUBJECTS[subject].name} · Year ${prefs.year}`, `<a class="sk-back" href="#">← Back to the studio</a>
-    <section class="card sk-panel sk-gate"><div class="sk-av" aria-hidden="true">${tutorSVG(prefs.tutor, 'mini')}</div><div>
-      ${acct.mode === 'error' ? `<h2>We couldn’t reach your account</h2><p>${esc(acct.error)}</p><button class="btn primary" data-retry>Try again</button>` : `<h2>Log in to save the report</h2>
-      <p>Reports are saved to your parent account, so you can open them on any device and compare checks over time. It takes a minute to join, and the 3-day trial is free.</p>
-      <div class="sk-gate-a"><a class="btn primary" href="${loginHref(back)}">Log in</a><a class="btn ghost" href="${loginHref(back, true)}">Join the Kite Club free</a></div>`}</div></section>`, 'studio');
-  view.querySelector('[data-retry]')?.addEventListener('click', async () => { await loadAccount(); route(); });
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -240,10 +233,10 @@ async function saveReport(rec) {
 const rebuild = rec => analyse({ assessment: buildAssessment({ subject: rec.subject, year: rec.year, seed: rec.seed }), responses: rec.responses, timing: rec.timing, birthMonth: rec.birthMonth, adult: rec.adult });
 function reportsView() {
   const all = acct.reports;
-  frame('Parent reports', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent reports</h1><p class="muted">${acct.mode === 'preview' ? '<b>Preview:</b> there is no KitePrep server here, so completed checks are kept in this browser only. On the live site they are saved to the parent’s account.' : acct.mode === 'account' ? 'Completed checks are saved to your KitePrep account, so you can open them on any device.' : 'Completed checks are saved to your parent account.'}</p>
-    ${acct.mode === 'signedout' ? `<section class="card sk-panel"><h2>Log in to see your reports</h2><p>Reports are saved to your parent account.</p><div class="sk-gate-a"><a class="btn primary" href="${loginHref('skills.html#reports')}">Log in</a><a class="btn ghost" href="${loginHref('skills.html#reports', true)}">Join the Kite Club free</a></div></section>` : ''}
-    ${all.length ? `<div class="sk-list">${all.map(r => { let a; try { a = rebuild(r); } catch { return ''; } return `<article class="card sk-item"><div><h3>${esc(r.name || 'Your child')} · ${SUBJECTS[r.subject].name}, starting Year ${r.year}</h3><p class="muted">${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · ${a.correct} of ${a.total} correct</p></div><span class="sk-band b-${a.band.key}">${a.band.name}</span><div class="sk-item-a"><a class="btn primary sm" href="#report/${r.id}">Open</a><button class="btn ghost sm" data-del="${r.id}">Delete</button></div></article>`; }).join('')}</div>`
-    : acct.mode === 'signedout' ? '' : `<section class="card sk-panel"><h2>Your first report</h2><p>Complete a maths or English check to see the skill breakdown, answers and a two-week plan here.</p><a class="btn primary" href="#">Choose an assessment</a></section>`}`, 'reports');
+  frame('Parent reports', `<p class="sk-eyebrow">Family workspace</p><h1 class="sk-h1">Parent reports</h1><p class="muted">${acct.mode === 'preview' ? '<b>Preview:</b> there is no KitePrep server here, so completed checks are kept in this browser only. On the live site they are saved to the parent’s account.' : acct.mode === 'account' ? 'Completed checks are saved to your KitePrep account, so you can open them on any device.' : 'Finished checks are kept in this browser until you log in. Log in to save them to your account.'}</p>
+    ${acct.mode === 'signedout' || acct.mode === 'error' ? saveCard(all.length ? 'Save these reports to your account' : 'Log in to see your saved reports', all.length ? 'The reports below are only in this browser for now. Log in, or join the Kite Club for free, and they’ll be saved to your account so you can open them on any device.' : 'Reports are saved to your parent account. Log in to see them.') : ''}
+    ${all.length ? `<div class="sk-list">${all.map(r => { let a; try { a = rebuild(r); } catch { return ''; } return `<article class="card sk-item"><div><h3>${esc(r.name || 'Your child')} · ${SUBJECTS[r.subject].name}, starting Year ${r.year}</h3><p class="muted">${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · ${a.correct} of ${a.total} correct</p></div><span class="sk-band b-${a.band.key}">${a.band.name}</span>${unsaved(r) ? '<span class="sk-unsaved">Not saved yet</span>' : ''}<div class="sk-item-a"><a class="btn primary sm" href="#report/${r.id}">Open</a><button class="btn ghost sm" data-del="${r.id}">Delete</button></div></article>`; }).join('')}</div>`
+    : `<section class="card sk-panel"><h2>Your first report</h2><p>Complete a maths or English check to see the skill breakdown, answers and a two-week plan here.</p><a class="btn primary" href="#">Choose an assessment</a></section>`}`, 'reports');
   view.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     const rid = b.dataset.del, remote = acct.mode === 'account' && rid.startsWith('sr_');
     if (!confirm(remote ? 'Delete this report from your account? This can’t be undone.' : 'Delete this report from this device?')) return;
@@ -264,6 +257,7 @@ function reportView(id) {
     <div class="sk-rep-h"><div class="sk-av">${tutorSVG(rec.tutor || 'pip', 'mini')}</div><div><p class="sk-eyebrow">Foundation skills report</p><h1 class="sk-h1">${who}: ${subj}, starting Year ${a.year}</h1><p class="muted">${new Date(rec.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
       <div class="sk-rep-a no-print"><button class="btn primary" data-print>Print / save as PDF</button><a class="btn ghost" href="#start/${a.subject}">New ${subj === 'English' ? subj : subj.toLowerCase()} check</a></div></div>
 
+    ${unsaved(rec) ? saveCard('Save this report', 'This report is only in this browser at the moment. Log in, or join the Kite Club for free, to save it to your account so you can open it on any device and compare it with later checks.') : ''}
     <section class="card sk-score"><div class="sk-big"><span>Adjusted score</span><b>${a.adjusted}%</b><span class="sk-band b-${a.band.key}">${a.band.name}</span><span class="muted small">Likely range ${a.range[0]}–${a.range[1]}%</span></div>
       <div class="sk-score-t"><p><b>${a.correct} of ${a.total}</b> correct (raw score ${a.raw}%). ${a.birthMonth ? `Born in ${MONTHS[a.birthMonth - 1]}: ${a.adjustment > 0 ? `+${a.adjustment}` : a.adjustment} points for age, so the adjusted score is ${a.adjusted}%.` : 'No birth month given, so no age adjustment was made.'}</p>
         <div class="sk-scale" aria-hidden="true">${[...BANDS].reverse().map((b, i, arr) => `<span class="b-${b.key}" style="flex:${(arr[i + 1]?.min ?? 100) - b.min}"><em>${b.name}</em><small>${b.min}${arr[i + 1] ? `–${arr[i + 1].min - 1}` : '+'}%</small></span>`).join('')}<i style="left:${pos}%"></i></div>
@@ -305,7 +299,7 @@ function guideView() {
     <section class="card sk-panel"><h2>How the timing works</h2><p>Each part has its own timer. The tutor says when to start and when one minute is left. When time is up, the check moves on to the next part by itself. Children can go back to any question in the part they’re on, and finish early if they’re done.</p></section>
     <section class="card sk-panel"><h2>What the scores mean</h2><p>The <b>adjusted score</b> makes a small allowance for age: a child born in August is almost a year younger than one born the previous September, so we add up to 3 points for younger children and take off up to 3 for older ones. The bands are a guide to where to focus, not a prediction.</p>
       <div class="scrollx"><table class="ptable"><thead><tr><th>Adjusted score</th><th>Band</th><th>What it means</th></tr></thead><tbody>${BANDS.map((b, i) => `<tr><td>${b.min}${i ? `–${BANDS[i - 1].min - 1}` : '+'}%</td><td><span class="sk-band b-${b.key}">${b.name}</span></td><td>${b.text}</td></tr>`).join('')}</tbody></table></div></section>
-    <section class="card sk-panel"><h2>Why Year 4 and Year 5?</h2><p>Most 11+ tests are sat in September of Year 6, so the useful time to find gaps is the start of Year 4 or Year 5. That leaves time to build strong foundations calmly, rather than cramming in the final weeks.</p></section>
+    <section class="card sk-panel"><h2>Why Years 3 to 5?</h2><p>Most 11+ tests are sat in September of Year 6, so the useful time to find gaps is from the start of Year 3 to the start of Year 5. That leaves time to build strong foundations calmly, rather than cramming in the final weeks. The Year 3 check covers what children learn by the end of Year 2.</p></section>
     <section class="card sk-panel"><h2>Try again later</h2><p>Every check uses new questions, so repeating it in four to six weeks is a fair way to see progress.</p></section>`, 'guide');
 }
 
