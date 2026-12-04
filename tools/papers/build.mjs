@@ -38,7 +38,7 @@ for (const [key, load] of Object.entries(SUBJECTS)) {
     const p = mod.paper(no);
     const base = `${OUT}${key}/KitePrep-11plus-${mod.NAME.replace(/\s+/g, '-')}-Paper-${String(no).padStart(2, '0')}`;
     await pdf(p.questions, `${base}.pdf`, `KitePrep 11+ ${mod.NAME} · Practice Paper ${no} · Question booklet`);
-    await pdf(p.answers, `${base}-Answers.pdf`, `KitePrep 11+ ${mod.NAME} · Practice Paper ${no} · Answers and worked solutions`);
+    await pdf(p.answers, `${base}-Answers.pdf`, `KitePrep 11+ ${mod.NAME} · Practice Paper ${no} · ${mod.ANSWERS || 'Answers and worked solutions'}`);
     console.log(`${key} ${no}: ${p.count} questions, ${p.marks} marks`);
   }
 }

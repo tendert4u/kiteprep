@@ -83,7 +83,7 @@ table.t { border-collapse: collapse; margin: 2mm auto; } table.t td, table.t th 
 .ab .steps { margin: 1mm 0 0; padding-left: 5mm; } .ab .steps li { margin: .6mm 0; }
 .ab .note { font-size: 10pt; color: #6b3a00; margin-top: 1mm; } .ab .note b { color: #6b3a00; }
 .ab .m { float: right; font-size: 9.6pt; color: #333; }
-.ab h2 { font-size: 15pt; margin: 6mm 0 2mm; } .ab h2:first-child { margin-top: 0; }
+.ab h2 { font-size: 15pt; margin: 6mm 0 2mm; break-after: avoid; } .ab h2:first-child { margin-top: 0; }
 .keytab { width: 100%; border-collapse: collapse; font-family: 'DejaVu Sans', sans-serif; font-size: 9.4pt; margin-bottom: 4mm; } .keytab td { border: 1px solid #bbb; padding: 1mm 1.6mm; text-align: center; } .keytab td:nth-child(odd) { background: #f1f1f1; font-weight: bold; }
 .model { background: #f6f8f4; border-left: 3px solid #0b5d3a; padding: 2mm 3.5mm; margin: 1.2mm 0; }
 .bands { border-collapse: collapse; width: 100%; font-size: 10pt; margin: 2mm 0; } .bands td, .bands th { border: 1px solid #999; padding: 1.4mm 2mm; vertical-align: top; text-align: left; } .bands th { background: #eee; }
