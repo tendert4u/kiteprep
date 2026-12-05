@@ -821,3 +821,18 @@ fieldset.pp-q { display: block; } .pp-legend { display: flex; gap: 14px; float: 
   .calday { min-height: 58px; padding: 4px; } .calday .dt { font-size: .62rem; } .calday .dev { font-size: .75rem; }
   .weekrow { grid-template-columns: 1fr 1fr; } .weekrow b { grid-column: span 2; }
 }
+
+/* calendar: full-page view and the set-up save bar */
+.calpage-h { display: flex; gap: 14px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin: 6px 0 12px; } .calpage-h h1 { margin: 2px 0 4px; } .calpage-h p { margin: 0; }
+.calbig { padding: 18px; } .calbig .calhead { justify-content: flex-start; } .calbig .calhead .caltitle { margin: 0 6px; min-width: 9ch; } .calbig .calhead select { margin-left: auto; }
+.calbig .calsum { margin: 6px 0 0; }
+.calbig .calday { min-height: 104px; padding: 8px; } .calbig .calday .dn { font-size: 1.05rem; }
+.calday .evl { display: flex; gap: 3px; align-items: center; max-width: 100%; font-size: .72rem; line-height: 1.2; } .calday .evl em { font-style: normal; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calday .dev { flex-direction: column; flex-wrap: nowrap; max-width: 100%; }
+.savebar { position: sticky; bottom: 0; z-index: 5; margin: 16px -4px 0; padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.08); }
+.savebar-in { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; } .savebar .cta { margin: 0; } .savebar .formerr:empty { display: none; }
+.copyto .chk { display: inline-flex; margin-right: 14px; }
+@media (max-width: 640px) {
+  .calbig { padding: 10px; } .calbig .calday { min-height: 64px; padding: 4px; } .calday .evl em { display: none; } .calday .dev { flex-direction: row; flex-wrap: wrap; }
+  .calbig .calhead select { margin-left: 0; width: 100%; } .calbig .calhead { flex-wrap: wrap; justify-content: center; } .calpage-h .btn { width: 100%; }
+}
