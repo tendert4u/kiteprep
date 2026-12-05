@@ -86,6 +86,7 @@ p { margin: .5rem 0; } a { color: inherit; } button { font: inherit; color: inhe
 .tabs.small { margin-bottom: 14px; }
 .kidnav { display: flex; gap: 6px; overflow-x: auto; padding: 2px; margin-bottom: -4px; scrollbar-width: none; }
 .kidnav a { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; text-decoration: none; font-weight: 800; background: var(--card); border: 1px solid var(--line); white-space: nowrap; color: var(--muted); }
+.parentnav { flex-wrap: wrap; overflow: visible; }
 .kidnav a.on { background: var(--ink); color: var(--card); border-color: var(--ink); } .kidnav a:hover:not(.on) { color: var(--ink); }
 
 /* forms */

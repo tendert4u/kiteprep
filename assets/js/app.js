@@ -36,7 +36,7 @@ function topbar() {
   const s = st.state().session; const f = st.family(); const c = st.activeChild();
   let right = '';
   if (c) right = `<span class="who"${tip(X.pupil(c), 'year', c.id)}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c), 'rewards', c.id)}>🪙 ${c.coins}</span><button class="btn sm ghost" data-parent>👤 Parent</button>`;
-  else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div><button class="btn sm ghost" data-logout>Log out</button>`;
+  else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div>${st.isAdmin() ? '<a class="btn sm" href="#/admin">📊 Admin</a>' : ''}<button class="btn sm ghost" data-logout>Log out</button>`;
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
   return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>KitePrep</span></a><span class="mode">${c ? 'Pupil' : s ? 'Parent' : ''}</span><div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
 }
