@@ -3,6 +3,8 @@
 import { tutorSVG, tutorFor, tutorName, CREW, KITE } from './crew.js';
 import { esc, strip, pick } from './util.js';
 import { forSpeech } from './pronounce.js';
+import { VOICE_KEY, loadPrefs, rankVoices, voiceFor, pitchFor, voiceRate, bestVoice } from './voices.js';
+export { rankVoices, voiceRate };
 import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
 
 // Put a staged diagram beside the scene text (the diagram builds up one step at a time as Pip talks).
@@ -52,30 +54,8 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2
 /* ---------- Pip's voice: the most natural British voice on this device, at a normal pitch ---------- */
 // Device voices differ (Windows/Edge has natural "Online" voices, Apple has "Premium"/"Enhanced" ones, Chrome has Google's).
 // We rank them, use the best by default, and let families choose a voice and speed (saved on this device).
-const VOICE_KEY = 'studywise:voice'; const PITCH = 1.05; // natural pitch; each tutor nudges it slightly (crew.js)
-// With no voice chosen by the family, each tutor prefers a device voice that matches them.
-const FEMALE = /Female|Sonia|Libby|Maisie|Serena|Kate|Martha|Stephanie|Hazel|Susan|Fiona|Moira|Tessa|Samantha|Karen|Emma|Amy|Bella/i;
-const MALE = /\bMale|Ryan|Thomas|Daniel|Arthur|Oliver|George|Alfie|Elliot|Noah|Guy|Brian/i;
-const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Pipe Organ|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley|Junior|Ralph|Fred|Kathy|Princess/i;
-const GOOD = /Sonia|Libby|Ryan|Thomas|Maisie|Serena|Kate|Daniel|Arthur|Martha|Stephanie|Oliver|Google UK English/i;
-const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(VOICE_KEY)) || {}; } catch (e) { return {}; } };
-export function rankVoices() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-  const score = v => (v.lang.replace('_', '-') === 'en-GB' ? 40 : v.lang.startsWith('en') ? 10 : -100) + (/Natural|Neural|Online/i.test(v.name) ? 30 : 0) + (/Premium|Enhanced/i.test(v.name) ? 25 : 0) + (GOOD.test(v.name) ? 15 : 0) - (NOVELTY.test(v.name) ? 200 : 0) - (/Compact/i.test(v.name) ? 5 : 0);
-  return speechSynthesis.getVoices().map(v => ({ v, s: score(v) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.v);
-}
 let voice = null;
-function pickVoice() {
-  const ranked = rankVoices(); if (!ranked.length) return null; const want = loadPrefs().name;
-  return (want && ranked.find(v => v.name === want)) || ranked[0];
-}
-function voiceFor(who = 'pip') {
-  const ranked = rankVoices(); if (!ranked.length) return null; const want = loadPrefs().name;
-  if (want) return ranked.find(v => v.name === want) || ranked[0];
-  const re = CREW[who]?.she ? FEMALE : MALE; return ranked.slice(0, 10).find(v => re.test(v.name)) || ranked[0];
-}
-const pitchFor = who => CREW[who]?.pitch || PITCH;
-export const voiceRate = () => +(loadPrefs().rate || 1);
+const pickVoice = bestVoice;
 export function setVoice({ name, rate } = {}) { const p = { ...loadPrefs(), ...(name !== undefined ? { name } : {}), ...(rate !== undefined ? { rate } : {}) }; try { localStorage.setItem(VOICE_KEY, JSON.stringify(p)); } catch (e) { /* private mode */ } voice = pickVoice(); }
 const nice = v => v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*Online\s*\(Natural\)/i, ' (natural)').replace(/\s*-\s*English.*$/i, '').replace(/\s*\(Enhanced\)|\s*\(Premium\)/i, ' (enhanced)');
 /** A small voice chooser for Pip and friends: voice, speed and a sample. Used on the Account page and the free lesson page. */
@@ -100,7 +80,7 @@ export function say(text, { onstart, onend, rate = 1, who = 'pip' } = {}) {
   if (!soundSupported()) return false;
   try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { /* ignore */ }
   const u = new SpeechSynthesisUtterance(forSpeech(text)); const v = voiceFor(who) || voice || pickVoice(); if (v) u.voice = v;
-  u.pitch = pitchFor(who); u.rate = voiceRate() * rate; u.lang = v?.lang || 'en-GB'; if (onstart) u.onstart = onstart; if (onend) { u.onend = onend; u.onerror = onend; }
+  u.pitch = pitchFor(who, v); u.rate = voiceRate() * rate; u.lang = v?.lang || 'en-GB'; if (onstart) u.onstart = onstart; if (onend) { u.onend = onend; u.onerror = onend; }
   speechSynthesis.speak(u); return true;
 }
 
@@ -140,7 +120,7 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
     if (hasTTS && $('.vvoice').checked) {
       speechSynthesis.cancel(); try { speechSynthesis.resume(); } catch (e) { /* Chrome can get stuck paused */ }
       const u = new SpeechSynthesisUtterance(forSpeech(s.say)); const v = voiceFor(who) || voice || pickVoice(); if (v) u.voice = v;
-      u.pitch = pitchFor(who); u.rate = voiceRate() * rate; u.lang = v?.lang || 'en-GB'; u.onend = done; u.onerror = done; u.onstart = () => { heard = true; $('.vnosound').hidden = true; };
+      u.pitch = pitchFor(who, v); u.rate = voiceRate() * rate; u.lang = v?.lang || 'en-GB'; u.onend = done; u.onerror = done; u.onstart = () => { heard = true; $('.vnosound').hidden = true; };
       // No sound after 2.5s? Say so clearly and turn captions on, so nothing is missed.
       if (!heard) setTimeout(() => { if (my === token && !heard && playing && $('.vvoice').checked) { $('.vnosound').hidden = false; $('.vcc').checked = true; $('.vcap').hidden = false; } }, 2500);
       // Fallback in case the browser never fires onend

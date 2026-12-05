@@ -98,6 +98,10 @@ ok((await B('PUT', '/api/children/c_maya123', { doc: childDoc('c_maya123', 'Hija
   const saved = r.body.report;
   ok(!('not-a-question' in saved.responses) && saved.responses[As.sections[0].questions[1].id].length === 80 && !saved.timing.bogus && saved.timing.add.ended === true && !('ended' in saved.timing.facts), 'only real question ids and parts are kept, answers are capped');
   ok(saved.adult.obs.join() === 'fingers' && saved.adult.writing === 'hello', 'parent notes are limited to known checklist items');
+  { const V2 = buildAssessment({ subject: 'maths', year: 4, seed: 'abc124' }); const ch = V2.sections.flatMap(s => s.questions).filter(q => q.challenge).at(-1);
+    const r2 = await A('POST', '/api/skills/reports', { ...rec, seed: 'abc124', v: 2, responses: { [ch.id]: ch.answer } });
+    ok(r2.status === 200 && r2.body.report.v === 2 && r2.body.report.responses[ch.id] === ch.answer, 'a version 2 check keeps its version and its challenge answers');
+    await A('DELETE', `/api/skills/reports/${r2.body.report.id}`); }
   ok((await A('POST', '/api/skills/reports', { ...rec, seed: '../x' })).status === 400 && (await A('POST', '/api/skills/reports', { ...rec, year: 6 })).status === 400, 'invalid seed or year 6 rejected');
   ok((await A('POST', '/api/skills/reports', { ...rec, childId: 'c_someone' })).status === 404, 'cannot link a report to another family\'s child');
   r = await A('POST', '/api/skills/reports', { ...rec, year: 3, subject: 'english', responses: {}, timing: {} }); ok(r.status === 200 && r.body.report.year === 3, 'a Year 3 check can be saved');

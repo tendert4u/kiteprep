@@ -27,55 +27,55 @@ function rng(seed) {
 /* ---------- skills: what each one is, how it shows up, and how to practise ---------- */
 export const SKILLS = {
   tables: { area: 'maths', name: 'Times-table recall', why: 'Instant recall of times tables makes almost every other kind of calculation quicker and more accurate.',
-    practice: ['Five minutes of quick-fire times tables, out loud: say the fact, not just the answer (“7 times 8 is 56”).', 'Pick the two weakest tables. Write each one out, then cover it and say it backwards from 12 to 1.', 'Play “beat the clock”: 20 mixed facts, and try to beat yesterday’s time, not anyone else’s.', 'Spot facts in everyday life: eggs in boxes of 6, days in weeks of 7, legs on spiders.'] },
+    practice: ['Five minutes of quick-fire times tables, out loud: say the fact, not just the answer (“7 times 8 is 56”).', 'Pick the two weakest tables. Write each one out, then cover it and say it backwards from 12 to 1.', 'Play “beat the clock”: 20 mixed facts, and try to beat yesterday’s time, not anyone else’s.', 'Spot facts in everyday life: eggs in boxes of 6, days in weeks of 7, legs on spiders.'], stretch: "Mix the tables up and go beyond them: use 7 × 8 = 56 to work out 70 × 8, 56 ÷ 8 and 7 × 16." },
   'division-facts': { area: 'maths', name: 'Division facts', why: 'Division facts are times tables used backwards. Children who can’t reverse a fact quickly often struggle with fractions and division later.',
-    practice: ['For each times-table fact, say the matching division facts: 6 × 7 = 42, so 42 ÷ 7 = 6 and 42 ÷ 6 = 7.', 'Make fact triangles on paper (42 at the top, 6 and 7 below). Cover one number and work it out.', 'Share out sweets, buttons or cards into equal groups and say the division fact each time.'] },
+    practice: ['For each times-table fact, say the matching division facts: 6 × 7 = 42, so 42 ÷ 7 = 6 and 42 ÷ 6 = 7.', 'Make fact triangles on paper (42 at the top, 6 and 7 below). Cover one number and work it out.', 'Share out sweets, buttons or cards into equal groups and say the division fact each time.'], stretch: "Use one fact to find others: if 48 ÷ 6 = 8, what is 480 ÷ 6, 48 ÷ 12 and 4,800 ÷ 6?" },
   addition: { area: 'maths', name: 'Written addition', why: 'Column addition with carrying is a core method that 11+ questions build on, often inside longer problems.',
-    practice: ['Do three column additions on squared paper, one digit per square, and say each carry out loud.', 'Estimate first (round to the nearest hundred), then calculate, then check the answer is close to the estimate.', 'Check each answer by subtracting: if 457 + 386 = 843, then 843 − 386 should be 457.'] },
+    practice: ['Do three column additions on squared paper, one digit per square, and say each carry out loud.', 'Estimate first (round to the nearest hundred), then calculate, then check the answer is close to the estimate.', 'Check each answer by subtracting: if 457 + 386 = 843, then 843 − 386 should be 457.'], stretch: "Missing-digit puzzles: write a column sum with one digit covered (4□7 + 285 = 762) and work out what it must be." },
   subtraction: { area: 'maths', name: 'Written subtraction', why: 'Subtraction with exchanging (borrowing) is one of the most common places for marks to slip, especially across zeros.',
-    practice: ['Practise three column subtractions that need exchanging, including one with a zero (like 503 − 278).', 'Use base-ten blocks, coins or drawings to show what exchanging a ten for ten ones really means.', 'Always check by adding the answer back on.'] },
+    practice: ['Practise three column subtractions that need exchanging, including one with a zero (like 503 − 278).', 'Use base-ten blocks, coins or drawings to show what exchanging a ten for ten ones really means.', 'Always check by adding the answer back on.'], stretch: "Subtract across zeros with bigger numbers (6,004 − 2,387), then check each answer by adding back." },
   'number-bonds': { area: 'maths', name: 'Number bonds to 20', why: 'Quick adding and taking away within 20 is the base for every written method, and for mental maths later on.',
-    practice: ['Play “bonds to 10” ping-pong: you say 3, your child says 7, then swap.', 'Use two dice and race to say the total, then the difference.', 'Count on from the bigger number, and practise making 10 first: 8 + 5 = 8 + 2 + 3.'] },
+    practice: ['Play “bonds to 10” ping-pong: you say 3, your child says 7, then swap.', 'Use two dice and race to say the total, then the difference.', 'Count on from the bigger number, and practise making 10 first: 8 + 5 = 8 + 2 + 3.'], stretch: "Balance puzzles: 8 + 7 = 10 + ___ and 15 − 6 = ___ − 4. Both sides of = must be worth the same." },
   'missing-number': { area: 'maths', name: 'Missing numbers and inverse operations', why: 'Knowing that addition undoes subtraction (and multiplication undoes division) is the start of algebra and is tested often.',
-    practice: ['Turn sums into missing-number puzzles: ___ + 245 = 600. Ask “what could I do to find the missing number?”', 'Draw a bar model: the whole on top, the two parts underneath. Cover one part and find it.', 'Write a fact family for each calculation: four related facts from three numbers.'] },
+    practice: ['Turn sums into missing-number puzzles: ___ + 245 = 600. Ask “what could I do to find the missing number?”', 'Draw a bar model: the whole on top, the two parts underneath. Cover one part and find it.', 'Write a fact family for each calculation: four related facts from three numbers.'], stretch: "“I think of a number” puzzles: I double it and add 15 to get 75. What was it? Then make one up for a grown-up." },
   'place-value': { area: 'maths', name: 'Place value', why: 'Understanding what each digit is worth is behind multiplying by 10 and 100, rounding, decimals and mental maths.',
-    practice: ['Say a number, then say 10 more, 100 more and 1,000 more. Watch which digit changes.', 'Use a place-value grid: multiply a number by 10 and show the digits moving one place to the left.', 'Read large numbers aloud from car registration plates, prices or house numbers.'] },
+    practice: ['Say a number, then say 10 more, 100 more and 1,000 more. Watch which digit changes.', 'Use a place-value grid: multiply a number by 10 and show the digits moving one place to the left.', 'Read large numbers aloud from car registration plates, prices or house numbers.'], stretch: "Round numbers to the nearest 10, 100 and 1,000, and say the value of every digit in a 5-digit number." },
   multiplication: { area: 'maths', name: 'Written multiplication', why: 'Short multiplication relies on table facts and carrying, and is used in area, money and measures questions.',
-    practice: ['Practise short multiplication (e.g. 47 × 6) and say each carry out loud.', 'Use the grid method alongside to see why the written method works: 40 × 6 and 7 × 6.', 'Estimate first: 47 × 6 is about 50 × 6 = 300.'] },
+    practice: ['Practise short multiplication (e.g. 47 × 6) and say each carry out loud.', 'Use the grid method alongside to see why the written method works: 40 × 6 and 7 × 6.', 'Estimate first: 47 × 6 is about 50 × 6 = 300.'], stretch: "Use facts you know to find new ones: if 34 × 6 = 204, what is 34 × 60 and 34 × 7? Explain how you know." },
   division: { area: 'maths', name: 'Written division', why: 'Short division (the “bus stop” method) and remainders come up in many problem-solving questions.',
-    practice: ['Practise short division with one-digit divisors, and write any remainder as “r”.', 'Check each division by multiplying back: if 96 ÷ 4 = 24, then 24 × 4 should be 96.', 'Talk about what remainders mean in real life: 47 children in minibuses of 5 need 10 buses, not 9.'] },
+    practice: ['Practise short division with one-digit divisors, and write any remainder as “r”.', 'Check each division by multiplying back: if 96 ÷ 4 = 24, then 24 × 4 should be 96.', 'Talk about what remainders mean in real life: 47 children in minibuses of 5 need 10 buses, not 9.'], stretch: "Problems where the remainder matters: 100 eggs in boxes of 6. How many full boxes? How many boxes to hold them all?" },
   problems: { area: 'maths', name: 'Word problems', why: 'Most 11+ maths marks come from word problems, where children must decide which calculation to do.',
-    practice: ['Read the problem twice. Underline the numbers and circle the question words (“how many more”, “each”, “total”).', 'Draw a quick bar model before calculating.', 'Make up word problems together about real things: shopping, journeys or recipes.'] },
+    practice: ['Read the problem twice. Underline the numbers and circle the question words (“how many more”, “each”, “total”).', 'Draw a quick bar model before calculating.', 'Make up word problems together about real things: shopping, journeys or recipes.'], stretch: "Two- and three-step problems with money and time. Ask your child to write the steps before calculating." },
   retrieval: { area: 'english', name: 'Finding information', why: 'Many comprehension marks are for finding and copying the right detail from the text.',
-    practice: ['After reading a page together, ask “where does it say that?” and have your child point to the exact words.', 'Play “fact hunt”: ask three quick questions about a short article and time how long it takes to find each answer.', 'Teach skimming for a key word, then reading the sentences around it carefully.'] },
+    practice: ['After reading a page together, ask “where does it say that?” and have your child point to the exact words.', 'Play “fact hunt”: ask three quick questions about a short article and time how long it takes to find each answer.', 'Teach skimming for a key word, then reading the sentences around it carefully.'], stretch: "Find two pieces of evidence for one answer, and say which is the stronger clue." },
   'vocab-context': { area: 'english', name: 'Word meaning in context', why: '11+ papers often ask what a word or phrase means in the passage, even if it is unfamiliar.',
-    practice: ['When you meet a new word, cover it and ask “what word could go here instead?”', 'Talk about similes and descriptions: what does “like an excited puppy” tell us?', 'Keep a word jar or notebook of interesting words from books, with a picture or example for each.'] },
+    practice: ['When you meet a new word, cover it and ask “what word could go here instead?”', 'Talk about similes and descriptions: what does “like an excited puppy” tell us?', 'Keep a word jar or notebook of interesting words from books, with a picture or example for each.'], stretch: "Swap an interesting word in a book for a simpler one. How does the meaning or feeling change?" },
   inference: { area: 'english', name: 'Inference (reading between the lines)', why: 'Inference questions ask why something happened or how a character feels, using clues rather than direct statements. They carry many marks in 11+ papers.',
-    practice: ['Ask “how do you know?” after every answer about feelings or reasons, and look for the clue words together.', 'Look at a picture or film still and ask what the person is feeling and what clues show it.', 'Use “I think… because the text says…” sentences when you talk about books.'] },
+    practice: ['Ask “how do you know?” after every answer about feelings or reasons, and look for the clue words together.', 'Look at a picture or film still and ask what the person is feeling and what clues show it.', 'Use “I think… because the text says…” sentences when you talk about books.'], stretch: "Ask “why” questions with two possible answers, and talk about which the text supports best and why." },
   structure: { area: 'english', name: 'Main ideas and text structure', why: 'Understanding the order of events, the purpose of a text and what each paragraph is about helps with summary and title questions.',
-    practice: ['After each chapter, ask for a one-sentence summary and a new title.', 'Mix up the events of a story on cards and put them back in order.', 'Compare a story with an information text: what is each one trying to do?'] },
+    practice: ['After each chapter, ask for a one-sentence summary and a new title.', 'Mix up the events of a story on cards and put them back in order.', 'Compare a story with an information text: what is each one trying to do?'], stretch: "Summarise a chapter in exactly 20 words, then in 10." },
   vocabulary: { area: 'english', name: 'Vocabulary', why: 'A wide vocabulary is one of the strongest predictors of success in English and verbal reasoning.',
-    practice: ['Learn three new words a week: say them, write them in a sentence and use them at dinner.', 'Play synonym and antonym ping-pong: one person says a word, the other replies with a word that means the same or the opposite.', 'Read aloud books slightly above your child’s level and stop to discuss interesting words.'] },
+    practice: ['Learn three new words a week: say them, write them in a sentence and use them at dinner.', 'Play synonym and antonym ping-pong: one person says a word, the other replies with a word that means the same or the opposite.', 'Read aloud books slightly above your child’s level and stop to discuss interesting words.'], stretch: "Shades of meaning: put words in order of strength (warm, hot, scorching) and use the strongest in a sentence." },
   'spelling-common': { area: 'english', name: 'Spelling common tricky words', why: 'The national curriculum lists words children should spell correctly by the end of Year 4. They come up often in writing.',
-    practice: ['Look, say, cover, write, check: five words a day, revisiting the tricky ones.', 'Find the hard part of each word and highlight it (e.g. the “gh” in caught).', 'Make up silly sentences or memory tricks for the hardest words.'] },
+    practice: ['Look, say, cover, write, check: five words a day, revisiting the tricky ones.', 'Find the hard part of each word and highlight it (e.g. the “gh” in caught).', 'Make up silly sentences or memory tricks for the hardest words.'], stretch: "Learn the next year’s tricky words, and write a dictation sentence that uses three of them." },
   'spelling-affixes': { area: 'english', name: 'Prefixes and suffixes', why: 'Knowing how prefixes (un-, dis-, mis-) and suffixes (-ful, -ly, -tion) change a word helps with spelling and with working out word meanings.',
-    practice: ['Build word sums: un + happy = unhappy, care + ful = careful, inform + ation = information.', 'Sort words by their suffix and spot the spelling rule for each group.', 'Take a root word and see how many new words you can make from it.'] },
+    practice: ['Build word sums: un + happy = unhappy, care + ful = careful, inform + ation = information.', 'Sort words by their suffix and spot the spelling rule for each group.', 'Take a root word and see how many new words you can make from it.'], stretch: "Build word families from one root (act, action, react, activity) and spot how the spelling changes." },
   homophones: { area: 'english', name: 'Homophones', why: 'Words that sound the same but are spelled differently (there and their, piece and peace) are a common source of lost marks in writing.',
-    practice: ['Learn homophones in pairs, each with a picture or memory trick (“hear” has an “ear” in it).', 'Write sentences that use both words of a pair.', 'Proofread a short piece of writing just for homophones.'] },
+    practice: ['Learn homophones in pairs, each with a picture or memory trick (“hear” has an “ear” in it).', 'Write sentences that use both words of a pair.', 'Proofread a short piece of writing just for homophones.'], stretch: "Write a short silly story that uses three pairs of homophones correctly." },
   capitals: { area: 'english', name: 'Capital letters and full stops', why: 'Basic sentence punctuation is checked in every piece of writing and in grammar questions.',
-    practice: ['Proofread a short paragraph together just for capital letters: names, places, days, months and sentence starts.', 'Read writing aloud and listen for where each sentence ends.', 'Play “spot the mistake” with sentences you write with deliberate errors.'] },
+    practice: ['Proofread a short paragraph together just for capital letters: names, places, days, months and sentence starts.', 'Read writing aloud and listen for where each sentence ends.', 'Play “spot the mistake” with sentences you write with deliberate errors.'], stretch: "Proofread a paragraph that has five hidden punctuation mistakes, and correct them all." },
   apostrophes: { area: 'english', name: 'Apostrophes', why: 'Apostrophes for missing letters (don’t) and for belonging (the dog’s bone) are taught in Years 2 to 4 and tested often.',
-    practice: ['Write the long form and the short form side by side (do not → don’t) and put the apostrophe where the letters were removed.', 'Ask “who does it belong to?”, then write the owner and add ’s.', 'For Year 5, practise plural owners: the girls’ bikes (more than one girl).'] },
+    practice: ['Write the long form and the short form side by side (do not → don’t) and put the apostrophe where the letters were removed.', 'Ask “who does it belong to?”, then write the owner and add ’s.', 'For Year 5, practise plural owners: the girls’ bikes (more than one girl).'], stretch: "Sort phrases into “missing letters” and “belonging”, including plural owners (the girls’ coats) and its/it’s." },
   tense: { area: 'english', name: 'Verb tenses', why: 'Choosing the right tense and keeping it consistent makes writing clear. Irregular past tenses (went, caught, brought) need learning.',
-    practice: ['Practise irregular verbs in threes: today I go, yesterday I went, I have gone.', 'Retell what happened yesterday out loud, then write two sentences, checking every verb is in the past tense.', 'Proofread writing for tense slips.'] },
+    practice: ['Practise irregular verbs in threes: today I go, yesterday I went, I have gone.', 'Retell what happened yesterday out loud, then write two sentences, checking every verb is in the past tense.', 'Proofread writing for tense slips.'], stretch: "Rewrite a paragraph from present to past tense, then into the future, keeping every verb consistent." },
   'word-classes': { area: 'english', name: 'Word classes', why: 'Knowing nouns, verbs, adjectives and adverbs helps children understand grammar questions and improve their own sentences.',
-    practice: ['Pick a sentence from a book and colour each word class differently.', 'Play “adverb charades”: act out a verb in the manner of an adverb (walk slowly, speak loudly).', 'Swap adjectives and adverbs in sentences and talk about how the meaning changes.'] },
+    practice: ['Pick a sentence from a book and colour each word class differently.', 'Play “adverb charades”: act out a verb in the manner of an adverb (walk slowly, speak loudly).', 'Swap adjectives and adverbs in sentences and talk about how the meaning changes.'], stretch: "Find a word that can be two classes (“light” as a noun and an adjective) and write a sentence for each." },
   'sentence-grammar': { area: 'english', name: 'Joining words and sentence grammar', why: 'Conjunctions and words like “a” and “an” help children write longer, clearer sentences.',
-    practice: ['Give your child two short sentences and ask them to join them with because, but, so or when.', 'Talk about why we say “an apple” but “a banana” (listen for the vowel sound).', 'Read a paragraph aloud and spot the joining words.'] },
+    practice: ['Give your child two short sentences and ask them to join them with because, but, so or when.', 'Talk about why we say “an apple” but “a banana” (listen for the vowel sound).', 'Read a paragraph aloud and spot the joining words.'], stretch: "Join sentences with less common conjunctions (although, unless, whereas) and relative pronouns (who, which, whose)." },
   'speech-punctuation': { area: 'english', name: 'Speech punctuation', why: 'Punctuating speech (inverted commas, the comma before the closing mark) is taught in Year 4 and used in story writing.',
-    practice: ['Copy a few lines of dialogue from a book and look closely at where every mark goes.', 'Write a short comic-strip conversation, then turn the speech bubbles into sentences with speech marks.', 'Check: speech marks around the spoken words, a comma or question mark before the closing marks.'] },
+    practice: ['Copy a few lines of dialogue from a book and look closely at where every mark goes.', 'Write a short comic-strip conversation, then turn the speech bubbles into sentences with speech marks.', 'Check: speech marks around the spoken words, a comma or question mark before the closing marks.'], stretch: "Write a conversation where the speech is split: “I know,” said Sam, “that it’s late.”" },
   commas: { area: 'english', name: 'Commas after opening phrases', why: 'A comma after a fronted adverbial (After lunch, …) is a Year 4 skill that improves writing and appears in grammar tests.',
-    practice: ['Start sentences with when, where or how phrases (After lunch, Under the bridge, Slowly) and add the comma.', 'Read sentences aloud and pause where the comma goes.', 'Find fronted adverbials in a reading book.'] },
+    practice: ['Start sentences with when, where or how phrases (After lunch, Under the bridge, Slowly) and add the comma.', 'Read sentences aloud and pause where the comma goes.', 'Find fronted adverbials in a reading book.'], stretch: "Use commas for fronted adverbials and for extra information in the middle of a sentence." },
 };
 Object.assign(SKILLS, SATS_SKILLS);
 
@@ -151,6 +151,53 @@ function problem(R, year, kind) {
   const [prompt, ans, explain] = P[kind]();
   return { skill: 'problems', prompt, answer: String(ans), explain };
 }
+/* ---------- challenge questions (version 2) ----------
+ * Each written section ends with harder questions that test understanding, not just recall: missing digits, working
+ * backwards, using one fact to find another, and multi-step problems. They are marked "challenge", and the report checks
+ * them separately, so a skill is only called a strength when the deeper questions were right too. */
+const CH = q => ({ ...q, challenge: true });
+function addDigit(R, lo, hi) {
+  for (;;) { const a = R.R(lo, hi), b = R.R(lo, hi), A = digits(a), B = digits(b);
+    if (!A.some((d, i) => d + (B[i] || 0) > 9)) continue;
+    const s = String(a).split(''), pos = s.length - 1 - R.R(0, s.length - 2), ans = s[pos]; s[pos] = '□';
+    return CH({ skill: 'addition', prompt: `Find the missing digit: ${s.join('')} + ${b} = ${a + b}`, answer: ans, explain: `Work backwards with the inverse: ${fmt(a + b)} ${MINUS} ${fmt(b)} = ${fmt(a)}, so the missing digit is ${ans}.` }); }
+}
+const inverseQ = (R, lo, hi) => { const b = R.R(lo, hi), c = R.R(lo, hi); return CH({ skill: 'missing-number', prompt: `I think of a number. I take away ${fmt(b)} and the answer is ${fmt(c)}. What was my number?`, answer: String(b + c), explain: `Undo taking away by adding: ${fmt(c)} + ${fmt(b)} = ${fmt(b + c)}. Check: ${fmt(b + c)} ${MINUS} ${fmt(b)} = ${fmt(c)}.` }); };
+function checkSub(R, lo, hi) {
+  for (;;) { const a = R.R(lo, hi), b = R.R(Math.floor(lo / 3), Math.floor(a * .7)), c = a - b; if (b === c || b < 10) continue;
+    return CH(choice(R, 'subtraction', `${fmt(a)} ${MINUS} ${fmt(b)} = ${fmt(c)}. Which calculation would check this answer?`, `${fmt(c)} + ${fmt(b)}`, [`${fmt(a)} + ${fmt(b)}`, `${fmt(c)} ${MINUS} ${fmt(b)}`, `${fmt(a)} + ${fmt(c)}`], `Subtraction is undone by addition: the answer plus the number taken away gives the starting number, so ${fmt(c)} + ${fmt(b)} should make ${fmt(a)}.`)); }
+}
+function derivedMul(R, year, kind) {
+  if (year === 3) { const k = R.R(3, 9); return CH({ skill: 'multiplication', prompt: `5 × ${k} = ${5 * k}. Use this to work out 10 × ${k}.`, answer: String(10 * k), explain: `10 is double 5, so 10 × ${k} is double ${5 * k}: ${10 * k}.` }); }
+  if (year === 4) { const a = R.R(13, 29); return CH({ skill: 'multiplication', prompt: `${a} × 4 = ${a * 4}. Use this to work out ${a} × 8.`, answer: String(a * 8), explain: `8 is double 4, so ${a} × 8 is double ${a * 4}: ${a * 8}.` }); }
+  const a = R.R(23, 89), m = R.pick([3, 4, 6, 7, 8]);
+  return kind === 'ten' ? CH({ skill: 'multiplication', prompt: `${a} × ${m} = ${a * m}. What is ${a} × ${m * 10}?`, answer: String(a * m * 10), explain: `${m * 10} is 10 times ${m}, so the answer is 10 times ${a * m}: ${fmt(a * m * 10)}.` })
+    : CH({ skill: 'multiplication', prompt: `${a} × ${m} = ${a * m}. What is ${a} × ${m + 1}?`, answer: String(a * (m + 1)), explain: `${a} × ${m + 1} is one more lot of ${a}: ${a * m} + ${a} = ${a * (m + 1)}.` });
+}
+function divCh(R, year, kind) {
+  if (year === 3) { const k = R.R(3, 9); return CH({ skill: 'division', prompt: `How many 5p coins make ${5 * k}p?`, answer: String(k), explain: `Count in 5s, or divide: ${5 * k} ÷ 5 = ${k}.` }); }
+  if (kind === 'missing') { const d = R.pick([3, 4, 6, 7, 8]), q = R.R(4, 12); return CH({ skill: 'division', prompt: `${d * q} ÷ ___ = ${q}`, answer: String(d), explain: `Use the times tables backwards: ${q} × ${d} = ${d * q}, so ${d * q} ÷ ${d} = ${q}.` }); }
+  if (kind === 'boxes') { const d = R.pick([6, 8, 12]), n = d * R.R(7, 15) + R.R(1, d - 1), q = Math.floor(n / d); return CH({ skill: 'division', prompt: `${n} eggs are packed into boxes of ${d}. How many boxes can be filled completely?`, answer: String(q), explain: `${n} ÷ ${d} = ${q} r ${n % d}. Only full boxes count, so the ${n % d} left over are not enough for another box: ${q} boxes.` }); }
+  const d = R.pick([3, 4, 6, 7]), q = R.R(12, 28); return CH({ skill: 'division', prompt: `${d * q} ÷ ${d} = ${q}. What is ${fmt(d * q * 10)} ÷ ${d}?`, answer: String(q * 10), explain: `The number being divided is 10 times bigger, so the answer is 10 times bigger: ${q} × 10 = ${q * 10}.` });
+}
+function pvCh(R, year) {
+  if (year === 3) { const tn = R.R(2, 6), o = R.R(11, 19); return CH({ skill: 'place-value', prompt: `What number is ${tn} tens and ${o} ones?`, answer: String(tn * 10 + o), explain: `${o} ones is 1 ten and ${o - 10} ones, so it is ${tn + 1} tens and ${o - 10} ones altogether: ${tn * 10 + o}.` }); }
+  if (year === 4) { for (;;) { const n = R.R(1200, 9899), s = String(n), i = R.R(0, 2), d = s[i]; if (d === '0' || s.indexOf(d) !== s.lastIndexOf(d)) continue; const val = +d * 10 ** (3 - i);
+    return CH({ skill: 'place-value', prompt: `What is the value of the digit ${d} in ${fmt(n)}?`, answer: String(val), explain: `The ${d} is in the ${PLACES[3 - i]} column, so it is worth ${fmt(val)}.` }); } }
+  for (;;) { const n = R.R(12100, 98400); if (n % 1000 === 500) continue; const r = Math.round(n / 1000) * 1000, h = +String(n).at(-3);
+    return CH({ skill: 'place-value', prompt: `Round ${fmt(n)} to the nearest thousand.`, answer: String(r), explain: `Look at the hundreds digit, ${h}. It is ${h >= 5 ? '5 or more, so round up' : 'less than 5, so round down'}: ${fmt(n)} rounds to ${fmt(r)}.` }); }
+}
+function probCh(R, year) {
+  const n = R.pick(['Ava', 'Noah', 'Isla', 'Arjun', 'Freya', 'Kofi', 'Mei', 'Oscar']);
+  if (year === 3) { const p = R.R(6, 14); return CH({ skill: 'problems', prompt: `${n} has 50p and buys 2 apples that cost ${p}p each. How much money is left, in pence?`, answer: String(50 - 2 * p), explain: `Two steps. First the cost: 2 × ${p}p = ${2 * p}p. Then the change: 50p ${MINUS} ${2 * p}p = ${50 - 2 * p}p.` }); }
+  if (year === 4) { const k = R.R(3, 6), e = R.pick([4, 6, 8]), x = R.R(3, 9); return CH({ skill: 'problems', prompt: `There are ${k} packs of ${e} cakes. ${x} cakes are eaten. How many cakes are left?`, answer: String(k * e - x), explain: `Two steps. First the total: ${k} × ${e} = ${k * e} cakes. Then take away the ones eaten: ${k * e} ${MINUS} ${x} = ${k * e - x}.` }); }
+  const A = R.pick([8, 9, 12]), C = R.pick([4, 5, 6]), cost = 2 * A + 3 * C, paid = cost < 50 ? 50 : 100;
+  return CH({ skill: 'problems', prompt: `Adult tickets cost £${A} and child tickets cost £${C}. Two adults and three children go to the zoo. How much change do they get from £${paid}, in pounds?`, answer: String(paid - cost), explain: `Three steps. Adults: 2 × £${A} = £${2 * A}. Children: 3 × £${C} = £${3 * C}. Total £${cost}, so the change is £${paid} ${MINUS} £${cost} = £${paid - cost}.` });
+}
+function bondsCh(R) {
+  for (;;) { const a = R.R(4, 9), b = R.R(4, 9), c = R.R(2, 9), x = a + b - c; if (x < 1 || c === a || c === b) continue;
+    return CH({ skill: 'number-bonds', prompt: `${a} + ${b} = ${c} + ___`, answer: String(x), explain: `Both sides of = must be worth the same. ${a} + ${b} = ${a + b}, and ${c} + ${x} = ${a + b}, so the missing number is ${x}.` }); }
+}
 /* Year 3 (start of the year, so the end of the Year 2 curriculum): number bonds to 20, 2-digit adding and taking away, 2, 5 and 10 times tables. */
 function bonds(R, n) {
   const seen = new Set(), out = [];
@@ -182,41 +229,43 @@ function problem3(R, kind) {
   return { skill: 'problems', prompt, answer: String(ans), explain };
 }
 const PAPER = 'Use paper for working out if you like.';
-function mathsSections(R, year) {
+function mathsSections(R, year, deep) {
+  const X = (core, ch) => deep ? [...core, ...ch()] : core; // v2: add challenge questions at the end of a section
   if (year === 3) return [
-    { key: 'facts', title: 'Times tables', kid: 'Lightning times tables', seconds: 90, note: 'The 2, 5 and 10 times tables. Answer as many as you can. If one is tricky, skip it and come back.', questions: facts(R, 3, 15, i => i < 4 ? 'div' : 'mul') },
-    { key: 'bonds', title: 'Number bonds', kid: 'Speedy sums', seconds: 75, note: 'Adding and taking away within 20. Answer as many as you can.', questions: bonds(R, 10) },
-    { key: 'add', title: 'Addition', kid: 'Adding up', seconds: 180, note: PAPER, questions: R.shuffle([add(R, 12, 48, false), add(R, 15, 48, true), addOnes(R), tenMoreLess(R)]) },
-    { key: 'sub', title: 'Subtraction', kid: 'Taking away', seconds: 180, note: PAPER, questions: R.shuffle([sub(R, 45, 99, false), sub(R, 42, 96, true), missingSmall(R), problem3(R, 'more')]) },
-    { key: 'groups', title: 'Groups, sharing and money', kid: 'Maths detective', seconds: 210, note: 'Read each one carefully. You can draw a picture to help.', questions: R.shuffle(['groups', 'share', 'half', 'coins'].map(k => problem3(R, k))) },
+    { key: 'facts', title: 'Times tables', kid: 'Lightning times tables', seconds: deep ? 110 : 90, note: 'The 2, 5 and 10 times tables. Answer as many as you can. If one is tricky, skip it and come back.', questions: facts(R, 3, deep ? 20 : 15, i => i < 4 ? 'div' : 'mul') },
+    { key: 'bonds', title: 'Number bonds', kid: 'Speedy sums', seconds: deep ? 105 : 75, note: 'Adding and taking away within 20. Answer as many as you can.', questions: X(bonds(R, deep ? 12 : 10), () => [bondsCh(R)]) },
+    { key: 'add', title: 'Addition', kid: 'Adding up', seconds: deep ? 240 : 180, note: PAPER, questions: X(R.shuffle([add(R, 12, 48, false), add(R, 15, 48, true), addOnes(R), tenMoreLess(R), ...(deep ? [add(R, 21, 59, true)] : [])]), () => [addDigit(R, 15, 48)]) },
+    { key: 'sub', title: 'Subtraction', kid: 'Taking away', seconds: deep ? 240 : 180, note: PAPER, questions: X(R.shuffle([sub(R, 45, 99, false), sub(R, 42, 96, true), missingSmall(R), problem3(R, 'more'), ...(deep ? [sub(R, 52, 98, true)] : [])]), () => [inverseQ(R, 12, 45)]) },
+    { key: 'groups', title: 'Groups, sharing and money', kid: 'Maths detective', seconds: deep ? 360 : 210, note: 'Read each one carefully. You can draw a picture to help.', questions: X(R.shuffle(['groups', 'share', 'half', 'coins'].map(k => problem3(R, k))), () => [derivedMul(R, 3), divCh(R, 3), pvCh(R, 3), probCh(R, 3)]) },
   ];
   if (year === 4) return [
-    { key: 'facts', title: 'Times tables', kid: 'Lightning times tables', seconds: 90, note: 'Answer as many as you can, as quickly as you can. If one is tricky, skip it and come back.', questions: facts(R, 4, 20, i => i < 6 ? 'div' : 'mul') },
-    { key: 'add', title: 'Addition', kid: 'Adding up', seconds: 210, note: PAPER, questions: R.shuffle([add(R, 120, 480, false), add(R, 150, 690, true), add(R, 250, 790, true), placeValue(R, 4, ['10more', '100more'])]) },
-    { key: 'sub', title: 'Subtraction', kid: 'Taking away', seconds: 210, note: PAPER, questions: R.shuffle([sub(R, 450, 990, false), sub(R, 420, 960, true), sub(R, 401, 908, true, true), missing(R, false)]) },
-    { key: 'mul', title: 'Multiplication', kid: 'Times it', seconds: 210, note: PAPER, questions: [mul(R, 13, 29, [2, 3, 4, 5]), mul(R, 24, 49, [3, 4, 8]), placeValue(R, 4, ['x10', 'x100']), problem(R, 4, 'groups')] },
-    { key: 'div', title: 'Division', kid: 'Share it', seconds: 210, note: PAPER, questions: [div(R, [2, 3, 4, 5], 12, 19, false), div(R, [3, 4], 11, 24, false), div(R, [5, 10, 4], 6, 9, true), problem(R, 4, 'share')] },
+    { key: 'facts', title: 'Times tables', kid: 'Lightning times tables', seconds: deep ? 105 : 90, note: 'Answer as many as you can, as quickly as you can. If one is tricky, skip it and come back.', questions: facts(R, 4, deep ? 24 : 20, i => i < 6 ? 'div' : 'mul') },
+    { key: 'add', title: 'Addition', kid: 'Adding up', seconds: deep ? 300 : 210, note: PAPER, questions: X(R.shuffle([add(R, 120, 480, false), add(R, 150, 690, true), add(R, 250, 790, true), placeValue(R, 4, ['10more', '100more']), ...(deep ? [add(R, 1200, 4800, true)] : [])]), () => [addDigit(R, 150, 690), pvCh(R, 4)]) },
+    { key: 'sub', title: 'Subtraction', kid: 'Taking away', seconds: deep ? 300 : 210, note: PAPER, questions: X(R.shuffle([sub(R, 450, 990, false), sub(R, 420, 960, true), sub(R, 401, 908, true, true), missing(R, false)]), () => [checkSub(R, 420, 960), inverseQ(R, 120, 480)]) },
+    { key: 'mul', title: 'Multiplication', kid: 'Times it', seconds: deep ? 300 : 210, note: PAPER, questions: X([mul(R, 13, 29, [2, 3, 4, 5]), mul(R, 24, 49, [3, 4, 8]), placeValue(R, 4, ['x10', 'x100']), problem(R, 4, 'groups'), ...(deep ? [mul(R, 112, 249, [3, 4])] : [])], () => [derivedMul(R, 4), probCh(R, 4)]) },
+    { key: 'div', title: 'Division', kid: 'Share it', seconds: deep ? 300 : 210, note: PAPER, questions: X([div(R, [2, 3, 4, 5], 12, 19, false), div(R, [3, 4], 11, 24, false), div(R, [5, 10, 4], 6, 9, true), problem(R, 4, 'share')], () => [divCh(R, 4, 'missing'), CH(problem(R, 4, 'twostep'))]) },
   ];
   return [
     { key: 'facts', title: 'Times tables', kid: 'Lightning times tables', seconds: 75, note: 'Answer as many as you can, as quickly as you can. If one is tricky, skip it and come back.', questions: facts(R, 5, 20, 'mul') },
     { key: 'divfacts', title: 'Division facts', kid: 'Lightning division', seconds: 45, note: 'Use your times tables backwards. Skip any you are stuck on.', questions: facts(R, 5, 10, 'div') },
-    { key: 'add', title: 'Addition', kid: 'Adding up', seconds: 210, note: PAPER, questions: R.shuffle([add(R, 1200, 4800, true), add(R, 2400, 4900, true), add(R, 120, 480, true), missing(R, true), placeValue(R, 5, ['1000more'])]) },
-    { key: 'sub', title: 'Subtraction', kid: 'Taking away', seconds: 210, note: PAPER, questions: R.shuffle([sub(R, 4100, 9800, true), sub(R, 4001, 9008, true, true), sub(R, 3000, 7000, false), sub(R, 1100, 2900, true), missing(R, true)]) },
-    { key: 'mul', title: 'Multiplication', kid: 'Times it', seconds: 270, note: PAPER, questions: [mul(R, 24, 89, [3, 4, 6]), mul(R, 112, 389, [6, 7, 8, 9]), mul(R, 205, 699, [4, 5, 7]), placeValue(R, 5, ['x10', 'x100']), mul(R, 6, 9, [25])] },
-    { key: 'div', title: 'Division', kid: 'Share it', seconds: 270, note: PAPER, questions: [placeValue(R, 5, ['div10']), div(R, [3, 4, 6], 24, 89, false), div(R, [5, 7, 8, 9], 31, 112, false), div(R, [6, 7, 8], 12, 39, true), div(R, [4, 6, 9], 14, 26, true)] },
-    { key: 'problems', title: 'Problem solving', kid: 'Maths detective', seconds: 390, note: 'Read each one carefully. What is the question asking you to do?', questions: R.shuffle(['groups', 'share', 'more', 'total', 'twostep', 'buses'].map(k => problem(R, 5, k))) },
+    { key: 'add', title: 'Addition', kid: 'Adding up', seconds: deep ? 270 : 210, note: PAPER, questions: X(R.shuffle([add(R, 1200, 4800, true), add(R, 2400, 4900, true), add(R, 120, 480, true), missing(R, true), placeValue(R, 5, ['1000more'])]), () => [addDigit(R, 1200, 4800)]) },
+    { key: 'sub', title: 'Subtraction', kid: 'Taking away', seconds: deep ? 270 : 210, note: PAPER, questions: X(R.shuffle([sub(R, 4100, 9800, true), sub(R, 4001, 9008, true, true), sub(R, 3000, 7000, false), sub(R, 1100, 2900, true), missing(R, true)]), () => [checkSub(R, 4100, 9800)]) },
+    { key: 'mul', title: 'Multiplication', kid: 'Times it', seconds: deep ? 360 : 270, note: PAPER, questions: X([mul(R, 24, 89, [3, 4, 6]), mul(R, 112, 389, [6, 7, 8, 9]), mul(R, 205, 699, [4, 5, 7]), placeValue(R, 5, ['x10', 'x100']), mul(R, 6, 9, [25])], () => [derivedMul(R, 5, 'ten'), derivedMul(R, 5, 'plus')]) },
+    { key: 'div', title: 'Division', kid: 'Share it', seconds: deep ? 360 : 270, note: PAPER, questions: X([placeValue(R, 5, ['div10']), div(R, [3, 4, 6], 24, 89, false), div(R, [5, 7, 8, 9], 31, 112, false), div(R, [6, 7, 8], 12, 39, true), div(R, [4, 6, 9], 14, 26, true)], () => [divCh(R, 5, 'boxes'), divCh(R, 5, 'scaled')]) },
+    { key: 'problems', title: 'Problem solving', kid: 'Maths detective', seconds: deep ? 510 : 390, note: 'Read each one carefully. What is the question asking you to do?', questions: X(R.shuffle(['groups', 'share', 'more', 'total', 'twostep', 'buses'].map(k => problem(R, 5, k))), () => [probCh(R, 5), pvCh(R, 5)]) },
   ];
 }
 
 /* ---------- English question makers ---------- */
 function choice(R, skill, prompt, answer, wrong, explain, extra = {}) { return { skill, kind: 'choice', prompt, answer, choices: R.shuffle([answer, ...wrong.slice(0, 3)]), explain, ...extra }; }
-function readingSection(R, year) {
+function readingSection(R, year, deep) {
   const p = R.pick(PASSAGES[year]); const bySkill = s => R.shuffle(p.qs.filter(q => q[0] === s));
+  if (deep) return { passage: { title: p.title, kind: p.kind, text: p.text, key: p.key }, questions: p.qs.map(([skill, q, a, w, ex]) => choice(R, skill, q, a, w, ex)) }; // v2: every question on the passage
   // two finding-information, one word meaning, two inference and one about the whole text, in passage order
   const chosen = [...bySkill('retrieval').slice(0, 2), ...bySkill('vocab-context').slice(0, 1), ...bySkill('inference').slice(0, 2), ...bySkill('structure').slice(0, 1)].sort((a, b) => p.qs.indexOf(a) - p.qs.indexOf(b));
   return { passage: { title: p.title, kind: p.kind, text: p.text, key: p.key }, questions: chosen.map(([skill, q, a, w, ex]) => choice(R, skill, q, a, w, ex)) };
 }
-function vocabSection(R, year) {
+function vocabSection(R, year, deep) {
   const pool = WORDS.filter(w => year <= 4 ? w.band === 'y34' : (w.band === 'y5' || (w.band === 'y34' && R.r() < .4)));
   const others = (w, f) => R.shuffle(pool.filter(o => o.word !== w.word && !similar(w, o))).map(f).filter((x, i, a) => x && a.indexOf(x) === i && !w.syn.includes(x) && x !== w.ant);
   const inSentence = w => new RegExp(`\\b${w.word}\\b`, 'i').test(w.ex);
@@ -227,12 +276,33 @@ function vocabSection(R, year) {
     choice(R, 'vocabulary', `Which word means the opposite of “${w2.word}”?`, w2.ant, others(w2, o => o.ant).filter(x => !w2.syn.includes(x)), `“${w2.word}” means ${w2.def}; the opposite is “${w2.ant}”.`),
     choice(R, 'vocabulary', `What does “${w3.word}” mean?`, w3.def, others(w3, o => o.def), `For example: “${w3.ex}”`),
     choice(R, 'vocabulary', `Which word best completes the sentence?\n“${w4.ex.replace(new RegExp(`\\b${w4.word}\\b`, 'i'), '______')}”`, w4.word, others(w4, o => o.word).filter(x => !new RegExp(`\\b${x}\\b`, 'i').test(w4.ex)), `“${w4.word}” means ${w4.def}, which fits the sentence.`),
+    ...(deep ? vocabDeep(R, pool, others, [w1, w2, w3, w4]) : []),
   ];
 }
-function spellingSection(R, year) {
+/* v2 vocabulary: one more synonym, then two challenge questions (odd one out, and an analogy where a synonym is the trap). */
+function vocabDeep(R, pool, others, used) {
+  const free = w => !used.includes(w); const take = w => { used.push(w); return w; };
+  const w5 = take(R.pick(pool.filter(w => free(w) && w.syn.length)));
+  const w6 = take(R.pick(pool.filter(w => free(w) && w.syn.length >= 2)));
+  const odd = R.pick(pool.filter(o => o !== w6 && !similar(w6, o) && !w6.syn.includes(o.word) && o.word !== w6.ant && !o.syn.some(s => w6.syn.includes(s))));
+  const w7 = take(R.pick(pool.filter(w => free(w) && w.syn.length && w.ant)));
+  const [x, y] = R.pick([['hot', 'cold'], ['early', 'late'], ['full', 'empty'], ['quiet', 'loud']]);
+  return [
+    choice(R, 'vocabulary', `Which word means the same, or nearly the same, as “${w5.word}”?`, w5.syn[0], others(w5, o => o.syn[0]), `“${w5.word}” means ${w5.def}, so “${w5.syn[0]}” is closest.`),
+    CH(choice(R, 'vocabulary', 'Which word is the odd one out? Three of them mean nearly the same.', odd.word, [w6.word, w6.syn[0], w6.syn[1]], `“${w6.word}”, “${w6.syn[0]}” and “${w6.syn[1]}” all mean ${w6.def}. “${odd.word}” means ${odd.def}.`)),
+    CH(choice(R, 'vocabulary', `“${x}” is to “${y}” as “${w7.word}” is to…`, w7.ant, [w7.syn[0], ...others(w7, o => o.ant).filter(a => a !== w7.syn[0]).slice(0, 2)], `“${x}” and “${y}” are opposites, so the answer is the opposite of “${w7.word}”: “${w7.ant}”. “${w7.syn[0]}” means nearly the same as “${w7.word}”, which is the trap.`)),
+  ];
+}
+function spellingSection(R, year, deep) {
   const S = SPELLING[year]; const pick = (list, skill, n) => R.sample(list, n).map(([word, sentence]) => ({ skill, kind: 'spell', prompt: 'Listen, then type the word you hear.', answer: word, say: `${word}. ${sentence} ${word}.`, sentence: sentence.replace(new RegExp(`\\b${word}\\b`, 'i'), '______'), explain: `“${word}”, as in: ${sentence}` }));
   let hom = pick(S.homophones, 'homophones', 1); // only one of each pair, so the sentence decides the spelling
-  return R.shuffle([...pick(S.common, 'spelling-common', 3), ...pick(S.affixes, 'spelling-affixes', 1), ...hom]);
+  const main = R.shuffle([...pick(S.common, 'spelling-common', 3), ...pick(S.affixes, 'spelling-affixes', 1), ...hom]);
+  if (!deep) return main;
+  // v2: one more word at this level, then two challenge words (next year's list; for Year 5, harder suffix words)
+  const used = new Set(main.map(q => q.answer)); const fresh = l => l.filter(([w]) => !used.has(w));
+  const extra = pick(fresh(S.common), 'spelling-common', 1); extra.forEach(q => used.add(q.answer));
+  const hard = year < 5 ? pick(fresh(SPELLING[year + 1].common), 'spelling-common', 2) : pick(fresh(S.affixes), 'spelling-affixes', 2);
+  return [...main, ...extra, ...hard.map(CH)];
 }
 const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
 function grammarMakers(R) {
@@ -243,7 +313,7 @@ function grammarMakers(R) {
     contraction: () => { const [long, short] = R.pick(CONTRACTIONS); const letters = short.replace('’', ''); const at = short.indexOf('’');
       const wrong = [letters, ...[...Array(letters.length + 1).keys()].filter(i => i !== at && i > 0).map(i => letters.slice(0, i) + '’' + letters.slice(i)), long.includes(' ') ? long.replace(' ', '’') : long.slice(0, 3) + '’' + long.slice(3)].filter((x, i, a) => x !== short && a.indexOf(x) === i);
       return choice(R, 'apostrophes', `Which is the correct short form of “${long}”?`, short, R.shuffle(wrong), `The apostrophe goes where letters have been left out: ${long} → ${short}.`); },
-    possession: plural => () => { const [one, many, thing] = R.pick(OWNERS); const pl = plural && R.r() < .6;
+    possession: (plural, always) => () => { const [one, many, thing] = R.pick(OWNERS); const pl = plural && (always || R.r() < .6);
       const right = pl ? `the ${many}’ ${thing}` : `the ${one}’s ${thing}`;
       const wrong = pl ? [`the ${many}’s ${thing}`, `the ${many} ${thing}`, `the ${one}’s ${thing}s`] : [`the ${one}s ${thing}`, `the ${one}s’ ${thing}`, `the ${one}’ ${thing}`];
       return choice(R, 'apostrophes', `Which shows the ${thing} belonging to ${pl ? `more than one ${one}` : `one ${one}`}?`, right, wrong, pl ? `For a plural owner ending in s, put the apostrophe after the s: the ${many}’ ${thing}.` : `For one owner, add ’s: the ${one}’s ${thing}.`); },
@@ -263,37 +333,52 @@ function grammarMakers(R) {
       const right = `“${said}${q}” ${tag}.`;
       const wrong = [`${said}${q}” ${tag}.`, `“${said}” ${tag}.`, `“${said}${q} ${tag}.”`, `“${lowerFirst(said)}${q}” ${tag}.`];
       return choice(R, 'speech-punctuation', 'Which sentence uses speech marks correctly?', right, R.shuffle(wrong), `The spoken words go inside the speech marks, with a ${q === ',' ? 'comma' : q === '?' ? 'question mark' : 'exclamation mark'} before the closing marks: ${right}`); },
+    its: () => { const [ok, bad] = R.pick(ITS); const others = R.sample(ITS.filter(p => p[0] !== ok), 2).map(p => p[1]);
+      return choice(R, 'apostrophes', 'Which sentence uses “its” or “it’s” correctly?', ok, [bad, ...others], '“It’s” is short for “it is” or “it has”. “Its”, with no apostrophe, means belonging to it.'); },
+    relative: () => { const [frame, ans] = R.pick(RELATIVE);
+      return choice(R, 'sentence-grammar', `Which word completes the sentence?\n${frame}`, ans, ['who', 'which', 'where', 'whose'].filter(w => w !== ans), { who: '“Who” is for people.', which: '“Which” is for things.', where: '“Where” is for places.', whose: '“Whose” shows belonging.' }[ans] + ` “${frame.replace('___', ans)}”`); },
     fronted: () => { const [front, rest] = R.pick(FRONTED); const right = `${front}, ${rest}`; const words = `${front} ${rest}`.split(' '); const fl = front.split(' ').length;
       const wrong = R.shuffle([...Array(words.length - 1).keys()].filter(i => i + 1 !== fl).map(i => words.map((w, j) => j === i ? w + ',' : w).join(' '))).slice(0, 3);
       return choice(R, 'commas', 'Which sentence has the comma in the right place?', right, wrong, `“${front}” is an opening phrase (a fronted adverbial), so the comma goes straight after it.`); },
   };
 }
-function grammarSection(R, year) {
+const ITS = [['The cat licked its paw.', 'The cat licked it’s paw.'], ['It’s raining again today.', 'Its raining again today.'], ['The tree lost all its leaves.', 'The tree lost all it’s leaves.'],
+  ['It’s time to go home.', 'Its time to go home.'], ['The school opened its new library.', 'The school opened it’s new library.'], ['I think it’s going to snow.', 'I think its going to snow.']];
+const RELATIVE = [['The girl ___ won the race is my cousin.', 'who'], ['This is the house ___ I was born.', 'where'], ['The cake ___ Mum baked was delicious.', 'which'], ['That is the boy ___ bike was stolen.', 'whose'],
+  ['The teacher ___ helped me is called Mr Shah.', 'who'], ['We visited the castle ___ the king once lived.', 'where'], ['Mia, ___ sister is a doctor, wants to be a vet.', 'whose'], ['The bus, ___ was late again, was packed.', 'which']];
+function grammarSection(R, year, deep) {
   const G = grammarMakers(R);
   const list = year === 3 ? [G.capitals, G.contraction, G.possession(false), G.tense, G.conjunction, G.aan] : year === 4 ? [G.capitals, G.contraction, G.possession(false), G.tense, G.wordClass, R.pick([G.conjunction, G.aan])] : [G.fronted, R.pick([G.contraction, G.capitals]), G.possession(true), G.tenseConsistent, G.speech, G.wordClass];
-  return R.shuffle(list.map(f => f()));
+  const main = R.shuffle(list.map(f => f()));
+  if (!deep) return main;
+  // v2: two challenge questions from the next stage of the grammar curriculum
+  const more = year === 3 ? [G.wordClass, G.speech] : year === 4 ? [G.fronted, G.possession(true, true)] : [G.its, G.relative];
+  return [...main, ...more.map(f => CH(f()))];
 }
-function englishSections(R, year) {
-  const rd = readingSection(R, year);
+function englishSections(R, year, deep) {
+  const rd = readingSection(R, year, deep);
   return [
-    { key: 'reading', title: 'Reading', kid: 'Story explorer', seconds: (year === 3 ? 7 : year === 4 ? 8 : 9) * 60, note: `Read “${rd.passage.title}” carefully, then answer the questions. You can look back at the text at any time.`, passage: rd.passage, questions: rd.questions },
-    { key: 'vocab', title: 'Vocabulary', kid: 'Word power', seconds: (year === 4 ? 2 : 3) * 60, note: 'Choose the best answer for each one.', questions: vocabSection(R, year) },
-    { key: 'spelling', title: 'Spelling', kid: 'Spelling bee', seconds: 3 * 60, note: 'Listen to each word in a sentence, then type it. Press “Hear it again” as often as you like.', questions: spellingSection(R, year) },
-    { key: 'grammar', title: 'Grammar and punctuation', kid: 'Sentence fixer', seconds: (year === 3 ? 3 : 4) * 60, note: 'Choose the best answer for each one.', questions: grammarSection(R, year) },
+    { key: 'reading', title: 'Reading', kid: 'Story explorer', seconds: (year === 3 ? 7 : year === 4 ? 8 : 9) * 60 + (deep ? 120 : 0), note: `Read “${rd.passage.title}” carefully, then answer the questions. You can look back at the text at any time.`, passage: rd.passage, questions: rd.questions },
+    { key: 'vocab', title: 'Vocabulary', kid: 'Word power', seconds: (year === 4 ? 2 : 3) * 60 + (deep ? 120 : 0), note: 'Choose the best answer for each one.', questions: vocabSection(R, year, deep) },
+    { key: 'spelling', title: 'Spelling', kid: 'Spelling bee', seconds: (deep ? 5 : 3) * 60, note: 'Listen to each word in a sentence, then type it. Press “Hear it again” as often as you like.', questions: spellingSection(R, year, deep) },
+    { key: 'grammar', title: 'Grammar and punctuation', kid: 'Sentence fixer', seconds: (year === 3 ? 3 : 4) * 60 + (deep ? 120 : 0), note: 'Choose the best answer for each one.', questions: grammarSection(R, year, deep) },
   ];
 }
 
 /** What the studio cards show before a check is built: time and number of parts. */
 export function overview(subject, year, standard) { const A = buildAssessment({ subject, year, seed: 'overview', standard }); return { seconds: A.seconds, parts: A.sections.length, questions: A.total, sections: A.sections.map(s => ({ title: s.title, seconds: s.seconds, count: s.questions.length })) }; }
-/** A fresh assessment. Same seed → same questions (so a saved report can be rebuilt); new seed → new questions. */
-export function buildAssessment({ subject, year, seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), standard }) {
+/** Version 2 (December 2026) added more questions and challenge questions to the foundation check. A saved report keeps
+ *  the version it was taken with (rec.v; none means 1), so it is rebuilt with exactly the same questions. */
+export const CHECK_VERSION = 2;
+/** A fresh assessment. Same seed and version → same questions (so a saved report can be rebuilt); new seed → new questions. */
+export function buildAssessment({ subject, year, seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), standard, v = CHECK_VERSION }) {
   const sats = standard === 'sats';
   year = +year; if (!SUBJECTS[subject] || !(sats ? SATS_YEARS : YEARS).includes(year)) throw new Error('Unknown subject or year');
   const R = rng(sats ? (year === 6 ? `sats|${subject}|${seed}` : `sats|${subject}|${year}|${seed}`) : `${subject}|${year}|${seed}`);
-  const sections = sats ? satsSections(R, subject, year, { grammarMakers, PASSAGES, SPELLING }) : (subject === 'maths' ? mathsSections : englishSections)(R, year);
+  const sections = sats ? satsSections(R, subject, year, { grammarMakers, PASSAGES, SPELLING }) : (subject === 'maths' ? mathsSections : englishSections)(R, year, +v >= 2);
   let n = 0;
   for (const s of sections) s.questions = s.questions.map(q => ({ kind: 'number', ...q, id: `${s.key}-${++n}`, n, section: s.key }));
-  return { subject, year, seed, sections, total: n, seconds: sections.reduce((t, s) => t + s.seconds, 0), ...(sats ? { standard: 'sats' } : {}) };
+  return { subject, year, seed, sections, total: n, seconds: sections.reduce((t, s) => t + s.seconds, 0), ...(sats ? { standard: 'sats' } : +v >= 2 ? { v: 2 } : {}) };
 }
 
 /* ---------- marking ---------- */
@@ -334,8 +419,9 @@ export function analyse({ assessment: A, responses = {}, timing = {}, birthMonth
   const marked = {}; const skills = {};
   for (const s of A.sections) for (const q of s.questions) {
     const m = markQuestion(q, responses[q.id]); marked[q.id] = { ...m, given: responses[q.id] ?? '' };
-    const k = skills[q.skill] ||= { key: q.skill, total: 0, correct: 0, incorrect: 0, blank: 0, tags: {} };
+    const k = skills[q.skill] ||= { key: q.skill, total: 0, correct: 0, incorrect: 0, blank: 0, tags: {}, chTotal: 0, chCorrect: 0 };
     k.total++; k[m.status]++; if (m.tag) k.tags[m.tag] = (k.tags[m.tag] || 0) + 1;
+    if (q.challenge) { k.chTotal++; if (m.status === 'correct') k.chCorrect++; }
   }
   const sections = A.sections.map(s => { const qs = s.questions.map(q => marked[q.id]); const c = qs.filter(m => m.status === 'correct').length, att = qs.filter(m => m.status !== 'blank').length; const t = timing[s.key] || {};
     return { key: s.key, title: s.title, total: qs.length, correct: c, attempted: att, blank: qs.length - att, pct: pct(c, qs.length), accuracy: pct(c, att), seconds: s.seconds, used: Math.min(s.seconds, Math.round(t.used ?? s.seconds)), timedOut: !!t.timedOut, ended: !!t.ended }; });
@@ -345,12 +431,17 @@ export function analyse({ assessment: A, responses = {}, timing = {}, birthMonth
   // a short check can't be exact: show a range either side (about one question's worth, at least 3 points)
   const spread = Math.max(3, Math.round(100 / A.total * 1.5)); const range = [Math.max(0, adjusted - spread), Math.min(100, adjusted + spread)];
   const secOf = key => sections.find(s => A.sections.find(x => x.key === s.key).questions.some(q => q.skill === key));
-  const list = Object.values(skills).map(k => ({ ...k, ...SKILLS[k.key], pct: pct(k.correct, k.total), accuracy: pct(k.correct, k.total - k.blank) }));
-  const strengths = list.filter(k => k.total >= 2 && k.pct >= 80).sort((a, b) => b.pct - a.pct || b.total - a.total);
+  const list = Object.values(skills).map(k => ({ ...k, ...SKILLS[k.key], pct: pct(k.correct, k.total), accuracy: pct(k.correct, k.total - k.blank), corePct: pct(k.correct - k.chCorrect, k.total - k.chTotal) }));
+  // A skill is only a strength when the deeper (challenge) questions were mostly right as well, so easy questions alone can't make it look secure.
+  const deepOk = k => !k.chTotal || k.chCorrect * 2 >= k.chTotal;
+  for (const k of list) k.status = k.pct < 65 ? 'gap' : !deepOk(k) && k.corePct >= 80 ? 'depth' : k.pct < 80 || !deepOk(k) ? 'nearly' : k.total >= 2 ? 'strong' : 'ok';
+  const strengths = list.filter(k => k.status === 'strong').sort((a, b) => b.pct - a.pct || b.total - a.total);
+  const depth = list.filter(k => k.status === 'depth');
   const gaps = list.filter(k => k.pct < 65).map(k => ({ ...k, type: gapType(k, secOf(k.key)), section: secOf(k.key)?.title, detail: gapDetail(k, A, marked) })).sort((a, b) => a.pct - b.pct || b.total - a.total);
-  const nearly = list.filter(k => k.pct >= 65 && k.pct < 80);
+  const nearly = list.filter(k => k.status === 'nearly');
+  const chs = A.sections.flatMap(s => s.questions).filter(q => q.challenge); const challenge = chs.length ? { total: chs.length, correct: chs.filter(q => marked[q.id].status === 'correct').length } : null;
   const insights = insightsFor(A, sections, list, marked);
-  return { subject: A.subject, year: A.year, seed: A.seed, total: A.total, correct, raw, adjustment: adj, adjusted, birthMonth, band, range, sections, skills: list, strengths, gaps, nearly, insights, marked, adult, ...(sats ? { standard: 'sats', sats: satsResult(A, sections) } : {}), plan: planFor({ subject: A.subject, year: A.year, gaps, nearly, strengths, standard: A.standard }) };
+  return { subject: A.subject, year: A.year, seed: A.seed, total: A.total, correct, raw, adjustment: adj, adjusted, birthMonth, band, range, sections, skills: list, strengths, gaps, nearly, depth, challenge, insights, marked, adult, ...(sats ? { standard: 'sats', sats: satsResult(A, sections) } : {}), plan: planFor({ subject: A.subject, year: A.year, gaps, nearly, strengths, depth, skills: list, standard: A.standard }) };
 }
 function gapType(k, sec) {
   const misses = k.incorrect + k.blank;
@@ -368,6 +459,10 @@ function gapDetail(k, A, marked) {
 }
 function insightsFor(A, sections, list, marked) {
   const out = []; const k = key => list.find(x => x.key === key);
+  const chs = A.sections.flatMap(s => s.questions).filter(q => q.challenge);
+  if (chs.length) { const core = A.sections.flatMap(s => s.questions).filter(q => !q.challenge && marked[q.id].status !== 'blank'); const coreAcc = pct(core.filter(q => marked[q.id].status === 'correct').length, core.length); const chOk = chs.filter(q => marked[q.id].status === 'correct').length;
+    if (coreAcc >= 75 && chOk * 2 < chs.length) out.push(`Most of the core questions were right (${coreAcc}% of those answered), but ${chOk ? `only ${chOk} of ${chs.length}` : `none of the ${chs.length}`} challenge questions. The basics are in place; the next step is using them in less familiar questions, such as missing digits, working backwards and problems with more than one step. Skills like this are marked “basics secure, go deeper” below, and the plan includes activities for them.`);
+    else if (chOk * 4 >= chs.length * 3) out.push(`${chOk} of ${chs.length} challenge questions were right: understanding goes beyond quick recall. Keep stretching with harder problems.`); }
   const fs = sections.filter(s => s.key === 'facts' || s.key === 'divfacts');
   const facts = fs.length ? { total: fs.reduce((n, s) => n + s.total, 0), blank: fs.reduce((n, s) => n + s.blank, 0), correct: fs.reduce((n, s) => n + s.correct, 0), attempted: fs.reduce((n, s) => n + s.attempted, 0), timedOut: fs.some(s => s.timedOut) } : null;
   if (facts) { facts.accuracy = pct(facts.correct, facts.attempted);
@@ -394,20 +489,31 @@ function lev(a, b) { const d = Array.from({ length: a.length + 1 }, (_, i) => [i
 /* ---------- two-week plan ---------- */
 const WARM = { maths: 'Warm-up (3 min): quick-fire times tables, out loud.', english: 'Warm-up (5 min): read aloud together from a book your child enjoys.' };
 const SATS_WARM = { maths: 'Warm-up (3 min): four quick calculations, one for each operation, with no calculator.', english: 'Warm-up (5 min): read aloud together, then ask one “why do you think…?” question.' };
-export function planFor({ subject, year, gaps, nearly, strengths, standard }) {
+export function planFor({ subject, year, gaps, nearly, strengths, depth = [], skills = [], standard }) {
   const sats = standard === 'sats', warm = sats ? SATS_WARM[subject] : WARM[subject];
-  const focus = [...gaps, ...nearly].slice(0, 3).map(g => g.key);
+  const need = [...gaps, ...depth, ...nearly].map(g => g.key).filter((k, i, a) => a.indexOf(k) === i && SKILLS[k]);
+  const focus = need.slice(0, 3);
   if (!focus.length) focus.push(...(sats ? (subject === 'maths' ? ['sats-problems', 'sats-fractions'] : ['sats-inference', 'gps-punctuation']) : subject === 'maths' ? ['problems', 'tables'] : ['inference', 'vocabulary']));
-  const keep = strengths[0]?.key || null; const days = [];
+  // Every other skill that was tested stays in the plan, so nothing is dropped just because it went well this time:
+  // weaker ones get a practice activity, strong ones a "go deeper" stretch activity.
+  const rest = [...need.slice(3), ...[...strengths, ...skills].map(k => k.key)].filter((k, i, a) => a.indexOf(k) === i && !focus.includes(k) && SKILLS[k]);
+  const stretchOf = k => SKILLS[k].stretch || SKILLS[k].practice.at(-1);
+  const deeper = new Set(depth.map(k => k.key)); // basics right, challenge questions not yet: these need stretch work, not more basics
+  const coverage = Object.fromEntries([...focus.map(k => [k, { role: 'focus', days: [] }]), ...rest.map(k => [k, { role: need.includes(k) ? 'practise' : 'keep', days: [] }])]);
+  const regular = [1, 2, 3, 4, 6, 7, 8, 9], per = Math.min(3, Math.ceil(rest.length / regular.length));
+  const extras = Object.fromEntries(regular.map(d => [d, []])); rest.forEach((k, i) => extras[regular[Math.floor(i / per)] ?? regular[i % regular.length]].push(k));
+  const days = [];
   for (let d = 1; d <= 10; d++) {
-    const week = d <= 5 ? 1 : 2, f = SKILLS[focus[(d - 1) % focus.length]];
-    const act = f.practice[Math.floor((d - 1) / focus.length) % f.practice.length];
+    const week = d <= 5 ? 1 : 2;
     if (d === 5) { days.push({ day: d, week, title: 'Review day', minutes: 15, items: [warm, `Mixed review: revisit one activity from each focus area this week (${focus.map(k => SKILLS[k].name.toLowerCase()).join(', ')}).`, 'Talk about what feels easier now, and what still feels tricky.'] }); continue; }
     if (d === 10) { days.push({ day: d, week, title: 'Check progress', minutes: 25, items: [`Take the ${sats ? 'KS2 SATs standard ' : ''}${subject === 'maths' ? 'maths' : 'English'} check again: it will have new questions, so it is a fair test of progress.`, 'Compare the two reports. Celebrate improvements, then choose the focus for the next two weeks.'] }); continue; }
-    const items = [warm, `Focus (10 min) – ${f.name}: ${act}`];
-    if (keep && d % 3 === 0) items.push(`Keep it strong (5 min) – ${SKILLS[keep].name}: ${SKILLS[keep].practice[0]}`);
-    else items.push(sats ? (subject === 'maths' ? 'Finish (2 min): one reasoning problem from everyday life. Ask “how did you work it out?”' : 'Finish (2 min): one grammar term (like “determiner” or “subordinate clause”) with an example sentence.') : subject === 'maths' ? 'Finish (2 min): one word problem from everyday life. Ask “how did you work it out?”' : 'Finish (2 min): learn one new word together and use it in a sentence at dinner.');
-    days.push({ day: d, week, title: f.name, minutes: 15, items });
+    const fi = regular.indexOf(d), fk = focus[fi % focus.length], f = SKILLS[fk];
+    const act = deeper.has(fk) ? (Math.floor(fi / focus.length) % 2 ? f.practice.at(-1) : stretchOf(fk)) : f.practice[Math.floor(fi / focus.length) % f.practice.length]; coverage[fk].days.push(d);
+    const items = [warm, `Focus (10 min) – ${f.name}${deeper.has(fk) ? ' (going deeper)' : ''}: ${act}`];
+    for (const k of extras[d]) { coverage[k].days.push(d); items.push(deeper.has(k) ? `Go deeper (5 min) – ${SKILLS[k].name}: ${stretchOf(k)}` : coverage[k].role === 'practise' ? `Also practise (5 min) – ${SKILLS[k].name}: ${SKILLS[k].practice[0]}` : `Keep it strong (5 min) – ${SKILLS[k].name}: ${stretchOf(k)}`); }
+    if (!extras[d].length) items.push(d % 2 ? `Go deeper (5 min) – ${f.name}: ${stretchOf(fk)}` : sats ? (subject === 'maths' ? 'Finish (2 min): one reasoning problem from everyday life. Ask “how did you work it out?”' : 'Finish (2 min): one grammar term (like “determiner” or “subordinate clause”) with an example sentence.') : subject === 'maths' ? 'Finish (2 min): one word problem from everyday life. Ask “how did you work it out?”' : 'Finish (2 min): learn one new word together and use it in a sentence at dinner.');
+    days.push({ day: d, week, title: f.name, minutes: 15 + 5 * extras[d].length, items });
   }
-  return { focus, days, recheck: sats ? 'Take the SATs standard check again in about 4 to 6 weeks. Every attempt uses new questions, and each report adds to the picture of your child’s level over time.' : 'Repeat this check in about 4 to 6 weeks to see progress; every attempt uses new questions.' };
+  return { focus, keep: rest, coverage, days, recheck: sats ? 'Take the SATs standard check again in about 4 to 6 weeks. Every attempt uses new questions, and each report adds to the picture of your child’s level over time.' : 'Repeat this check in about 4 to 6 weeks to see progress; every attempt uses new questions.' };
 }
+

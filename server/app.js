@@ -166,14 +166,15 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   function skillRecord(b, user) {
     const subject = String(b.subject || ''), year = Number(b.year), seed = String(b.seed ?? ''), standard = b.standard === 'sats' ? 'sats' : undefined; // the KS2 SATs standard check: Years 3 to 6
     if (!SKILL_SUBJECTS[subject] || !(standard ? SATS_YEARS : SKILL_YEARS).includes(year) || !/^[A-Za-z0-9_-]{1,32}$/.test(seed)) bad('That check result is not valid.');
-    const A = buildAssessment({ subject, year, seed, standard }); const ids = new Set(A.sections.flatMap(s => s.questions.map(q => q.id))); const keys = new Set(A.sections.map(s => s.key));
+    const v = !standard && Number(b.v) === 2 ? 2 : undefined; // version of the foundation check (2 added challenge questions); none means 1
+    const A = buildAssessment({ subject, year, seed, standard, v: v || 1 }); const ids = new Set(A.sections.flatMap(s => s.questions.map(q => q.id))); const keys = new Set(A.sections.map(s => s.key));
     const responses = {}; for (const [k, v] of Object.entries(b.responses || {})) if (ids.has(k) && v != null && String(v).trim()) responses[k] = String(v).slice(0, 80);
     const timing = {}; for (const [k, v] of Object.entries(b.timing || {})) if (keys.has(k) && v) timing[k] = { used: Math.max(0, Math.min(3600, Math.round(Number(v.used) || 0))), timedOut: !!v.timedOut, ...(v.ended ? { ended: true } : {}) };
     const a = b.adult || {}; const pick = x => (Array.isArray(x) ? x : []).map(String).filter(v => SKILL_ADULT.includes(v)).slice(0, 12);
     const adult = { obs: pick(a.obs), read: pick(a.read), wr: pick(a.wr), writing: String(a.writing || '').slice(0, 3000) };
     const month = Number(b.birthMonth); const childId = b.childId ? childOf(user, String(b.childId)).id : null;
     const at = Number(b.at); const when = Number.isFinite(at) && at > Date.now() - 400 * DAY && at <= Date.now() + 60e3 ? Math.round(at) : Date.now();
-    return { childId, subject, year, seed, ...(standard ? { standard } : {}), at: when, name: String(b.name || '').trim().slice(0, 30), tutor: CREW_ORDER.includes(b.tutor) ? b.tutor : CREW_ORDER[0],
+    return { childId, subject, year, seed, ...(standard ? { standard } : {}), ...(v ? { v } : {}), at: when, name: String(b.name || '').trim().slice(0, 30), tutor: CREW_ORDER.includes(b.tutor) ? b.tutor : CREW_ORDER[0],
       birthMonth: Number.isInteger(month) && month >= 1 && month <= 12 ? month : null, responses, timing, adult };
   }
   const skillJson = r => ({ ...JSON.parse(r.data), id: r.id, childId: r.child_id, subject: r.subject, year: r.year, at: r.created_at });

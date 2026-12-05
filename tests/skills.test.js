@@ -100,4 +100,31 @@ ok(mid.sections.every(s => s.correct <= s.total && s.attempted >= s.correct), 's
   const short = []; const d = timerCues(60, t => short.push(t)); d.start(); for (let left = 60; left >= 0; left--) d.tick(left); d.end();
   ok(short.join('|') === [CUE.start, CUE.end].join('|'), 'no one-minute warning when the whole session is a minute or so'); }
 
+// --- Version 2: more questions, challenge questions, and a plan that covers every skill tested
+{
+  const OLD = { maths: { 3: 37, 4: 36, 5: 56 }, english: { 3: 21, 4: 21, 5: 21 } };
+  for (const subject of ['maths', 'english']) for (const year of [3, 4, 5]) {
+    const v1 = S.buildAssessment({ subject, year, seed: 'old', v: 1 }), v2 = S.buildAssessment({ subject, year, seed: 'new' });
+    ok(v1.total === OLD[subject][year] && !v1.v && !v1.sections.some(s => s.questions.some(q => q.challenge)), `${subject} Y${year}: a report saved before version 2 rebuilds with its original questions`);
+    ok(v2.v === 2 && v2.total > v1.total + 5, `${subject} Y${year}: version 2 has more questions (${v2.total})`);
+    const written = v2.sections.filter(s => !['facts', 'divfacts', 'reading'].includes(s.key));
+    ok(written.every(s => s.questions.some(q => q.challenge)) && written.every(s => { const i = s.questions.findIndex(q => q.challenge); return s.questions.slice(i).every(q => q.challenge); }), `${subject} Y${year}: every written section ends with challenge questions`);
+  }
+  // a skill with every core question right but the challenge questions wrong is not called a strength
+  const A = S.buildAssessment({ subject: 'maths', year: 5, seed: 'deep' }); const qs = A.sections.flatMap(s => s.questions);
+  const coreOnly = Object.fromEntries(qs.filter(q => !q.challenge).map(q => [q.id, q.answer]));
+  const r = S.analyse({ assessment: A, responses: coreOnly });
+  ok(r.challenge.total === qs.filter(q => q.challenge).length && r.challenge.correct === 0, 'challenge questions are counted separately');
+  ok(!r.strengths.some(k => k.chTotal) && r.depth.length && r.depth.every(k => k.corePct === 100 && k.status === 'depth'), 'easy questions alone never make a skill a strength: it shows as "basics secure, go deeper"');
+  ok(r.insights.some(x => /challenge questions/.test(x)), 'the report says when the basics are right but the challenge questions are not');
+  const all = Object.fromEntries(qs.map(q => [q.id, q.answer])); const full = S.analyse({ assessment: A, responses: all });
+  ok(full.strengths.length === full.skills.filter(k => k.total >= 2).length && !full.depth.length, 'with the challenge questions right too, the skills are strengths');
+  for (const x of [r, full]) {
+    ok(x.skills.every(k => x.plan.coverage[k.key]?.days.length), 'the plan includes every skill tested, strong ones too, each on at least one day');
+    ok(x.plan.days.filter(d => d.day % 5).every(d => d.items.length >= 3 && d.minutes <= 30), 'plan days stay short (30 minutes at most)');
+  }
+  ok(full.plan.days.some(d => d.items.some(i => i.startsWith('Keep it strong'))), 'strong skills get “keep it strong” stretch activities');
+  ok(Object.values(S.SKILLS).filter(k => !k.key && k.area).length === 0 || Object.entries(S.SKILLS).filter(([k]) => !k.startsWith('sats') && !k.startsWith('gps')).every(([, s]) => s.stretch || !['maths', 'english'].includes(s.area)), 'every foundation skill has a stretch activity');
+}
+
 console.log(`skills: ${passed} checks passed`);
