@@ -3,11 +3,13 @@
 // Fixes here change only the audio: what's written on screen (and the captions) stays exactly as it is.
 //
 // TO FIX A WORD: add a line to SAY_AS below:  ['how it is written', 'how it should sound'],
-// Write the "sounds like" version in plain spelling, with hyphens or spaces to split syllables, e.g. ['Aisha', 'Eye-ee-sha'].
+// Write the "sounds like" version in plain spelling, with hyphens or spaces to split syllables, e.g. ['Aisha', 'Ayeesha'].
 // Matching is exact (capitals count) and only matches whole words. Then run `npm test` and listen to it in a lesson.
 
 /** Whole words (or short phrases) and how to say them. Checked before everything else. */
 export const SAY_AS = [
+  // Tutor names. Aisha is "ah-EE-sha": spelled this way, the voices say it properly (not "AY-sha" or "EYE-sha").
+  ['Aisha', 'Ayeesha'],
   ['11+', 'eleven plus'],
   ['KS1', 'key stage one'], ['KS2', 'key stage two'], ['KS3', 'key stage three'],
   ['SATs', 'sats'], ['SATS', 'sats'],

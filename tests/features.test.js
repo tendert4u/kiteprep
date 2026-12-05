@@ -92,6 +92,7 @@ ok(B.bandOf(2) === 'y23' && B.bandOf(5) === 'y45' && B.bandOf(6) === 'y6', 'year
   ok(forSpeech('Ready for the 11+ and KS2 SATs?') === 'Ready for the eleven plus and key stage two sats?', 'voice: 11+, KS2 and SATs are said properly');
   ok(forSpeech('It is 5 km and 30cm, not 2½.') === 'It is 5 kilometres and 30 centimetres, not 2 and a half.', 'voice: units and fractions after numbers are said in full');
   ok(forSpeech('The cm is small. This 11+ guide') === 'The cm is small. This eleven plus guide' && forSpeech('ISLAND and THIS') === 'ISLAND and this', 'voice: only whole words and units after a number change');
+  ok(forSpeech("Hi, I'm Aisha! Aisha's tip") === "Hi, I'm Ayeesha! Ayeesha's tip", 'voice: Aisha\'s name is said properly');
   ok(SAY_AS.every(([w, s]) => typeof w === 'string' && w && typeof s === 'string' && s), 'voice: every pronunciation fix has a written form and a spoken form');
 }
 console.log(`\n${passed} feature checks passed`);
