@@ -95,7 +95,7 @@ export const overLimit = (c, now = Date.now()) => studiedOn(c, now) >= STUDY_LIM
 export const REST_MESSAGE = 'Concentration naturally drops after a long time spent learning, and rest helps new learning sink in. Take a proper break now: move about, have a drink and a snack, or get some fresh air, then come back another time.';
 
 /* ---------- calendar ---------- */
-const EV = { term: '🏫', holiday: '🌴', closure: '🚪', event: '⭐', key: '📌', mock: '📝', homework: '📒', change: '🕒' };
+const EV = { term: '🏫', holiday: '🌴', closure: '🚪', event: '⭐', key: '📌', mock: '📝', test: '📋', homework: '📒', change: '🕒' };
 /** Events on each day (key 'YYYY-MM-DD' → list) between two dates, from the term dates, the family's own dates, key 11+ and SATs dates, mocks and homework. */
 export function eventsBetween(c, from, to) {
   const s = scheduleOf(c); const a = ymd(from), b = ymd(to); const out = {}; const add = (k, e) => { if (k >= a && k <= b) (out[k] ||= []).push(e); };
@@ -103,7 +103,7 @@ export function eventsBetween(c, from, to) {
   for (const x of s.closures) add(x.date, { kind: 'closure', icon: EV.closure, title: x.end ? `${x.title || 'Days off'} (to ${parseDay(x.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})` : x.title || 'Day off' });
   for (const x of s.events) add(x.date, { kind: 'event', icon: EV.event, title: x.title, id: x.id });
   for (const e of keyDates(c, Date.now())) add(ymd(e.date), { kind: 'key', icon: EV.key, title: e.title + (e.confirmed ? '' : ' (usual date)') });
-  for (const w of c.plan?.weeks || []) for (const ses of w.sessions) if (ses.items.some(i => i.kind === 'mock')) add(ses.date, { kind: 'mock', icon: EV.mock, title: 'Mock test in the plan' });
+  for (const w of c.plan?.weeks || []) for (const ses of w.sessions) { if (ses.items.some(i => i.kind === 'mock')) add(ses.date, { kind: 'mock', icon: EV.mock, title: w.phase === 'exam' || w.phase === 'final' ? 'Mock exam' : 'Monthly mock exam' }); if (ses.items.some(i => i.kind === 'weekly')) add(ses.date, { kind: 'test', icon: EV.test, title: 'Weekly test' }); }
   for (const h of c.homework || []) if (h.status !== 'done' && h.due) add(ymd(h.due), { kind: 'homework', icon: EV.homework, title: `Homework due: ${h.title || 'homework'}` });
   for (const [k, o] of Object.entries(s.overrides)) add(k, { kind: 'change', icon: EV.change, title: o.off ? 'No study (changed)' : `Study time changed to ${fmtTime(o.start)}` });
   return out;

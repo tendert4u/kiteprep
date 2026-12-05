@@ -15,6 +15,7 @@ import * as X from './explain.js';
 import * as H from './houses.js';
 import { ks2Card, ks2Year, mountKs2Reports } from './ks2.js';
 import * as SCH from './schedule.js';
+import * as PT from './progress-tests.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const avatar = c => { const bg = st.SHOP.find(s => s.id === c.equipped.bg); const hat = st.SHOP.find(s => s.id === c.equipped.hat); return `<span class="kav" style="background:${bg ? bg.css : ''}">${c.avatar}${hat ? `<span class="khat">${hat.emoji}</span>` : ''}</span>`; };
@@ -27,7 +28,7 @@ export function kidNav(active) {
 }
 const L_LVL = (c, id) => { const mn = st.L.minLevel(c, id), E = st.L.expectedLevel(c); return `<span class="chip ${mn < E ? 'c-warn' : 'c-new'}"${tip(mn < E ? `<b>Catching up</b><br>The check-up placed this topic below the Year ${c.year} standard, so questions start at ${st.L.levelName(mn)}. It steps up to the ${st.L.levelName(E)} once answers there are reliable (70%+ of the last 6).` : `<b>${st.L.levelName(E)} and above</b><br>Questions start at your year's standard and get harder as you answer well.`)}>${mn < E ? '⬆ Catching up: ' + st.L.LEVELS[mn].short : '🎒 ' + st.L.LEVELS[E].short + ' level+'}</span>`; };
 const stageChip = s => `<span class="chip stagechip ${s.chip}">${s.kid}</span>`;
-const KIDKIND = { trialrev: 'Revision', trialtest: 'Readiness test', learn: 'Learn', practice: 'Practise', check: 'Mastery check', review: 'Review', timed: 'Timed practice', mock: 'Mock exam', writing: 'Writing', fix: 'Fix a mix-up', stretch: 'Stretch' };
+const KIDKIND = { trialrev: 'Revision', trialtest: 'Readiness test', learn: 'Learn', practice: 'Practise', check: 'Mastery check', review: 'Review', timed: 'Timed practice', mock: 'Mock exam', weekly: 'Weekly test', writing: 'Writing', fix: 'Fix a mix-up', stretch: 'Stretch' };
 
 /* Daily timetable: today's sessions from the study plan (or the learning path when there is no plan). Stable for the day. */
 export function timetable(c) {
@@ -52,7 +53,7 @@ export function kidHome(root, c) {
   const rows = [{ id: 'reg', label: 'Registration', sub: `Streak: ${c.streak} day${c.streak === 1 ? '' : 's'} 🔥`, icon: '✅' }];
   tt.periods.forEach((p, i) => {
     const t = p.topic ? TOPICS[p.topic] : null;
-    rows.push({ id: p.id, label: t ? `${KIDKIND[p.kind] || 'Lesson'}: ${SUBJECTS[t.subject].name}` : KIDKIND[p.kind], sub: t ? t.title + (p.sub && subName(p.topic, p.sub) ? ' · ' + subName(p.topic, p.sub) : '') : p.kind === 'trialrev' ? 'Go over what you learned on day 1 and 2 (15 min)' : p.kind === 'trialtest' ? `${T.TEST_MINUTES} minutes, all your subjects: show what you can do!` : p.kind === 'mock' ? 'A timed mock in your exam\'s format' : 'Timed writing task', icon: t ? SUBJECTS[t.subject].icon : p.kind === 'trialrev' ? '🔁' : p.kind === 'trialtest' ? '🎯' : p.kind === 'mock' ? '📝' : '✍️', period: p, subject: t?.subject, act: true });
+    rows.push({ id: p.id, label: t ? `${KIDKIND[p.kind] || 'Lesson'}: ${SUBJECTS[t.subject].name}` : KIDKIND[p.kind], sub: t ? t.title + (p.sub && subName(p.topic, p.sub) ? ' · ' + subName(p.topic, p.sub) : '') : p.kind === 'trialrev' ? 'Go over what you learned on day 1 and 2 (15 min)' : p.kind === 'trialtest' ? `${T.TEST_MINUTES} minutes, all your subjects: show what you can do!` : p.kind === 'mock' ? 'This month\'s mock exam: a timed paper in your exam\'s format (about 45 min)' : p.kind === 'weekly' ? `${PT.WEEKLY.questions} questions in ${PT.WEEKLY.minutes} minutes: this week\'s topics, your gaps and your strengths` : 'Timed writing task', icon: t ? SUBJECTS[t.subject].icon : p.kind === 'trialrev' ? '🔁' : p.kind === 'trialtest' ? '🎯' : p.kind === 'mock' ? '📝' : p.kind === 'weekly' ? '📋' : '✍️', period: p, subject: t?.subject, act: true });
   });
   const lessonMins = tt.periods.reduce((a, p) => a + (p.mins || 15), 0);
   const trialDay3 = tt.tday === 3 && tt.periods.some(p => p.kind === 'trialtest');
@@ -166,6 +167,7 @@ export function startActivity(root, c, a, after) {
   if (!a) return;
   if (a.kind === 'diagnostic') return go('#/kid/diagnostic');
   if (a.kind === 'mock') return go('#/kid/mocks');
+  if (a.kind === 'weekly') return weeklyTest(root, c, after);
   if (a.kind === 'writing') return go('#/kid/writing');
   if (a.kind === 'trialrev' || a.kind === 'trialtest') return trialActivity(root, c, a.kind, after);
   if (a.kind === 'revision') {
@@ -335,6 +337,27 @@ function bindRows(root, c, ctx = {}) {
   root.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.closest('button,a')) return; const row = e.target.closest('[data-rowhw],[data-rowrec],[data-rowtt]'); if (row) { e.preventDefault(); act(row); } });
 }
 
+/** This week's progress test: 20 questions, 20 minutes, no hints. Results go to the parent and shape next week's plan. */
+function weeklyTest(root, c, after) {
+  const known = Object.keys(c.model?.topics || {}).filter(id => TOPICS[id] && c.model.topics[id].n); const p = id => c.model.topics[id].p;
+  const gaps = [...PT.lastWeak(c), ...known.filter(id => st.L.stage(c, id).key === 'gap').sort((a, b) => p(a) - p(b))];
+  const strong = known.filter(id => st.L.stage(c, id).key === 'mastered').sort((a, b) => p(b) - p(a));
+  const plan = PT.weeklyTopics(c, { gaps, strong });
+  if (!plan.length) return toast('Do a few lessons first: the weekly test checks what you\'ve been learning.', 'bad');
+  const back = () => go('#/kid');
+  return runSession(root, { child: c, mode: 'weeklytest', title: 'Weekly test', items: plan.map(({ topic, n }) => ({ topic, n })), shuffle: true, limitSec: PT.WEEKLY.minutes * 60, onExit: back,
+    onFinish: res => {
+      const rec = PT.recordTest(c, res, 'weekly'); const sum = PT.testSummary(rec); const prev = (c.tests || []).filter(x => x.kind === 'weekly').at(-2);
+      after && after(res); st.earn(c, 30, 'Weekly test finished'); st.refreshPlan(c, true); st.persist();
+      const name = id => esc(TOPICS[id]?.title || id);
+      renderResults(root, res, { child: c, onBack: back, title: `Weekly test done: ${rec.pct}%! +30 coins`, extra: `
+        ${prev ? `<p>${rec.pct > prev.pct ? `📈 Up from <b>${prev.pct}%</b> last time. Brilliant!` : rec.pct === prev.pct ? `The same as last time (${prev.pct}%).` : `Last time: ${prev.pct}%. Every test shows us what to practise next.`}</p>` : ''}
+        ${sum.weak.length ? `<p><b>🔧 Next week, extra practice on:</b> ${sum.weak.map(x => `${name(x.id)} (${x.k}/${x.n})`).join(', ')}</p>` : '<p>✅ No weak spots in this test.</p>'}
+        ${sum.strong.length ? `<p><b>💪 Strong:</b> ${sum.strong.map(x => name(x.id)).join(', ')}. We\'ll keep them sharp with short reviews.</p>` : ''}
+        <p class="muted sm">Your plan for next week has been updated using these results. Your grown-up can see them too.</p>` });
+    } });
+}
+
 export function kidMocks(root, c, examId) {
   const ids = c.exams.length ? c.exams : ['universal'];
   if (examId) {
@@ -343,6 +366,7 @@ export function kidMocks(root, c, examId) {
     const sections = ex.mock.map(sec => { const tps = SYLLABUS[sec.subject].filter(t => !t.writing && (!sec.topics || sec.topics.includes(t.id))); return { title: sec.title || SUBJECTS[sec.subject].name, seconds: sec.mins * 60, items: Array.from({ length: sec.n }, () => ({ topic: tps[R(0, tps.length - 1)].id, n: 1 })) }; });
     return runPaper(root, { child: c, title: `${ex.name} mock`, sections, onExit: () => go('#/kid/mocks'),
       onFinish: res => { const { rec, cert } = st.saveMock(c, { exam: examId, examName: ex.name, correct: res.correct, total: res.total, seconds: res.seconds });
+        PT.recordTest(c, res, 'mock'); const mp = c.today?.periods?.find(p => p.kind === 'mock'); if (mp) markPeriod(c, mp.id); st.refreshPlan(c, true); st.persist();
         renderResults(root, res, { child: c, onBack: () => go('#/kid/mocks'), extra: `<div class="mockscore"><div><b>${rec.std}</b><small>${rec.scale === 'sats' ? `Estimated scaled score${rec.std >= 100 ? ' · expected standard ✓' : ''}` : 'Estimated standardised score'}</small></div>${rec.liveCohort ? `<div><b>${rec.cohortPct}<sup>th</sup></b><small>Percentile vs Year ${c.year} ${esc(ex.name)} pupils</small></div>` : `<div><b>${rec.pct}%</b><small>Questions correct</small></div>`}</div><p class="muted sm">${rec.liveCohort ? 'Standardised scores are estimates based on KitePrep pupils\' results on this mock.' : 'Not enough KitePrep pupils have sat this mock yet to compare fairly, so there is no percentile. Until there are, the estimated score assumes a typical average: treat it as a rough guide.'} Each exam sets its own pass mark.</p>` });
         if (cert) setTimeout(() => showCert(cert), 700); else toast('Keep practising — score 50% or more on a mock to earn a certificate.'); } });
   }

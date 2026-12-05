@@ -55,7 +55,7 @@ L.snapshot(c); const r = L.readinessModel(c); ok(r.readiness > 0 && r.predictedS
 c.model.history = [{ d: L.dayKey(Date.now() - 20 * 864e5), r: 10 }, { d: L.dayKey(Date.now() - 10 * 864e5), r: 20 }, { d: L.dayKey(), r: 30 }];
 const r2 = L.readinessModel(c); ok(r2.slopePerWeek > 6 && r2.projected > 30, `trajectory projected (+${r2.slopePerWeek}/week → ${r2.projected}% by exam)`);
 const plan = L.buildPlan(c); ok(plan.weeks.length === 10 && plan.phases[0].key === 'foundation' && plan.phases.at(-1).key === 'final', 'plan has 10 weeks: foundations → final revision');
-const sessions = plan.weeks.flatMap(w => w.sessions); ok(sessions.every(s => [1, 2, 3, 4, 5].includes(new Date(s.date).getDay())), 'sessions only on chosen weekdays');
+const sessions = plan.weeks.flatMap(w => w.sessions); ok(sessions.every(s => [1, 2, 3, 4, 5].includes(new Date(s.date).getDay()) || (s.items.length === 1 && s.items[0].kind === 'mock')), 'lessons only on chosen weekdays (the monthly mock can be on a weekend)');
 ok(sessions.some(s => s.items.some(i => i.kind === 'mock')), 'mocks scheduled');
 ok(plan.weeks[0].sessions.flatMap(s => s.items).some(i => i.topic && L.stage(c, i.topic).key === 'gap'), 'first week targets gaps');
 const fi = plan.weeks.flatMap(w => w.sessions.flatMap(s => s.items)).filter(i => i.topic).map(i => i.topic);

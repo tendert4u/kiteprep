@@ -38,7 +38,8 @@ const MODES = {
   review: { marking: true, hints: 'offer', conf: false, adapt: 'full' },
   check: { marking: false, hints: false, conf: true, adapt: 'none', startLevel: 2 },
   mock: { marking: false, hints: false, conf: false, adapt: 'none', exam: true },
-  trialtest: { marking: false, hints: false, conf: true, adapt: 'none', exam: true, recordAs: 'trialtest' }
+  trialtest: { marking: false, hints: false, conf: true, adapt: 'none', exam: true, recordAs: 'trialtest' },
+  weeklytest: { marking: false, hints: false, conf: true, adapt: 'none', exam: true, recordAs: 'weeklytest' }
 };
 
 /** Progressive hints that never give the answer away. */

@@ -9,7 +9,8 @@
 import { TOPICS, SYLLABUS } from './data/syllabus.js';
 import { SUBTOPICS, PREREQS, subName } from './data/skills.js';
 import { profileFor } from './data/exams.js';
-import { studyOff } from './schedule.js';
+import { studyOff, dayInfo } from './schedule.js';
+import { lastWeak, mockThisMonth, WEEKLY } from './progress-tests.js';
 
 const DAY = 864e5;
 const BKT = { init: 0.15, learn: 0.12 };
@@ -330,25 +331,42 @@ export function buildPlan(c, settings = {}) {
   const finalWeeks = weeks >= 4 ? 1 : 0; const examWeeks = weeks >= 3 ? Math.min(12, Math.round(weeks * 0.25)) : 0; const bEnd = weeks - finalWeeks - examWeeks; const fEnd = weeks >= 6 ? Math.round(bEnd * 0.45) : 0;
   const phaseOf = w => w >= weeks - finalWeeks ? 'final' : w < fEnd ? 'foundation' : w < bEnd ? 'build' : 'exam';
   // topic demand: exam weight × distance from mastery; foundation order respects prerequisites
-  const maxW = Math.max(...Object.values(pr.weights));
+  const maxW = Math.max(...Object.values(pr.weights)); const testWeak = lastWeak(c);
   const demand = examTopics(c).map(t => { const p = c.model?.topics?.[t.id]?.n ? c.model.topics[t.id].p : (c.progress?.[t.id]?.done ? 0.85 : 0.15); const st = stage(c, t.id).key;
-    const below = belowExpected(c, t.id); const sessions = st === 'mastered' ? 0 : Math.max(1, Math.ceil((0.88 - p) / 0.11)) + (below ? 2 : 0); return { id: t.id, below, subject: t.subject, p, st, sessions, w: (pr.weights[t.subject] || 25) / maxW, order: t.order }; });
+    const below = belowExpected(c, t.id); const weak = testWeak.has(t.id); const sessions = (st === 'mastered' && !weak) ? 0 : Math.max(1, Math.ceil((0.88 - p) / 0.11)) + (below ? 2 : 0) + (weak ? 1 : 0); return { id: t.id, below, weak, subject: t.subject, p, st, sessions, w: (pr.weights[t.subject] || 25) / maxW, order: t.order }; });
   const depth = id => (PREREQS[id] || []).reduce((d, x) => Math.max(d, 1 + depth(x)), 0);
   const rank = st => st === 'gap' ? 0 : st === 'new' ? 1 : 2;
-  const queue = demand.filter(d => d.sessions > 0).sort((a, b) => (b.below - a.below) || rank(a.st) - rank(b.st) || depth(a.id) - depth(b.id) || (b.w * (1 - b.p)) - (a.w * (1 - a.p)));
-  const remaining = new Map(queue.map(d => [d.id, d.sessions])); const mastered = demand.filter(d => d.st === 'mastered').map(d => d.id);
+  const queue = demand.filter(d => d.sessions > 0).sort((a, b) => (b.below - a.below) || (b.weak - a.weak) || rank(a.st) - rank(b.st) || depth(a.id) - depth(b.id) || (b.w * (1 - b.p)) - (a.w * (1 - a.p)));
+  const remaining = new Map(queue.map(d => [d.id, d.sessions])); const mastered = demand.filter(d => d.st === 'mastered' && !d.weak).map(d => d.id);
   const weeksOut = []; let reviewIdx = 0; let yesterday = new Set(); const writing = pr.writing;
+  const allDates = Array.from({ length: weeks }, (_, w) => { const start = new Date(now.getTime() + w * 7 * DAY); return [0, 1, 2, 3, 4, 5, 6].map(d => new Date(start.getTime() + d * DAY)).filter(date => date < exam && days.includes(date.getDay()) && !studyOff(c, date)); }); // days the parent marked as no study are skipped
+  // Monthly mock: one a calendar month in the foundation and build phases, on the first weekend or holiday study day (more
+  // time, less tired), else the month's last study day. Skipped this month if one is already done. Weekly in the exam phase.
+  const mockDays = new Set(); const byMonth = new Map();
+  allDates.forEach((ds, w) => { if (phaseOf(w) === 'foundation' || phaseOf(w) === 'build') for (const d of ds) { const k = `${d.getFullYear()}-${d.getMonth()}`; if (!byMonth.has(k)) byMonth.set(k, []); byMonth.get(k).push(d); } });
+  for (const [k, ds] of byMonth) {
+    if (k === `${now.getFullYear()}-${now.getMonth()}` && mockThisMonth(c, now)) continue;
+    // the month's first weekend day (even if it isn't a usual study day), unless it's marked "no study"; else a flexible study day; else the last one
+    const [y, m] = k.split('-').map(Number); let wkend = null;
+    for (let d = new Date(y, m, 1); d.getMonth() === m && !wkend; d = new Date(d.getTime() + DAY)) if ((d.getDay() === 6 || d.getDay() === 0) && d.getTime() > now.getTime() && d < exam && !studyOff(c, d)) wkend = d;
+    const w = wkend ? Math.floor((wkend - now) / (7 * DAY)) : -1;
+    if (wkend && (phaseOf(w) === 'foundation' || phaseOf(w) === 'build')) { if (!allDates[w].some(d => dayKey(d) === dayKey(wkend))) { allDates[w].push(wkend); allDates[w].sort((a, b) => a - b); } mockDays.add(dayKey(wkend)); continue; }
+    const fl = ds.find(d => d.getTime() >= now.getTime() + DAY && dayInfo(c, d).flexible); const d = fl || ds.at(-1); if (d && d.getTime() > now.getTime()) mockDays.add(dayKey(d));
+  }
+  allDates.forEach((ds, w) => { if (phaseOf(w) === 'exam' && ds.length) mockDays.add(dayKey(ds.at(-1))); if (phaseOf(w) === 'final' && w === weeks - 1 && weeks > 1 && ds.length) mockDays.add(dayKey(ds[0])); });
   for (let w = 0; w < weeks; w++) {
     const start = new Date(now.getTime() + w * 7 * DAY); const phase = phaseOf(w); const sessions = []; const focus = new Set();
-    const mockWeek = phase === 'exam' || (phase === 'build' && (w - fEnd) % 3 === 2) || (phase === 'final' && w === weeks - 1 && weeks > 1);
-    const wkDates = [0, 1, 2, 3, 4, 5, 6].map(d => new Date(start.getTime() + d * DAY)).filter(date => date < exam && days.includes(date.getDay()) && !studyOff(c, date)); // days the parent marked as no study are skipped
+    const wkDates = allDates[w]; const mockWeek = wkDates.some(d => mockDays.has(dayKey(d)));
+    // Weekly test on the week's last study day (not in the final week, and only after 2+ study days)
+    const testDay = phase !== 'final' && !mockWeek && wkDates.length >= 2 ? dayKey(wkDates.at(-1)) : null; // in a mock week the mock is that week's test
     wkDates.forEach((date, i) => {
-      const last = i === wkDates.length - 1; const items = [];
-      if (mockWeek && last && phase !== 'final') items.push({ kind: 'mock', mins: Math.min(45, s.minsPerDay + 15) });
+      const items = []; const key = dayKey(date);
+      if (mockDays.has(key) && phase !== 'final') items.push({ kind: 'mock', mins: 45 });
       else if (phase === 'final') { const pool = mastered.concat([...remaining.keys()]); const r = pool[reviewIdx++ % Math.max(1, pool.length)]; if (r) items.push({ kind: 'review', topic: r, mins: 10 }); if (mockWeek && i === 0) items.push({ kind: 'mock', mins: 40 }); }
       else {
+        if (key === testDay) items.push({ kind: 'weekly', week: w + 1, mins: WEEKLY.minutes });
         // interleave subjects: pick the next topic from a different subject than the previous item
-        while (items.length < perDay) {
+        while (items.filter(x => x.topic).length < (key === testDay ? perDay - 1 : perDay)) {
           const prevSub = items.length && items[items.length - 1].topic ? TOPICS[items[items.length - 1].topic].subject : null;
           // vary topics day to day (spacing) and subjects within a day (interleaving); only look at the first few in priority order
           const open = [...remaining.entries()].filter(([, k]) => k > 0).slice(0, 4);
@@ -367,7 +385,7 @@ export function buildPlan(c, settings = {}) {
       if (items.some(x => x.topic) && !items.some(x => x.kind === 'mock')) items.push({ kind: 'revision', mins: 15 }); // reinforce what was learned today
       sessions.push({ date: dayKey(date), items });
     });
-    weeksOut.push({ n: w + 1, start: dayKey(start), phase, focus: [...focus], mock: mockWeek, sessions });
+    weeksOut.push({ n: w + 1, start: dayKey(start), phase, focus: [...focus], mock: mockWeek, test: !!testDay, sessions });
   }
   const left = [...remaining.values()].reduce((a, b) => a + b, 0);
   const E = expectedLevel(c); const catchUp = demand.filter(d => d.below).map(d => d.id);
