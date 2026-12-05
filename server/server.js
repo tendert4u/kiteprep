@@ -18,7 +18,7 @@ import { createApp, handlerMonthly, handlerLifecycle } from './app.js';
 import { backupNow, pruneBackups, backedUpToday } from './backup.js';
 
 const D = openDb();
-const server = http.createServer(createApp(D));
+const server = http.createServer(createApp(D, { backups: true }));
 const PORT = process.env.PORT || 8080;
 server.listen(PORT, () => console.log(`KitePrep running at http://localhost:${PORT}  · database ${process.env.DATABASE_FILE || 'data/studywise.db'} · payments ${process.env.STRIPE_SECRET_KEY ? (process.env.STRIPE_SECRET_KEY.startsWith('sk_live') ? 'LIVE' : 'Stripe') : 'not configured'}${process.env.STRIPE_WEBHOOK_SECRET ? ' + webhooks' : ''}`));
 // Monthly reports: check every hour; each child's report is built and emailed once per month.

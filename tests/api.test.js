@@ -261,6 +261,16 @@ r = await A('GET', '/api/admin/overview');
 ok(r.status === 200 && r.body.kpis.families >= 2 && r.body.funnel[0].label === 'Signed up' && r.body.recent.some(f => f.email === 'cara@example.com') && Array.isArray(r.body.levels), 'admin dashboard: KPIs, funnel, readiness levels, recent families');
 ok((await A('GET', '/api/me')).body.user.admin === true, 'admin flag on /api/me');
 r = await A('GET', '/api/admin/emails'); ok(r.body.emails.some(e => e.kind === 'welcome'), 'admin email log');
+ok(welcome.body.html.includes('Your login details') && welcome.body.html.includes('cara@example.com') && /#\/forgot/.test(welcome.body.html) && !welcome.body.html.includes('correct-horse'), 'welcome email: login details and forgotten-password link, never the password');
+ok((await B('GET', '/api/admin/all')).status === 403 && (await B('GET', '/api/admin/family/x')).status === 403, 'non-admins cannot see members or platform health');
+r = await A('GET', '/api/admin/all');
+ok(r.status === 200 && r.body.list.some(x => x.email === 'cara@example.com') && !r.body.list.some(x => x.email === 'ann@example.com') && r.body.trends.weeks.length === 12 && Array.isArray(r.body.flags) && r.body.health.integrations && typeof r.body.health.requests.n === 'number', 'admin: members (admins left out), trends, health and attention list');
+const caraId = r.body.list.find(x => x.email === 'cara@example.com').id;
+r = await A('GET', '/api/admin/family/' + caraId); ok(r.status === 200 && r.body.children.some(k => k.name === 'Cleo') && r.body.emails.some(e => e.kind === 'welcome'), 'admin: one family in full, with children and emails sent');
+mails.length = 0; r = await A('POST', '/api/admin/family/' + caraId + '/reset-link', {}); ok(r.body.sent === true && mails.some(m => m.body.to[0] === 'cara@example.com' && /Reset your KitePrep password/.test(m.body.subject)), 'admin can send a family a password reset link');
+D.q("UPDATE families SET plan_status = 'trial' WHERE id = ?").run(caraId); const before = D.q('SELECT trial_ends FROM families WHERE id = ?').get(caraId).trial_ends;
+r = await A('POST', '/api/admin/family/' + caraId + '/extend-trial', { days: 3 }); ok(r.status === 200 && r.body.trialEnds >= Math.max(before, Date.now()) + 3 * 864e5 - 5000, 'admin can extend a free trial');
+ok((await A('POST', '/api/admin/family/' + caraId + '/extend-trial', { days: 40 })).status === 400, 'trial extensions are limited to 14 days');
 // key-date reminder emails (deadline 3 weeks before), once only, stop when ticked off
 { const KD = await import('../assets/js/dates.js'); D.q("UPDATE families SET plan_status = 'active' WHERE id = (SELECT family_id FROM users WHERE email = 'ann@example.com')").run();
   const doc = JSON.parse(D.q("SELECT doc FROM children WHERE id = 'c_maya123'").get().doc); const ev = KD.keyDates(doc).find(e => e.kind === 'deadline' && e.days > 25);

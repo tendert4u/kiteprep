@@ -131,7 +131,7 @@ async function route() {
   if (a === 'parent' && b === 'calendar') return calendarPage(m, c || null, parentNav('calendar'));
   if (a === 'parent' && b === 'guides') return guidesPage(m, c, parentNav('guides'));
   if (a === 'parent' && b === 'account') return accountPage(m);
-  if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m); }
+  if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m, b || '', c || null); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');
   await Promise.all(st.kids().map(k => st.loadCohort(k)));
   if (location.hash.replace(/\?.*/, '') !== '#/parent') return;

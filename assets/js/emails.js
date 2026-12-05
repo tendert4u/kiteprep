@@ -18,7 +18,20 @@ const shell = (eyebrow, title, body) => `<div style="font-family:Nunito,Segoe UI
 export const withFooter = html => html + footer();
 
 /* ---------- welcome ---------- */
-export function welcomeEmail({ parentName, trialEnds, appUrl = '', verifyUrl = '' }) {
+/** The sign-in details box for the welcome email. Never contains the password. */
+export function loginBox({ email = '', loginUrl = '', forgotUrl = '' }) {
+  const row = (k, v) => `<tr><td style="padding:4px 12px 4px 0;font-size:14px;color:${C.muted};white-space:nowrap;vertical-align:top">${k}</td><td style="padding:4px 0;font-size:14px">${v}</td></tr>`;
+  return `<div style="background:${C.soft};border:1px solid ${C.line};border-radius:12px;padding:14px 16px;margin:18px 0">
+    <div style="font-size:16px;font-weight:800;margin-bottom:6px">🔑 Your login details: keep this email</div>
+    <table role="presentation" style="border-collapse:collapse">
+      ${row('Sign in at', loginUrl ? `<a href="${esc(loginUrl)}" style="color:${C.brand};font-weight:700">${esc(loginUrl.replace(/^https?:\/\//, '').replace(/#.*$/, ''))}</a>` : 'the KitePrep website')}
+      ${email ? row('Your email', `<b>${esc(email)}</b>`) : ''}
+      ${row('Your password', 'The one you chose when you signed up. For your security we never send passwords by email.')}
+      ${row('Forgotten it?', forgotUrl ? `<a href="${esc(forgotUrl)}" style="color:${C.brand};font-weight:700">Reset your password here</a>: we\'ll email you a link that works for 1 hour.` : 'Choose “Forgotten your password?” on the sign-in page.')}
+      ${row('Children', 'Children don\'t need a password. They open their school from your account and enter the 4-digit PIN you set for them. You can change a PIN at any time in your parent area.')}
+    </table></div>`;
+}
+export function welcomeEmail({ parentName, trialEnds, appUrl = '', verifyUrl = '', email = '', loginUrl = '', forgotUrl = '' }) {
   const first = esc(String(parentName || '').split(' ')[0] || 'there');
   const rows = [1, 2, 3].map(d => `<tr><td style="padding:8px 10px 8px 0;vertical-align:top;font-weight:800;color:${C.brand};white-space:nowrap">Day ${d}</td><td style="padding:8px 0;font-size:14px"><b>${esc(DAY_PLAN[d].title.split(': ')[1])}</b><br><span style="color:${C.muted}">${esc(DAY_PLAN[d].parent)}</span></td></tr>`).join('');
   const html = shell('Welcome to KitePrep', `Welcome, ${first}! 👋`, `
@@ -33,8 +46,9 @@ export function welcomeEmail({ parentName, trialEnds, appUrl = '', verifyUrl = '
     <h2 style="font-size:17px;margin:20px 0 6px">What you'll receive</h2>
     <ul style="font-size:15px;line-height:1.6;padding-left:20px;margin:6px 0"><li>This evening: <b>how your child got on</b>, with their check-up results and the first gaps we find.</li><li>After the day-3 test: the <b>readiness report</b>, with their level, the effort needed and a plan to the exam.</li><li>Every month: a progress report.</li></ul>
     ${btn(appUrl, 'Add your child')}
+    ${loginBox({ email, loginUrl, forgotUrl })}
     ${p(`Any questions? Just reply to this email.`)}<p style="font-size:15px;margin:8px 0">The KitePrep team</p>`);
-  return { subject: 'Welcome to KitePrep: your 3-day free trial has started', html: withFooter(html), text: `Welcome to KitePrep, ${parentName}! Your ${TRIAL_DAYS}-day free trial runs until ${fmt(trialEnds - 1)}. Add your child, set a PIN, and let them start the check-up with Pip.${appUrl ? `\n\n${appUrl}` : ''}` };
+  return { subject: 'Welcome to KitePrep: your 3-day free trial has started', html: withFooter(html), text: `Welcome to KitePrep, ${parentName}! Your ${TRIAL_DAYS}-day free trial runs until ${fmt(trialEnds - 1)}. Add your child, set a PIN, and let them start the check-up with Pip.${appUrl ? `\n\n${appUrl}` : ''}\n\nYOUR LOGIN DETAILS (keep this email)\nSign in at: ${loginUrl || 'the KitePrep website'}\nYour email: ${email}\nYour password: the one you chose (we never send passwords by email).\nForgotten it? ${forgotUrl || 'Choose "Forgotten your password?" on the sign-in page.'}\nChildren sign in from your account with their 4-digit PIN.` };
 }
 
 /* ---------- key-date reminders ---------- */
@@ -53,16 +67,18 @@ export function adminSignupEmail({ parentName, email, at, totalFamilies }) {
   const html = shell('KitePrep admin', 'New sign-up 🎉', `${p(`<b>${esc(parentName)}</b> (${esc(email)}) started a free trial at ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`)}${p(`That's family number <b>${totalFamilies}</b>.`)}`);
   return { subject: `New KitePrep sign-up: ${parentName}`, html, text: `${parentName} (${email}) started a free trial. Family number ${totalFamilies}.` };
 }
-export function adminDailyEmail(m, { appUrl = '' } = {}) {
+export function adminDailyEmail(m, { appUrl = '', flags = [] } = {}) {
+  const need = flags.filter(x => x.level !== 'info'); const ico = { urgent: '🔴', warn: '🟠' };
   const k = m.kpis; const cell = (v, l) => `<td style="padding:5px;width:25%"><div style="background:${C.soft};border-radius:12px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:800">${v}</div><div style="font-size:12px;color:${C.muted};font-weight:700">${l}</div></div></td>`;
   const html = shell('KitePrep admin · daily summary', new Date(m.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), `
+    ${need.length ? `<div style="border:1px solid #F1C40F;background:#FFF8E1;border-radius:12px;padding:10px 14px;margin:0 0 12px"><div style="font-weight:800;font-size:16px">Needs your attention (${need.length})</div>${need.slice(0, 12).map(x => `<div style="font-size:14px;margin:6px 0">${ico[x.level]} <b>${esc(x.title)}</b><br><span style="color:${C.muted}">${esc(x.detail)}</span></div>`).join('')}${need.length > 12 ? `<div style="font-size:13px;color:${C.muted}">…and ${need.length - 12} more on the dashboard.</div>` : ''}</div>` : p('✅ Nothing urgent needs your attention today.')}
     <table role="presentation" style="width:100%;border-collapse:collapse"><tr>${cell(k.signupsToday, 'Sign-ups today')}${cell(k.trialsActive, 'In trial')}${cell(k.paying, 'Paying families')}${cell('£' + k.mrr.toFixed(0), 'Monthly revenue')}</tr>
     <tr>${cell(k.conversion == null ? '—' : k.conversion + '%', 'Trial → paid (60 days)')}${cell(k.active7, 'Pupils active (7 days)')}${cell(k.minsPerActivePupil7 + ' min', 'Per active pupil')}${cell('$' + m.ai.estCostUsd7, 'AI cost (7 days)')}</tr></table>
     <h2 style="font-size:17px;margin:18px 0 6px">Trial funnel (last 30 days)</h2><table role="presentation" style="width:100%;border-collapse:collapse">${m.funnel.map(f => `<tr><td style="padding:4px 0;font-size:14px">${esc(f.label)}</td><td style="padding:4px 0;font-size:14px;text-align:right"><b>${f.n}</b></td></tr>`).join('')}</table>
     ${m.atRisk.length ? `<h2 style="font-size:17px;margin:18px 0 6px">Families to contact</h2>${m.atRisk.slice(0, 10).map(r => p(`<b>${esc(r.family)}</b> (${esc(r.email)}): ${esc(r.why)}`)).join('')}` : ''}
     ${m.email.failed7 ? p(`⚠️ ${m.email.failed7} email${m.email.failed7 > 1 ? 's' : ''} failed this week. Check the email log on the admin dashboard.`) : ''}
     ${btn(appUrl, 'Open the admin dashboard')}`);
-  return { subject: `KitePrep today: ${k.signupsToday} sign-up${k.signupsToday === 1 ? '' : 's'}, ${k.paying} paying, £${k.mrr.toFixed(0)}/month`, html, text: `Sign-ups today ${k.signupsToday}; in trial ${k.trialsActive}; paying ${k.paying}; MRR £${k.mrr.toFixed(0)}.` };
+  return { subject: `${need.some(x => x.level === 'urgent') ? '🔴 ' : ''}KitePrep today: ${k.signupsToday} sign-up${k.signupsToday === 1 ? '' : 's'}, ${k.paying} paying, £${k.mrr.toFixed(0)}/month`, html, text: `Sign-ups today ${k.signupsToday}; in trial ${k.trialsActive}; paying ${k.paying}; MRR £${k.mrr.toFixed(0)}.` };
 }
 export const LEVEL_NAMES = Object.fromEntries(READINESS_LEVELS.map(l => [l.lvl, l.name]));
 
