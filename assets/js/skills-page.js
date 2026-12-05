@@ -8,7 +8,7 @@
 // Without a KitePrep server (the static preview) reports fall back to this browser, and the page says so.
 import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS, SATS_YEARS } from './skills.js';
 import { forSpeech } from './pronounce.js';
-import { voiceFor, pitchFor, voiceRate } from './voices.js';
+import { voiceFor, pitchFor, voiceRate, speakText, speechMs } from './voices.js';
 import { SATS_OUTCOMES, scaledLabel } from './sats-check.js';
 import { tutorSVG, CREW, CREW_ORDER } from './crew.js';
 import { esc } from './util.js';
@@ -57,10 +57,11 @@ function say(text, { cue = true } = {}) {
   const av = view.querySelectorAll('.sk-av .pip');
   if (!prefs.sound || !speech) return Promise.resolve();
   return new Promise(done => {
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(forSpeech(text)); const v = voiceFor(prefs.tutor); if (v) u.voice = v; u.lang = v?.lang || 'en-GB'; u.rate = .95 * voiceRate(); u.pitch = pitchFor(prefs.tutor, v);
+    speechSynthesis.cancel(); const v = voiceFor(prefs.tutor), spoken = forSpeech(text), rate = .95 * voiceRate();
     let fin = false; const end = () => { if (fin) return; fin = true; av.forEach(a => a.classList.remove('talking')); done(); };
-    u.onstart = () => av.forEach(a => a.classList.add('talking')); u.onend = end; u.onerror = end; setTimeout(end, 9000);
-    speechSynthesis.speak(u);
+    // A safety timer in case the browser never reports the end: long enough for the whole text, so nothing is cut short.
+    setTimeout(end, speechMs(spoken, rate) + 6000);
+    speakText(spoken, { voice: v, pitch: pitchFor(prefs.tutor, v), rate, onstart: () => av.forEach(a => a.classList.add('talking')), onend: end });
   });
 }
 function setSound(on) { prefs.sound = on; keep(); soundBtn.setAttribute('aria-pressed', on); soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'; if (!on && speech) speechSynthesis.cancel(); }
@@ -176,9 +177,10 @@ async function intro(i) {
   const begin = () => { if (started || !run) return; started = true; clearInterval(t); beginSection(); };
   btn.onclick = begin; view.querySelector('[data-end]').onclick = endCheck;
   const hold = view.querySelector('[data-hold]'); hold.onclick = () => { clearInterval(t); if (speech) speechSynthesis.cancel(); hold.hidden = true; auto.textContent = 'OK. The clock hasn’t started yet. Press “I’m ready” when everything is set: once it starts, it can’t be paused.'; };
-  const t = setInterval(() => { if (!run || hold.hidden) return clearInterval(t); left--; auto.textContent = left > 0 ? `Starting by itself in ${left}…` : ''; if (left <= 0) begin(); }, 1000);
-  run.timer = t; btn.focus();
+  const t = setInterval(() => { if (!run || hold.hidden) return clearInterval(t); if (run.talking) return; left--; auto.textContent = left > 0 ? `Starting by itself in ${left}…` : ''; if (left <= 0) begin(); }, 1000);
+  run.timer = t; btn.focus(); run.talking = true;
   await say(`${hello}Section ${i + 1}. ${s.kid}. ${s.questions.length} questions. You have ${sayTime(s.seconds)}. ${s.note}${chNote}${i === 0 ? ' Remember, once the timer starts, it can’t be paused.' : ''}`);
+  if (run) run.talking = false;
 }
 function beginSection() {
   const s = run.A.sections[run.s]; run.endAt = Date.now() + s.seconds * 1000; run.live = true; drawSection();

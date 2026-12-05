@@ -9,6 +9,7 @@
 import { TOPICS, SYLLABUS } from './data/syllabus.js';
 import { SUBTOPICS, PREREQS, subName } from './data/skills.js';
 import { profileFor } from './data/exams.js';
+import { studyOff } from './schedule.js';
 
 const DAY = 864e5;
 const BKT = { init: 0.15, learn: 0.12 };
@@ -340,7 +341,7 @@ export function buildPlan(c, settings = {}) {
   for (let w = 0; w < weeks; w++) {
     const start = new Date(now.getTime() + w * 7 * DAY); const phase = phaseOf(w); const sessions = []; const focus = new Set();
     const mockWeek = phase === 'exam' || (phase === 'build' && (w - fEnd) % 3 === 2) || (phase === 'final' && w === weeks - 1 && weeks > 1);
-    const wkDates = [0, 1, 2, 3, 4, 5, 6].map(d => new Date(start.getTime() + d * DAY)).filter(date => date < exam && days.includes(date.getDay()));
+    const wkDates = [0, 1, 2, 3, 4, 5, 6].map(d => new Date(start.getTime() + d * DAY)).filter(date => date < exam && days.includes(date.getDay()) && !studyOff(c, date)); // days the parent marked as no study are skipped
     wkDates.forEach((date, i) => {
       const last = i === wkDates.length - 1; const items = [];
       if (mockWeek && last && phase !== 'final') items.push({ kind: 'mock', mins: Math.min(45, s.minsPerDay + 15) });

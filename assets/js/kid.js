@@ -14,6 +14,7 @@ import { subName } from './data/skills.js';
 import * as X from './explain.js';
 import * as H from './houses.js';
 import { ks2Card, ks2Year, mountKs2Reports } from './ks2.js';
+import * as SCH from './schedule.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const avatar = c => { const bg = st.SHOP.find(s => s.id === c.equipped.bg); const hat = st.SHOP.find(s => s.id === c.equipped.hat); return `<span class="kav" style="background:${bg ? bg.css : ''}">${c.avatar}${hat ? `<span class="khat">${hat.emoji}</span>` : ''}</span>`; };
@@ -38,7 +39,7 @@ export function timetable(c) {
     st.refreshPlan(c); const plan = st.L.planToday(c); let periods = [];
     if (plan && plan.items.length) periods = plan.items.filter(it => it.kind !== 'revision').slice(0, 3).map((it, i) => ({ id: 'p' + (i + 1), ...it, source: 'plan' }));
     else periods = st.L.recommend(c, 6).filter(r => r.kind !== 'diagnostic').slice(0, 3).map((r, i) => ({ id: 'p' + (i + 1), kind: r.kind, topic: r.topic, sub: r.sub, mins: r.mins, source: 'path' }));
-    c.today = { v2: true, tday, date: today, periods, rest: !!(plan && plan.rest), done: ['reg'] }; st.persist();
+    c.today = { v2: true, tday, date: today, periods, rest: !!(plan && plan.rest) || SCH.studyOff(c, new Date()), done: ['reg'] }; st.persist();
   }
   return c.today;
 }
@@ -47,7 +48,7 @@ function markPeriod(c, id) { if (c.today && !c.today.done.includes(id)) { c.toda
 export function kidHome(root, c) {
   const pr = st.profile(c); const tt = timetable(c); const ready = st.readiness(c); const h = house(c); const diag = st.L.currentDiag(c);
   const hw = c.homework.filter(x => x.status !== 'done').sort((a, b) => a.due - b.due); const recs = st.L.recommend(c, 4);
-  const times = ['8:45', '9:00', '9:30', '10:00', '10:20', '10:50'];
+  const day = SCH.dayInfo(c, new Date()); const studied = SCH.studiedOn(c);
   const rows = [{ id: 'reg', label: 'Registration', sub: `Streak: ${c.streak} day${c.streak === 1 ? '' : 's'} 🔥`, icon: '✅' }];
   tt.periods.forEach((p, i) => {
     const t = p.topic ? TOPICS[p.topic] : null;
@@ -57,7 +58,9 @@ export function kidHome(root, c) {
   const trialDay3 = tt.tday === 3 && tt.periods.some(p => p.kind === 'trialtest');
   if (!trialDay3) rows.push({ id: 'break', label: 'Break (optional)', sub: 'Only if you feel up to it: stretch, have a drink and a snack, then come back for revision.', icon: '🍎', brk: true });
   if (!trialDay3) rows.push({ id: 'rev', label: 'Revision: 15 min', sub: 'Mixed questions on what you learned today, to help it stick.', icon: '🔁', rev: true });
-  rows.forEach((r, i) => r.t = times[i] || '');
+  // Times follow the child's own schedule: after school on a school day, more flexible at weekends and in the holidays.
+  const lens = rows.map(r => r.id === 'reg' ? 5 : r.brk ? 10 : r.rev ? 15 : r.period?.mins || 15); const at = SCH.rowTimes(day.start, lens);
+  rows.forEach((r, i) => r.t = SCH.fmtTime(at[i]));
   rows.push({ id: 'hw', t: 'Home', label: 'Homework', sub: hw.length ? `${hw.length} to do: next due ${rel(hw[0].due)}` : 'All done! 🎉', icon: '📒', hw: true });
   root.innerHTML = `${kidNav('home')}
   ${greetingCard(c, tt)}
@@ -68,7 +71,7 @@ export function kidHome(root, c) {
   ${!H.askedThisWeek(c) && H.myWeek(c).pts > 0 && (c.prefs?.voiceSkip !== H.weekStart().toDateString()) ? `<section class="card voiceprompt" style="--hc:${h.color}"><div class="row-between"><b>💬 How do you feel about ${h.name} House this week?</b><span class="moods mini">${H.FEELINGS.map(([k, e, l]) => `<button class="btn sm ghost" data-mood="${k}" title="${l}" aria-label="${l}">${e}</button>`).join('')}<button class="btn sm ghost" data-voiceskip>Not now</button></span></div></section>` : ''}
   ${quickCards(c)}
   <section class="card path-card"><div class="row-between"><h2>✨ My learning path</h2><a class="link" href="#/kid/path">See everything →</a></div>${recList(recs.filter(r => r.kind !== 'diagnostic').slice(0, 3))}</section>
-  <section class="card timetable"><h2>📅 Today's timetable <small class="muted">${lessonMins} min of lessons · optional break · 15 min revision · ${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${tt.rest ? ' · rest day in your plan (bonus lessons below)' : ''}</small></h2>
+  <section class="card timetable">${dayBanner(c, day, studied, tt)}<h2>📅 Today's timetable <small class="muted">${lessonMins} min of lessons · optional break · 15 min revision · ${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${tt.rest ? ' · rest day in your plan (bonus lessons below)' : ''}</small></h2>
     <ol class="tt">${rows.map(r => { const done = tt.done.includes(r.id) || (r.hw && !hw.length); return `<li class="tt-row clickrow ${done ? 'done' : ''} ${r.subject ? 's-' + r.subject : ''}" data-rowtt="${r.id}" tabindex="0" role="button"><span class="tt-time">${r.t}</span><span class="tt-ico" aria-hidden="true">${r.icon}</span><div class="tt-b"><b>${r.label}</b><small>${esc(r.sub)}</small></div>
       ${done ? '<span class="tick yes" aria-label="Done">✓</span>' : r.act ? `<div class="tt-act">${r.period.topic ? `<button class="btn sm ghost" data-watch="${r.period.topic}">▶ Lesson</button>` : ''}<button class="btn sm primary" data-period="${r.id}">Start</button></div>` : r.hw ? `<a class="btn sm primary" href="#/kid/homework">Open</a>` : r.brk ? `<button class="btn sm ghost" data-break>Done</button>` : r.rev ? `<button class="btn sm primary" data-rev>Start</button>` : ''}</li>`; }).join('')}</ol></section>
   <div class="two">
@@ -86,6 +89,26 @@ export function kidHome(root, c) {
   $$('[data-period]', root).forEach(b => b.onclick = () => { const p = tt.periods.find(x => x.id === b.dataset.period); startActivity(root, c, { ...p, kind: p.kind === 'timed' ? 'timed' : p.kind }, () => markPeriod(c, p.id)); });
   const br = $('[data-break]', root); br && (br.onclick = () => { markPeriod(c, 'break'); kidHome(root, c); toast('🍎 Break done! Now 15 minutes of revision.'); });
   const rv = $('[data-rev]', root); rv && (rv.onclick = () => startActivity(root, c, { kind: 'revision' }, () => markPeriod(c, 'rev')));
+  const ex = $('[data-extra]', root); if (ex) ex.onclick = () => addExtra(root, c, tt);
+}
+/* The day at a glance: school day, weekend or holiday, when lessons start, extra lessons, and the 2½-hour rest reminder. */
+function dayBanner(c, day, studied, tt) {
+  const s = SCH.scheduleOf(c); const icon = day.type === 'term' ? (s.setting === 'home' ? '🏡' : '🏫') : day.type === 'weekend' ? '🛋️' : '🌴';
+  const when = day.off ? 'No lessons planned today: a day off. Bonus lessons are there if you want them.' : day.flexible ? `Flexible start: begin when you’re ready. Suggested time ${SCH.fmtTime(day.start)}.` : `Lessons start at ${SCH.fmtTime(day.start)}${s.setting === 'school' ? ', after school' : ''}.`;
+  const over = studied >= SCH.STUDY_LIMIT_MINS;
+  const canExtra = day.extraAllowed || tt.rest;
+  return `<div class="daybar t-${day.type}"><span class="daybar-i" aria-hidden="true">${icon}</span><div><b>${esc(day.label)}</b><small>${esc(when)}${studied ? ` · ${SCH.fmtMins(studied)} of learning so far today` : ''}</small></div>
+    ${canExtra ? `<button class="btn sm ghost" data-extra>➕ Extra lessons</button>` : ''}</div>
+    ${over ? `<div class="banner warn restnote"><div><b>⏸️ Time for a proper rest.</b> You’ve been learning for ${SCH.fmtMins(studied)} today. ${SCH.REST_MESSAGE}</div></div>` : ''}`;
+}
+/* Extra lessons (weekends and holidays, or any day if the parent allows it): two more lessons from the learning path. Past 2½ hours, a rest reminder comes first. */
+async function addExtra(root, c, tt) {
+  const studied = SCH.studiedOn(c);
+  if (studied >= SCH.STUDY_LIMIT_MINS && !(await ask(`You’ve already been learning for ${SCH.fmtMins(studied)} today. ${SCH.REST_MESSAGE}`, { title: '⏸️ Time for a rest?', ok: 'Add them anyway', cancel: 'I’ll rest now' }))) return;
+  const have = new Set(tt.periods.map(p => p.topic).filter(Boolean)); const n = tt.periods.length;
+  const more = st.L.recommend(c, 10).filter(r => r.kind !== 'diagnostic' && r.topic && !have.has(r.topic)).slice(0, 2).map((r, i) => ({ id: 'x' + (n + i + 1), kind: r.kind, topic: r.topic, sub: r.sub, mins: r.mins, source: 'extra' }));
+  if (!more.length) return toast('Nothing more to add right now. Great work!');
+  tt.periods.push(...more); st.persist(); toast(`➕ ${more.length} extra lesson${more.length > 1 ? 's' : ''} added`); kidHome(root, c);
 }
 /* Spoken greeting by name when a pupil opens their dashboard (once a day automatically, replay any time). */
 function greetingText(c, tt) {

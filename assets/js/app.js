@@ -16,6 +16,8 @@ import { mountWords, WORD_COINS, WORD_DAILY_COINS } from './vocab.js';
 import { mountFractions, award, COINS, DAILY_COINS } from './fractions.js';
 import { dayKey } from './learner.js';
 import { videosPage } from './videos.js';
+import { startStudyClock } from './studytime.js';
+import { calendarPage } from './calendar.js';
 import { guidesPage } from './parent-guides.js';
 
 /** Give a game's coins (already limited by capDaily) and tell the pupil; once the day's limit is used up, say so once. */
@@ -126,6 +128,7 @@ async function route() {
   if (a === 'parent' && b === 'billing') return billing(m, params);
   if (a === 'parent' && b === 'papers') return papersPage(m);
   if (a === 'parent' && b === 'videos') return videosPage(m, { nav: parentNav('videos') });
+  if (a === 'parent' && b === 'calendar') return calendarPage(m, c || null, parentNav('calendar'));
   if (a === 'parent' && b === 'guides') return guidesPage(m, c, parentNav('guides'));
   if (a === 'parent' && b === 'account') return accountPage(m);
   if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m); }
@@ -148,5 +151,6 @@ initTips();
 window.addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) st.reportError(e.message, e.error?.stack || `${e.filename}:${e.lineno}`); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && !r.offline && !r.status) st.reportError(String(r.message || r), r.stack); });
 window.addEventListener('hashchange', route);
+startStudyClock();
 st.init().then(route).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>KitePrep couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

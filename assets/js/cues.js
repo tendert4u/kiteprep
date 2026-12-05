@@ -2,6 +2,7 @@
 // "Ready? Start now!", "One minute left." and "Time's up! Pencils down." Every cue is also shown on screen,
 // so timing still works with the sound off or in a browser that can't speak. Uses the browser's own voice (Web Speech API).
 import { forSpeech } from './pronounce.js';
+import { speakText } from './voices.js';
 const KEY = 'kp-cue-sound';
 const speech = typeof speechSynthesis !== 'undefined';
 let voice = null;
@@ -13,7 +14,7 @@ export function soundOn() { try { return localStorage.getItem(KEY) !== 'off'; } 
 export function setSound(on) { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* fine */ } if (!on && speech) speechSynthesis.cancel(); }
 export function speak(text) {
   if (!speech || !soundOn()) return;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(forSpeech(text)); if (voice) u.voice = voice; u.lang = 'en-GB'; u.rate = .95; speechSynthesis.speak(u);
+  speechSynthesis.cancel(); speakText(forSpeech(text), { voice, rate: .95 });
 }
 export const CUE = { start: 'Ready? Start now!', minute: 'One minute left.', end: 'Time’s up! Pencils down.' };
 

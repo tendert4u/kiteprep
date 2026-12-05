@@ -36,3 +36,35 @@ export function pitchFor(who = 'pip', v = null) {
   if (she && MALE.test(v.name) && !FEMALE.test(v.name)) return +(base * 1.2).toFixed(2);
   return base;
 }
+
+/* ---------- speaking long text without it being cut off ---------- */
+// Some browsers (notably Chrome) stop a single long utterance after about 15 seconds, so the end of a long question or
+// instruction was lost. Text is split at sentence ends (then commas) into short pieces that are queued one after another.
+export function chunksOf(text, max = 160) {
+  const parts = String(text ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?;:])\s+(?=\S)/).filter(Boolean);
+  const small = []; // break any piece that is still too long at commas, then at spaces
+  for (const p of parts) {
+    if (p.length <= max) { small.push(p); continue; }
+    const bits = p.split(/(?<=,)\s+/).flatMap(x => x.length <= max ? [x] : x.split(/\s+/));
+    let cur = ''; for (const w of bits) { if (cur && (cur + ' ' + w).length > max) { small.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } if (cur) small.push(cur);
+  }
+  const out = []; for (const p of small) { if (out.length && (out.at(-1) + ' ' + p).length <= max) out[out.length - 1] += ' ' + p; else out.push(p); }
+  return out;
+}
+let speechGen = 0;
+/** Speak text as a queue of short pieces. onstart fires once at the start, onend once when it has all been said (or was stopped). */
+export function speakText(text, { voice = null, pitch = 1, rate = 1, lang = 'en-GB', onstart, onend } = {}) {
+  const my = ++speechGen; const parts = chunksOf(text); let i = 0, started = false, finished = false;
+  const fin = () => { if (finished) return; finished = true; onend?.(); };
+  const next = () => {
+    if (my !== speechGen || i >= parts.length) return fin();
+    const u = new SpeechSynthesisUtterance(parts[i++]); if (voice) u.voice = voice; u.pitch = pitch; u.rate = rate; u.lang = voice?.lang || lang;
+    u.onstart = () => { if (!started) { started = true; onstart?.(); } };
+    u.onend = next; u.onerror = e => (e?.error === 'interrupted' || e?.error === 'canceled') ? fin() : next();
+    speechSynthesis.speak(u);
+  };
+  next();
+  return { parts: parts.length, stop: () => { speechGen++; fin(); } };
+}
+/** A rough idea of how long text takes to say, for safety timers (about 2.3 words a second at normal speed). */
+export const speechMs = (text, rate = 1) => Math.max(2500, String(text ?? '').split(/\s+/).length / 2.3 * 1000 / (rate || 1));

@@ -1,4 +1,5 @@
 // Parent dashboard: family overview, per-child reports, cohort comparison, homework setting, rewards, billing.
+import * as SCH from './schedule.js';
 import { esc } from './util.js';
 import { SYLLABUS, TOPICS } from './data/syllabus.js';
 import { SUBJECTS, EXAMS, SCHOOLS, LEARNING_OUTCOMES } from './data/exams.js';
@@ -18,11 +19,12 @@ import { verifyBanner, bindVerifyBanner } from './account.js';
 import { PAPER_SUBJECTS, PAPER_COUNT, isFreePaper, paperUrl } from './papers.js';
 import { ks2Card, mountKs2Reports } from './ks2.js';
 
-export const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['papers', '📄', 'Practice papers'], ['videos', '🎬', 'Videos'], ['guides', '📘', 'Guides'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ['account', '⚙️', 'Account'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
+export const nav = (active) => `<nav class="kidnav parentnav" aria-label="Parent menu">${[['home', '👨‍👩‍👧', 'Family'], ['calendar', '📅', 'Calendar'], ['papers', '📄', 'Practice papers'], ['videos', '🎬', 'Videos'], ['guides', '📘', 'Guides'], ['billing', '💳', 'Plan & billing'], ['add', '➕', 'Add child'], ['account', '⚙️', 'Account'], ...(st.isAdmin() ? [['admin', '📊', 'Admin']] : [])].map(([id, ic, l]) => `<a href="#/parent/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
 
 export function parentHome(root) {
   const f = st.family(); const kids = st.kids(); const p = f.plan; const trialLeft = Math.ceil((p.trialEnds - Date.now()) / st.DAYMS);
-  root.innerHTML = `${nav('home')}${verifyBanner()}
+  const unset = kids.filter(k => !SCH.scheduleOf(k).chosen || !SCH.scheduleOf(k).terms.length && SCH.scheduleOf(k).setting === 'school');
+  root.innerHTML = `${nav('home')}${verifyBanner()}${unset.length ? `<div class="banner"><div>📅 <b>Set up ${(n => n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0])(unset.map(k => esc(k.name)))}’s school times and term dates</b> so each day’s lessons start at the right time: after school in term time, more flexibly at weekends and in the holidays.</div><a class="btn sm primary" href="#/parent/calendar/${unset[0].id}">Open the calendar</a></div>` : ''}
   ${p.status === 'trial' && f.access !== false ? `<div class="banner"><div><b>🎁 Free trial: day ${st.trialInfo().day || 1} of 3</b> (ends ${date(p.trialEnds, { weekday: 'long', day: 'numeric', month: 'short' })}). No card needed until you choose a plan.</div><a class="btn primary sm" href="#/parent/billing">Choose a plan</a></div>` : ''}
   ${thisWeek(kids)}
   ${trialCard(f, kids)}
@@ -372,6 +374,7 @@ function childForm(c) {
     <label>Other school (type its name)<input name="other" placeholder="e.g. St Olave's Grammar School"></label></fieldset>
   <fieldset><legend>Exams to prepare for</legend><div class="exampick">${Object.entries(EXAMS).map(([id, e]) => `<label class="examopt"><input type="checkbox" name="exam" value="${id}" ${ex.includes(id) ? 'checked' : ''}><span><b>${esc(e.name)}</b><small>${esc(e.board)} · ${e.subjects.map(s => SUBJECTS[s].short).join(', ')}</small></span></label>`).join('')}</div><p class="muted sm" data-exhint></p></fieldset>
   <div class="row3"><label>Child PIN (optional, 4 digits)<input name="pin" inputmode="numeric" maxlength="4" pattern="\\d{4}" value="${c ? esc(c.pin) : ''}" placeholder="Stops siblings logging in as each other"></label><label>Daily goal<select name="daily">${[30, 35, 40, 45].map(m => `<option value="${m}" ${(c ? c.dailyMins : 40) === m ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></label></div>
+  <fieldset class="setpick"><legend>Where does your child learn?</legend>${Object.entries(SCH.SETTINGS).map(([k, v]) => `<label class="setopt"><input type="radio" name="setting" value="${k}"${(c ? SCH.scheduleOf(c).setting : 'school') === k ? ' checked' : ''}><span class="seti" aria-hidden="true">${v.icon}</span><b>${v.label}</b><small>${v.blurb}</small></label>`).join('')}</fieldset>
   <p class="err" hidden></p><button class="btn primary">${c ? 'Save changes' : 'Create plan'}</button></form>`;
 }
 function bindChildForm(root, c) {
@@ -386,10 +389,10 @@ function bindChildForm(root, c) {
   dob.oninput = dsync; if (dob.value) dsync();
   f.onsubmit = e => {
     e.preventDefault(); const d = new FormData(f); const exs = [...new Set(d.getAll('exam'))]; const schools = d.getAll('school'); if (d.get('other')) schools.push(d.get('other').trim());
-    const data = { name: d.get('name'), dob: d.get('dob') || null, year: +d.get('year'), avatar: d.get('avatar'), pin: d.get('pin') || '', exams: exs.length ? exs : ['universal'], schools, dailyMins: +d.get('daily') };
+    const data = { name: d.get('name'), dob: d.get('dob') || null, year: +d.get('year'), avatar: d.get('avatar'), pin: d.get('pin') || '', exams: exs.length ? exs : ['universal'], schools, dailyMins: +d.get('daily'), schedule: { ...(c?.schedule || {}), setting: d.get('setting') === 'home' ? 'home' : 'school' } };
     if (c) { st.updateChild(c.id, data); c.today = null; c.plan = null; toast('Saved ✓'); return go('#/parent/child/' + c.id); }
     const s = st.seatInfo(); if (s.free <= 0) return siblingUpsell(data);
-    const k = st.addChild(data); st.updateChild(k.id, { dailyMins: data.dailyMins }); toast(`🎉 ${esc(k.name)}'s plan is ready`); go('#/parent/child/' + k.id);
+    const k = st.addChild(data); st.updateChild(k.id, { dailyMins: data.dailyMins, schedule: data.schedule }); toast(`🎉 ${esc(k.name)}'s plan is ready`); go('#/parent/child/' + k.id);
   };
 }
 export function addChildPage(root) { root.innerHTML = `${nav('add')}<section class="card">${childForm(null)}</section>`; bindChildForm(root, null); }
