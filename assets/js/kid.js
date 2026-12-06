@@ -16,15 +16,19 @@ import * as H from './houses.js';
 import { ks2Card, ks2Year, mountKs2Reports } from './ks2.js';
 import * as SCH from './schedule.js';
 import * as PT from './progress-tests.js';
+import { pickUpCard } from './syllabus-browser.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const avatar = c => { const bg = st.SHOP.find(s => s.id === c.equipped.bg); const hat = st.SHOP.find(s => s.id === c.equipped.hat); return `<span class="kav" style="background:${bg ? bg.css : ''}">${c.avatar}${hat ? `<span class="khat">${hat.emoji}</span>` : ''}</span>`; };
 const house = c => st.HOUSES.find(h => h.id === c.house);
 const mins = s => Math.max(1, Math.round(s / 60));
 
+/** The pupil menu: grouped, shown as a side menu on bigger screens (see sidenav in app.js) and a scrolling row on phones. */
+export const KID_MENU = [['My learning', [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Syllabus'], ['homework', '📒', 'Homework'], ['mocks', '📝', 'Tests & mocks']]],
+  ['Practise', [['boards', '✏️', 'Whiteboard'], ['reading', '📖', 'Reading'], ['words', '🔤', 'Word games'], ['fractions', '🍕', 'Fraction Arcade'], ['tables', '✖️', 'Times tables'], ['videos', '🎬', 'Videos']]],
+  ['Me', [['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates'], ['help', '🙋', 'Ask a tutor']]]];
 export function kidNav(active) {
-  const items = [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Subjects'], ['homework', '📒', 'Homework'], ['boards', '✏️', 'Whiteboard'], ['reading', '📖', 'Reading'], ['help', '🙋', 'Ask a tutor'], ['words', '🔤', 'Word games'], ['fractions', '🍕', 'Fraction Arcade'], ['tables', '✖️', 'Times tables'], ['videos', '🎬', 'Videos'], ['mocks', '📝', 'Mock exams'], ['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates']];
-  return `<nav class="kidnav" aria-label="Pupil menu">${items.map(([id, ic, l]) => `<a href="#/kid/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}</nav>`;
+  return `<nav class="kidnav sidenav" aria-label="Pupil menu">${KID_MENU.map(([h, items]) => `<p class="navh">${h}</p>${items.map(([id, ic, l]) => `<a href="#/kid/${id}" class="${active === id ? 'on' : ''}"${active === id ? ' aria-current="page"' : ''}><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}`).join('')}</nav>`;
 }
 const L_LVL = (c, id) => { const mn = st.L.minLevel(c, id), E = st.L.expectedLevel(c); return `<span class="chip ${mn < E ? 'c-warn' : 'c-new'}"${tip(mn < E ? `<b>Catching up</b><br>The check-up placed this topic below the Year ${c.year} standard, so questions start at ${st.L.levelName(mn)}. It steps up to the ${st.L.levelName(E)} once answers there are reliable (70%+ of the last 6).` : `<b>${st.L.levelName(E)} and above</b><br>Questions start at your year's standard and get harder as you answer well.`)}>${mn < E ? '⬆ Catching up: ' + st.L.LEVELS[mn].short : '🎒 ' + st.L.LEVELS[E].short + ' level+'}</span>`; };
 const stageChip = s => `<span class="chip stagechip ${s.chip}">${s.kid}</span>`;
@@ -47,6 +51,7 @@ export function timetable(c) {
 function markPeriod(c, id) { if (c.today && !c.today.done.includes(id)) { c.today.done.push(id); st.earn(c, 15, 'Timetable lessons finished'); st.persist(); } }
 
 export function kidHome(root, c) {
+  setTimeout(() => { const b = root.querySelector('.pickup [data-continue]'); if (b) b.onclick = () => startActivity(root, c, { kind: ['learn', 'practice', 'check', 'review', 'stretch'].includes(b.dataset.kind) ? b.dataset.kind : 'practice', topic: b.dataset.continue }); });
   const pr = st.profile(c); const tt = timetable(c); const ready = st.readiness(c); const h = house(c); const diag = st.L.currentDiag(c);
   const hw = c.homework.filter(x => x.status !== 'done').sort((a, b) => a.due - b.due); const recs = st.L.recommend(c, 4);
   const day = SCH.dayInfo(c, new Date()); const studied = SCH.studiedOn(c);
@@ -63,7 +68,7 @@ export function kidHome(root, c) {
   const lens = rows.map(r => r.id === 'reg' ? 5 : r.brk ? 10 : r.rev ? 15 : r.period?.mins || 15); const at = SCH.rowTimes(day.start, lens);
   rows.forEach((r, i) => r.t = SCH.fmtTime(at[i]));
   rows.push({ id: 'hw', t: 'Home', label: 'Homework', sub: hw.length ? `${hw.length} to do: next due ${rel(hw[0].due)}` : 'All done! 🎉', icon: '📒', hw: true });
-  root.innerHTML = `${kidNav('home')}
+  root.innerHTML = `${kidNav('home')}${pickUpCard(c, { pupil: true })}
   ${greetingCard(c, tt)}
   ${trialBanner(c)}
   <section class="hello kid-hello"><div class="hello-l">${avatar(c)}<div><p class="yearline"><span class="clubchip" title="Every KitePrep pupil is a member of the Kite Club">🪁 Kite Club member</span> <span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span> <span class="goalchip"${tip(X.goal(c), 'readiness', c.id)}>🎯 ${st.L.scaleFor(c).exam} ready by ${new Date(st.L.goalInfo(c).date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</span> <a class="housechip" href="#/kid/house" style="--hc:${h.color}"${tip(X.house(c))}>${H.houseOf(c).emoji} ${h.name} House</a> <span class="eyebrow">${esc(pr.name)}</span></p><h1>${c.prefs?.greet === false ? `${greet()}, ${esc(c.name)}!` : `${esc(c.name)}'s school day`}</h1><p class="muted">Your lessons today are chosen just for you, from what you know and what you're learning next.</p><p class="houseline">${H.houseOf(c).emoji} You're in <b>${h.name} House</b>: every correct answer earns a point for your house. <a class="link" href="#/kid/house">${H.showRace(c) ? 'See the house race →' : 'My house →'}</a></p></div></div>

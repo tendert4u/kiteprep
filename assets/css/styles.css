@@ -856,3 +856,43 @@ fieldset.pp-q { display: block; } .pp-legend { display: flex; gap: 14px; float: 
 .kvt { width: 100%; border-collapse: collapse; } .kvt th { text-align: left; font-weight: 700; color: var(--muted); padding: 6px 12px 6px 0; width: 38%; vertical-align: top; font-size: .9rem; } .kvt td { padding: 6px 0; }
 .actlist { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .okl { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; } .okl li.good { color: var(--ink); } .okl li.bad { color: var(--bad); font-weight: 700; }
+
+/* ---------- View as, side menu, syllabus and lesson pages ---------- */
+.viewas { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 800; color: var(--muted); margin-left: 10px; }
+.viewas select { font: inherit; font-weight: 800; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 5px 28px 5px 10px; }
+.kidpick { display: grid; gap: 8px; margin-top: 10px; }
+.sidenav .navh, .sidenav .navnote { display: none; }
+@media (min-width: 900px) {
+  main:has(> .sidenav) { position: relative; padding-left: 250px; min-height: 640px; }
+  main:has(> .sidenav) > .sidenav { position: absolute; left: 16px; top: 24px; width: 214px; display: flex; flex-direction: column; gap: 2px; overflow: visible; margin: 0;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; box-shadow: var(--shadow); }
+  main:has(> .sidenav) > .sidenav a { border: 0; background: none; border-radius: 10px; padding: 9px 12px; color: var(--ink); font-weight: 700; }
+  main:has(> .sidenav) > .sidenav a:hover:not(.on) { background: var(--soft); }
+  main:has(> .sidenav) > .sidenav a.on { background: color-mix(in srgb, var(--brand) 13%, transparent); color: var(--brand); }
+  .sidenav .navh { display: block; margin: 10px 12px 4px; font-size: .7rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .sidenav .navh:first-child { margin-top: 2px; }
+  .sidenav .navnote { display: block; margin: 12px 8px 2px; font-size: .74rem; color: var(--muted); line-height: 1.35; }
+}
+.childtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; } .childtabs a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); text-decoration: none; color: var(--muted); font-weight: 800; } .childtabs a.on { border-color: var(--brand); color: var(--brand); }
+.sylh { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+.syl-ring { flex: none; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: conic-gradient(var(--brand) calc(var(--p, 0) * 1%), var(--soft) 0); position: relative; }
+.syl-ring::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--card); } .syl-ring b, .syl-ring small { position: relative; } .syl-ring b { font-family: var(--display); font-size: 1.4rem; } .syl-ring small { color: var(--muted); font-size: .72rem; font-weight: 700; }
+.pickup { display: flex; gap: 16px; align-items: center; background: color-mix(in srgb, var(--sc, var(--brand)) 9%, var(--card)); border-color: color-mix(in srgb, var(--sc, var(--brand)) 25%, var(--line)); }
+.pickup h2 { margin: 2px 0 4px; } .pickup .cta { margin-top: 10px; } .pu-av, .lh-av { flex: none; width: 92px; } .pu-av svg, .lh-av svg, .syl-av svg { width: 100%; height: auto; display: block; }
+.sylbar { position: sticky; top: 8px; z-index: 5; }
+.sylf { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; margin: 0; }
+.sylf label { margin: 0; } .seg { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px; } .seg legend { font-weight: 800; font-size: .9rem; margin-bottom: 6px; padding: 0; }
+.seg label { cursor: pointer; } .seg input { position: absolute; opacity: 0; pointer-events: none; } .seg span { display: inline-block; padding: 9px 14px; border-radius: 10px; border: 1.5px solid var(--line); font-weight: 800; color: var(--muted); background: var(--card); }
+.seg input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; } .seg input:focus-visible + span { outline: 3px solid var(--sun); }
+.sylsub-h { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; } .sylsub-h h2 { margin: 0; font-size: 1.25rem; } .sylsub-h p { margin: 2px 0 0; } .syl-av { flex: none; width: 54px; }
+.sylbarmini { margin-left: auto; width: 120px; height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; } .sylbarmini i { display: block; height: 100%; background: var(--sc, var(--brand)); }
+.syllist { list-style: none; margin: 0; padding: 0; } .sylrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 4px; border-top: 1px solid var(--line); }
+.sylrow.done .sylt > a { color: var(--muted); } .sylt { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .sylt .ext { font-size: .8em; opacity: .7; } .sylt .signed { color: var(--good); font-weight: 800; }
+.sylm { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
+.sylchk { position: relative; width: 26px; height: 26px; } .sylchk input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.sylchk span, .sylchk.ro { display: grid; place-content: center; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); background: var(--card); color: #fff; font-weight: 900; }
+.sylchk input:checked + span { background: var(--good); border-color: var(--good); } .sylchk input:checked + span::after { content: '✓'; } .sylchk input:focus-visible + span { outline: 3px solid var(--sun); } .sylchk.ro.on { background: var(--good); border-color: var(--good); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lessonwrap { max-width: 980px; } .lessonhero { display: flex; gap: 18px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; box-shadow: var(--shadow); margin: 18px 0; border-top: 5px solid var(--sc, var(--brand)); }
+.lessonhero h1 { margin: 2px 0 6px; } .lessonpart .lp-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .lessonpart .lp-h h2 { margin: 0; } .lessonpart .lp-h .cta { margin-left: auto; }
+@media (max-width: 720px) { .sylf { grid-template-columns: 1fr; } .sylh { flex-direction: column; align-items: flex-start; } .pickup, .lessonhero { flex-direction: column; align-items: flex-start; } .sylrow { grid-template-columns: 30px minmax(0, 1fr); } .sylm { grid-column: 2; align-items: flex-start; text-align: left; } .viewas > span { display: none; } }

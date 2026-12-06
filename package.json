@@ -6,7 +6,7 @@
   "description": "KitePrep - online 11+ school for English, maths, verbal and non-verbal reasoning",
   "scripts": {
     "start": "node --no-warnings server/server.js",
-    "test": "node tests/generators.test.js && node tests/content.test.js && node tests/library.test.js && node tests/freetools.test.js && node tests/diagrams.test.js && node tests/learner.test.js && node tests/whiteboard.test.js && node tests/trial.test.js && node tests/features.test.js && node tests/skills.test.js && node tests/schedule.test.js && node tests/admin.test.js && node tests/progress.test.js && node tests/voice.test.js && node --no-warnings tests/api.test.js",
+    "test": "node tests/generators.test.js && node tests/content.test.js && node tests/library.test.js && node tests/freetools.test.js && node tests/diagrams.test.js && node tests/learner.test.js && node tests/whiteboard.test.js && node tests/trial.test.js && node tests/features.test.js && node tests/skills.test.js && node tests/schedule.test.js && node tests/admin.test.js && node tests/progress.test.js && node tests/voice.test.js && node tests/checklist.test.js && node --no-warnings tests/api.test.js",
     "stripe:setup": "node --no-warnings scripts/stripe-setup.js",
     "backup": "node --no-warnings scripts/backup.js",
     "pages": "node scripts/build-pages.mjs && node scripts/build-crew.mjs",

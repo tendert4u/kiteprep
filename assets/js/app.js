@@ -19,6 +19,10 @@ import { videosPage } from './videos.js';
 import { startStudyClock } from './studytime.js';
 import { calendarPage } from './calendar.js';
 import { guidesPage } from './parent-guides.js';
+import { syllabusPage, lessonPage } from './syllabus-browser.js';
+import { lessonVideo, playVideo } from './tutor.js';
+import { question } from './data/syllabus.js';
+import { videosPage as tutorVideos } from './videos.js';
 
 /** Give a game's coins (already limited by capDaily) and tell the pupil; once the day's limit is used up, say so once. */
 function gameCoins(kid, key, game, r, cap, reason = game) {
@@ -35,10 +39,12 @@ const app = $('#app');
 function topbar() {
   const s = st.state().session; const f = st.family(); const c = st.activeChild();
   let right = '';
-  if (c) right = `<span class="who"${tip(X.pupil(c), 'year', c.id)}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c), 'rewards', c.id)}>🪙 ${c.coins}</span><button class="btn sm ghost" data-parent>👤 Parent</button>`;
+  if (c) right = `<span class="who"${tip(X.pupil(c), 'year', c.id)}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c), 'rewards', c.id)}>🪙 ${c.coins}</span>`;
   else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div>${st.isAdmin() ? '<a class="btn sm" href="#/admin">📊 Admin</a>' : ''}<button class="btn sm ghost" data-logout>Log out</button>`;
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
-  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>KitePrep</span></a><span class="mode">${c ? 'Pupil' : s ? 'Parent' : ''}</span><div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
+  const view = c ? 'pupil' : location.hash.startsWith('#/tutor') ? 'tutor' : 'parent';
+  const viewAs = s && f ? `<label class="viewas"><span>View as</span><select data-viewas aria-label="View as">${[['pupil', 'Pupil'], ['parent', 'Parent'], ['tutor', 'Tutor']].map(([k, l]) => `<option value="${k}"${view === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
+  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>KitePrep</span></a><span class="mode">${s ? { pupil: 'Pupil', parent: 'Parent', tutor: 'Tutor' }[view] : ''}</span>${viewAs}<div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
 }
 
 function authPage(mode = 'login') {
@@ -65,18 +71,37 @@ function backToStudio() {
 function bindTop() {
   const t = document.querySelector('button[data-themetoggle]'); if (t) t.onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('studywise:theme', r.dataset.theme); } catch (e) { /* ignore */ } };
   const l = document.querySelector('[data-logout]'); if (l) l.onclick = async () => { await st.logout(); go('#/login'); };
-  const p = document.querySelector('[data-parent]'); if (p) p.onclick = parentGate;
+  const p = document.querySelector('[data-parent]'); if (p) p.onclick = () => parentGate();
+  const va = document.querySelector('[data-viewas]'); if (va) va.onchange = () => viewAs(va.value, va);
   document.querySelectorAll('[data-kid]').forEach(b => b.onclick = () => enterAs(b.dataset.kid));
 }
 
+/** Switch between the pupil, parent and tutor views. Leaving the pupil view always needs the parent password. */
+function viewAs(to, sel) {
+  const kid = st.activeChild(); const reset = () => { if (sel) sel.value = kid ? 'pupil' : location.hash.startsWith('#/tutor') ? 'tutor' : 'parent'; };
+  if (kid) { if (to === 'pupil') return; reset(); return parentGate(to === 'tutor' ? '#/tutor' : '#/parent'); }
+  if (to === 'parent') return go('#/parent'); if (to === 'tutor') return go('#/tutor');
+  const kids = st.kids(); reset();
+  if (kids.length === 1) return enterAs(kids[0].id);
+  if (!kids.length) return go('#/parent/add');
+  const m = modal(`<h2>Whose school?</h2><p class="muted">Choose a child to open their pupil view.</p><div class="kidpick">${kids.map(k => `<button class="btn" data-pick="${k.id}"><span class="kav xs">${k.avatar}</span> ${esc(k.name)}</button>`).join('')}</div>`);
+  m.el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { m.close(); enterAs(b.dataset.pick); });
+}
 // Parental gate: children can't wander into billing or settings.
-function parentGate() {
+function parentGate(to = '#/parent') {
   const m = modal(`<h2>👤 Grown-ups only</h2><p class="muted">Enter the parent account password to leave the pupil area.</p><form class="form" data-g><label>Password<input type="password" autocomplete="current-password" required></label><p class="err" hidden></p><button class="btn primary">Continue</button></form>`);
   m.el.querySelector('[data-g]').onsubmit = async e => { e.preventDefault();
-    try { await st.verifyParent(m.el.querySelector('input').value); st.exitChild(); m.close(); go('#/parent'); }
+    try { await st.verifyParent(m.el.querySelector('input').value); st.exitChild(); m.close(); go(to); }
     catch (x) { const er = m.el.querySelector('.err'); er.hidden = false; er.textContent = 'That password isn\'t right.'; } };
 }
 
+const pickChild = id => (id && st.child(decodeURIComponent(id))) || st.kids()[0] || null;
+/** Child chooser for grown-up pages that show one child at a time. */
+const childTabs = (base, ch, tail = '') => st.kids().length > 1 ? `<div class="childtabs" role="tablist" aria-label="Choose a child">${st.kids().map(k => `<a role="tab" href="${base}/${k.id}${tail}" class="${k.id === ch.id ? 'on' : ''}" aria-selected="${k.id === ch.id}"><span class="kav xs">${k.avatar}</span>${esc(k.name)}</a>`).join('')}</div>` : '';
+/** The tutor view's side menu. Tutor view uses the parent's login on this device: separate tutor logins aren't built yet. */
+const tutorNav = (active, ch) => `<nav class="kidnav sidenav" aria-label="Tutor menu"><p class="navh">Teaching</p>${[['syllabus', '📚', 'Syllabus'], ['lessons', '🎬', 'Lessons']].map(([id, ic, l]) => `<a href="#/tutor/${ch.id}/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}
+  <p class="navh">${esc(ch.name)}</p><a href="#/parent/child/${ch.id}"><span aria-hidden="true">📊</span>Progress report</a><a href="#/parent/child/${ch.id}/homework"><span aria-hidden="true">📒</span>Homework</a><a href="#/parent/child/${ch.id}/mocks"><span aria-hidden="true">📝</span>Tests & mocks</a>
+  <p class="navnote">Tutor view uses your login on this device. Separate tutor logins are coming soon.</p></nav>`;
 async function route() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?'); const params = new URLSearchParams(query);
   const parts = path.split('/').filter(Boolean); const [a, b, c, d] = parts;
@@ -88,13 +113,20 @@ async function route() {
   if (a === 'forgot' || a === 'reset' || a === 'verify') { app.innerHTML = `${topbar()}<main class="wrap auth-narrow" id="main"></main>`; bindTop(); const m = $('#main'); return a === 'forgot' ? forgotPage(m) : a === 'reset' ? resetPage(m, b) : verifyPage(m, b); }
   if (!s || !st.family()) { return authPage(a === 'signup' ? 'signup' : 'login'); }
   const kid = st.activeChild();
+  if (a === 'lesson') {
+    const ch = st.child(decodeURIComponent(b || '')); const role = kid ? 'pupil' : 'parent';
+    app.innerHTML = `${topbar()}<main class="wrap lessonwrap" id="main"></main>`; bindTop(); const m = $('#main');
+    if (!ch || (kid && kid.id !== ch.id)) { m.innerHTML = '<section class="card"><h1>Lesson not available</h1><p class="muted">This lesson belongs to another child’s school.</p></section>'; return; }
+    document.title = 'Lesson · KitePrep';
+    return lessonPage(m, ch, decodeURIComponent(c || ''), { role, onWatch: tid => { const t = TOPICS[tid]; playVideo(lessonVideo(t, question(tid, 1)), { title: t.title }); }, onPractise: tid => go('#/kid/topic/' + tid) });
+  }
   if (a === 'kid') {
     if (!kid) return go('#/parent');
     app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
     // Trial over and no plan yet: the pupil area is locked (their work is kept).
     if (st.family().access === false) { m.innerHTML = `<section class="card locked"><div class="lock-pip">🔒</div><h1>Your free trial has finished</h1><p>Well done for everything you learned, ${esc(kid.name)}! All your progress, coins and certificates are saved.</p><p class="muted">Ask a grown-up to choose a plan, and you can carry on with Pip straight away.</p><button class="btn primary" data-parent>👤 Grown-ups: choose a plan</button></section>`; bindTop(); return; }
     switch (b) {
-      case 'subjects': return kidSubjects(m, kid, c);
+      case 'subjects': return syllabusPage(m, kid, { role: 'pupil', nav: kidNav('subjects'), subject: c, onContinue: (topic, kind) => startActivity(m, kid, { kind: ['learn', 'practice', 'check', 'review', 'stretch'].includes(kind) ? kind : 'practice', topic }) });
       case 'explain': await st.loadCohort(kid); return renderDetail(m, kid, parts.slice(2), { base: '#/kid' });
       case 'path': return kidPath(m, kid);
       case 'house': return kidHouse(m, kid);
@@ -124,6 +156,11 @@ async function route() {
   app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
   if (a === 'parent' && b === 'child' && d === 'explain') { await st.loadCohort(st.child(c)); return renderDetail(m, st.child(c), parts.slice(4), { base: `#/parent/child/${c}`, parent: true }); }
   if (a === 'parent' && b === 'child') { await st.loadCohort(st.child(c)); return childReport(m, c, d || 'overview'); }
+  if (a === 'parent' && b === 'syllabus') { const ch = pickChild(c); if (!ch) return go('#/parent/add'); return syllabusPage(m, ch, { role: 'parent', nav: parentNav('syllabus') + childTabs('#/parent/syllabus', ch) }); }
+  if (a === 'tutor') { const ch = pickChild(b); if (!ch) return go('#/parent/add'); m.classList.add('withside');
+    const tab = c || 'syllabus'; const nav = tutorNav(tab, ch);
+    if (tab === 'lessons') return tutorVideos(m, { nav });
+    return syllabusPage(m, ch, { role: 'tutor', nav: nav + childTabs('#/tutor', ch, '/syllabus') }); }
   if (a === 'parent' && b === 'add') return addChildPage(m);
   if (a === 'parent' && b === 'billing') return billing(m, params);
   if (a === 'parent' && b === 'papers') return papersPage(m);
