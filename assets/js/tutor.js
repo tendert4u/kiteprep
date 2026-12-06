@@ -3,7 +3,7 @@
 import { tutorSVG, tutorFor, tutorName, CREW, KITE } from './crew.js';
 import { esc, strip, pick } from './util.js';
 import { forSpeech } from './pronounce.js';
-import { VOICE_KEY, loadPrefs, rankVoices, voiceFor, pitchFor, voiceRate, bestVoice, speakText } from './voices.js';
+import { VOICE_KEY, loadPrefs, rankVoices, voiceFor, pitchFor, voiceRate, bestVoice, speakText, sayAs, stopOwnVoice } from './voices.js';
 export { rankVoices, voiceRate };
 import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
 
@@ -80,7 +80,7 @@ export function say(text, { onstart, onend, rate = 1, who = 'pip' } = {}) {
   if (!soundSupported()) return false;
   try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { /* ignore */ }
   const v = voiceFor(who) || voice || pickVoice();
-  speakText(forSpeech(text), { voice: v, pitch: pitchFor(who, v), rate: voiceRate() * rate, onstart, onend }); return true;
+  const t = forSpeech(text); sayAs(who, t, { rate: voiceRate() * rate, onstart, onend, device: () => speakText(t, { voice: v, pitch: pitchFor(who, v), rate: voiceRate() * rate, onstart, onend }) }); return true;
 }
 
 /* ---------- player ---------- */
@@ -123,10 +123,11 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
       if (!heard) setTimeout(() => { if (my === token && !heard && playing && $('.vvoice').checked) { $('.vnosound').hidden = false; $('.vcc').checked = true; $('.vcap').hidden = false; } }, 2500);
       // Fallback in case the browser never fires onend
       const ms = Math.max(3000, s.say.split(/\s+/).length / 2.4 * 1000 / rate) * 1.6 + 6000; // generous: long text is spoken in pieces, and a gap between pieces must not end the scene early timer = setTimeout(() => { if (my === token && speechSynthesis.speaking === false) done(); }, ms);
-      speakText(forSpeech(s.say), { voice: v, pitch: pitchFor(who, v), rate: voiceRate() * rate, onstart, onend: done });
+      // The tutor's own recorded voice when there is one; the device voice otherwise
+      sayAs(who, forSpeech(s.say), { rate: voiceRate() * rate, onstart, onend: done, device: () => speakText(forSpeech(s.say), { voice: v, pitch: pitchFor(who, v), rate: voiceRate() * rate, onstart, onend: done }) });
     } else timer = setTimeout(done, Math.max(3200, s.say.split(/\s+/).length / 2.6 * 1000 / rate + 800));
   }
-  function stop() { token++; clearTimeout(timer); if (hasTTS) speechSynthesis.cancel(); $('.vpip .pip').classList.remove('talking'); }
+  function stop() { token++; clearTimeout(timer); stopOwnVoice(); if (hasTTS) speechSynthesis.cancel(); $('.vpip .pip').classList.remove('talking'); }
   function ui() { $('.vplay').textContent = playing ? '⏸' : '▶'; $('.vplay').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('.vbig').hidden = playing; }
   function play() { playing = true; ui(); speak(); }
   function pause() { playing = false; stop(); ui(); }

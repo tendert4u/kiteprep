@@ -8,7 +8,7 @@
 // Without a KitePrep server (the static preview) reports fall back to this browser, and the page says so.
 import { buildAssessment, analyse, overview, SUBJECTS, MONTHS, BANDS, SKILLS, SATS_YEARS } from './skills.js';
 import { forSpeech } from './pronounce.js';
-import { voiceFor, pitchFor, voiceRate, speakText, speechMs } from './voices.js';
+import { voiceFor, pitchFor, voiceRate, speakText, speechMs, sayAs, stopOwnVoice } from './voices.js';
 import { SATS_OUTCOMES, scaledLabel } from './sats-check.js';
 import { tutorSVG, CREW, CREW_ORDER } from './crew.js';
 import { esc } from './util.js';
@@ -61,10 +61,11 @@ function say(text, { cue = true } = {}) {
     let fin = false; const end = () => { if (fin) return; fin = true; av.forEach(a => a.classList.remove('talking')); done(); };
     // A safety timer in case the browser never reports the end: long enough for the whole text, so nothing is cut short.
     setTimeout(end, speechMs(spoken, rate) + 6000);
-    speakText(spoken, { voice: v, pitch: pitchFor(prefs.tutor, v), rate, onstart: () => av.forEach(a => a.classList.add('talking')), onend: end });
+    const onstart = () => av.forEach(a => a.classList.add('talking'));
+    sayAs(prefs.tutor, spoken, { rate, onstart, onend: end, device: () => speakText(spoken, { voice: v, pitch: pitchFor(prefs.tutor, v), rate, onstart, onend: end }) });
   });
 }
-function setSound(on) { prefs.sound = on; keep(); soundBtn.setAttribute('aria-pressed', on); soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'; if (!on && speech) speechSynthesis.cancel(); }
+function setSound(on) { prefs.sound = on; keep(); soundBtn.setAttribute('aria-pressed', on); soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'; if (!on) { stopOwnVoice(); if (speech) speechSynthesis.cancel(); } }
 soundBtn.onclick = () => setSound(!prefs.sound); setSound(prefs.sound);
 if (!speech) soundBtn.title = 'This browser cannot speak, so the cues are shown on screen instead.';
 

@@ -263,6 +263,10 @@ ok((await A('GET', '/api/me')).body.user.admin === true, 'admin flag on /api/me'
 r = await A('GET', '/api/admin/emails'); ok(r.body.emails.some(e => e.kind === 'welcome'), 'admin email log');
 ok(welcome.body.html.includes('Your login details') && welcome.body.html.includes('cara@example.com') && /#\/forgot/.test(welcome.body.html) && !welcome.body.html.includes('correct-horse'), 'welcome email: login details and forgotten-password link, never the password');
 ok((await B('GET', '/api/admin/all')).status === 403 && (await B('GET', '/api/admin/family/x')).status === 403, 'non-admins cannot see members or platform health');
+ok((await B('GET', '/api/admin/voices')).status === 403, 'non-admins cannot see the voice log');
+{ const C = client(); ok((await C('POST', '/api/voice', { who: 'pip', text: 'Hello' })).status === 401, 'tutor voices are only for signed-in families (they cost money)'); }
+r = await B('GET', '/api/voice'); ok(r.status === 200 && r.body.enabled === false && r.body.cast.pip === false, 'without ElevenLabs set up, the app is told to use device voices');
+ok((await B('POST', '/api/voice', { who: 'pip', text: 'Hello' })).status === 503, 'no voice line is made until ElevenLabs is set up');
 r = await A('GET', '/api/admin/all');
 ok(r.status === 200 && r.body.list.some(x => x.email === 'cara@example.com') && !r.body.list.some(x => x.email === 'ann@example.com') && r.body.trends.weeks.length === 12 && Array.isArray(r.body.flags) && r.body.health.integrations && typeof r.body.health.requests.n === 'number', 'admin: members (admins left out), trends, health and attention list');
 const caraId = r.body.list.find(x => x.email === 'cara@example.com').id;

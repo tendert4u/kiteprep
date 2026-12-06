@@ -18,6 +18,7 @@ import { adminMetrics } from '../assets/js/admin.js';
 import { members, trends, learning, attention } from '../assets/js/adminops.js';
 import { readdirSync, statSync, existsSync } from 'node:fs';
 import { backupDir } from './backup.js';
+import { speech, voiceStatus, voiceLog, voiceEnabled } from './voice.js';
 import { validateQuestion } from '../assets/js/library.js';
 import { resultFromSummary, nextSteps } from '../assets/js/freecheck.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
@@ -43,7 +44,7 @@ async function hashPassword(pw) { const salt = randomBytes(16); const h = await 
 async function checkPassword(pw, stored) { const [, s, h] = stored.split('$'); const got = await scrypt(pw, Buffer.from(s, 'base64'), 64); const want = Buffer.from(h, 'base64'); return got.length === want.length && timingSafeEqual(got, want); }
 
 export let handlerMonthly = null, handlerLifecycle = null;
-export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret = process.env.STRIPE_WEBHOOK_SECRET, backups = false } = {}) {
+export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret = process.env.STRIPE_WEBHOOK_SECRET, backups = false, voiceFetch = (...a) => fetch(...a) } = {}) {
   const started = Date.now(); const reqLog = []; // last 5,000 API requests: { t, ms, status } (in memory only, for the admin Health page)
   const attempts = new Map(); // ip -> [timestamps] for login throttling
 
@@ -163,7 +164,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     const pages = D.q('PRAGMA page_count').get(); const size = D.q('PRAGMA page_size').get(); const dbBytes = Object.values(pages)[0] * Object.values(size)[0];
     const n = (sql, ...p) => D.q(sql).get(...p).n; const day = now - DAY;
     return { at: now, uptimeS: Math.round((now - started) / 1000), node: process.version, memMB: Math.round(process.memoryUsage().rss / 1048576), dbMB: Math.round(dbBytes / 1048576 * 10) / 10,
-      integrations: { stripe: stripeEnabled(), email: emailEnabled(), ai: aiEnabled(), admins: adminEmails().length, publicUrl: !!publicUrl },
+      integrations: { stripe: stripeEnabled(), email: emailEnabled(), ai: aiEnabled(), voice: voiceEnabled(), admins: adminEmails().length, publicUrl: !!publicUrl },
       requests: { n: hr.length, errors: hr.filter(r => r.status >= 500).length, avg: ms.length ? Math.round(ms.reduce((t, x) => t + x, 0) / ms.length) : 0, p95: ms.length ? ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))] : 0 },
       errors24: { server: n("SELECT COUNT(*) n FROM errors WHERE source = 'server' AND created_at > ?", day), browser: n("SELECT COUNT(*) n FROM errors WHERE source = 'browser' AND created_at > ?", day) },
       emailsFailed24: n("SELECT COUNT(*) n FROM email_log WHERE status != 'sent' AND status != 'not-configured' AND created_at > ?", day),
@@ -278,6 +279,9 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     if (!aiEnabled()) bad('AI features are not configured on this server.', 503);
     const now = Date.now(); const a = (aiCalls.get(u.family_id) || []).filter(t => now - t < 3600e3); if (a.length >= 40) bad('You\'ve used a lot of AI help this hour. Please try again later.', 429); a.push(now); aiCalls.set(u.family_id, a);
   }
+  // New voice lines cost money; saved lines are free. A family can have 400 new lines made an hour, which a busy evening never needs.
+  const voiceCalls = new Map();
+  function voiceGuard(u) { const now = Date.now(); const a = (voiceCalls.get(u.family_id) || []).filter(t => now - t < 3600e3); if (a.length >= 400) bad('Lots of new voice lines this hour. The device voice will be used for a while.', 429); a.push(now); voiceCalls.set(u.family_id, a); }
   /* ---------- whiteboards ---------- */
   const boardOf = (u, bid) => D.q('SELECT * FROM boards WHERE id = ? AND family_id = ?').get(bid, u.family_id) || bad('Board not found', 404);
   const boardJson = (b, full = true) => ({ id: b.id, childId: b.child_id, title: b.title, mode: b.mode, context: JSON.parse(b.context), thumb: b.thumb, version: b.version, created: b.created_at, updated: b.updated_at, ...(full ? { doc: JSON.parse(b.doc) } : { pages: JSON.parse(b.doc).pages.length }) });
@@ -406,6 +410,13 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     'GET /api/admin/overview': req => { needAdmin(req); return adminMetrics(adminInput()); },
     'GET /api/admin/all': req => { needAdmin(req); return adminAll(); },
     'GET /api/admin/health': req => { needAdmin(req); return adminHealth(); },
+    'GET /api/admin/voices': req => { needAdmin(req); return voiceLog(); },
+    'GET /api/voice': req => { need(req); return voiceStatus(); },
+    'POST /api/voice': async (req, res) => {
+      const u = need(req); const b = await json(req); const who = String(b.who || ''); const text = String(b.text || '');
+      const out = await speech(who, text, { guard: () => voiceGuard(u), fetchImpl: voiceFetch });
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': out.audio.length, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Cached': out.cached ? '1' : '0' }); res.end(out.audio);
+    },
     'GET /api/admin/family/:id': (req, res, [fid]) => { needAdmin(req); const f = adminFamily(fid); const input = adminInput(); const x = members(input).find(m => m.id === fid);
       return { member: x, family: { id: f.id, name: f.parent_name, email: f.email, created: f.created_at, demo: !!f.is_demo, tier: f.plan_tier, cycle: f.plan_cycle, status: f.plan_status, trialEnds: f.trial_ends, renewsAt: f.renews_at, cancelAt: f.cancel_at, extraSeats: f.extra_seats, addOns: JSON.parse(f.add_ons || '[]'), payment: f.payment_label, stripe: !!f.stripe_customer_id, verified: !!f.email_verified_at, lastSeen: f.last_seen_at },
         children: D.q('SELECT id, name, year, created_at, doc FROM children WHERE family_id = ? ORDER BY created_at').all(fid).map(k => { const d = JSON.parse(k.doc); const lg = d.log || [];
@@ -711,7 +722,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       }
       res.writeHead(200, { ...(enc ? { 'Content-Encoding': enc } : {}), Vary: 'Accept-Encoding', 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': extname(file) === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=300',
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com" });
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com" });
       res.end(body);
     } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); }
   }
@@ -729,7 +740,7 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       if (!res.headersSent && out !== undefined) send(res, 200, out);
     } catch (e) {
       if (e instanceof Anthropic.APIError) { console.error(new Date().toISOString(), 'Anthropic', e.status, e.message); return send(res, e instanceof Anthropic.RateLimitError ? 429 : 503, { error: 'Pip\'s AI helper is busy right now. Please try again in a minute.' }); }
-      if (!(e instanceof HttpError) && e.status && url.pathname.startsWith('/api/ai/')) return send(res, e.status, { error: e.message });
+      if (!(e instanceof HttpError) && e.status && (url.pathname.startsWith('/api/ai/') || url.pathname === '/api/voice')) return send(res, e.status, { error: e.message });
       const status = e.status && e.status < 600 ? (e instanceof HttpError ? e.status : 502) : 500;
       if (status >= 500) { console.error(new Date().toISOString(), req.method, url.pathname, e.stripe ? `Stripe: ${e.stripe.message}` : e); logError('server', `${req.method} ${url.pathname}: ${e.stripe ? 'Stripe: ' + e.stripe.message : e.message}`, { detail: e.stack, url: url.pathname }); }
       if (!res.headersSent) send(res, status, { error: e instanceof HttpError ? e.message : status === 502 ? 'We couldn\'t complete that with our payment provider. You have not been charged. Please try again in a few minutes, or contact us if it keeps happening.' : 'Something went wrong on our side. Please try again.' });

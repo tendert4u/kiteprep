@@ -13,6 +13,9 @@ import { READINESS_LEVELS } from './trial.js';
 import { date, rel, toast, ask, $, $$ } from './ui.js';
 import { adminTabs } from './librarypage.js';
 import { sampleInput, sampleHealth } from './admin-sample.js';
+import { CAST, MODEL } from './voice-cast.js';
+import { CREW } from './crew.js';
+import { sayAs } from './voices.js';
 
 const SAMPLE_KEY = 'kp-admin-sample';
 const sampleOn = () => { try { return localStorage.getItem(SAMPLE_KEY) === '1'; } catch { return false; } };
@@ -59,7 +62,7 @@ export async function adminPage(root, tab = '', arg = null) {
   let d; try { d = await load(); }
   catch (e) { root.innerHTML = `${adminTabs(tab)}<div class="card"><h2>Admin dashboard</h2><p class="bad">${esc(e.message)}</p><p class="muted">The admin dashboard is for the email addresses listed in <code>ADMIN_EMAILS</code> on the server.</p></div>`; return; }
   const head = (t, sub) => `${adminTabs(tab)}<div class="page-h adminh"><div><p class="eyebrow">Admin</p><h1>${t}</h1><p class="muted sm">${sub ?? (d.local ? (d.sample ? '<b>Example data:</b> 10 made-up families, to show what the dashboard looks like in use. Nothing here is real.' : '<b>Preview:</b> numbers from the families stored in this browser. On the live site this shows every family.') : `Live data · updated ${new Date(cache.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`)}</p></div><div class="cta">${d.local ? `<label class="chk samplechk"><input type="checkbox" data-sample${d.sample ? ' checked' : ''}> Show example data (10 made-up families)</label>` : ''}<button class="btn sm ghost" data-refresh>↻ Refresh</button></div></div>`;
-  const pages = { '': overview, attention: attentionAll, members: arg ? member : membersPage, learning: learningPage, health, comms };
+  const pages = { '': overview, attention: attentionAll, members: arg ? member : membersPage, learning: learningPage, health, comms, voices };
   await (pages[tab] || overview)(root, d, head, arg);
   const sw = $('[data-sample]', root); if (sw) sw.onchange = async () => { try { localStorage.setItem(SAMPLE_KEY, sw.checked ? '1' : '0'); } catch { /* private mode */ } cache = null; await adminPage(root, tab, tab === 'members' ? null : arg); };
   const r = $('[data-refresh]', root); if (r) r.onclick = async () => { cache = null; await adminPage(root, tab, arg); toast('Updated'); };
@@ -171,6 +174,22 @@ async function health(root, d, head) {
         <tr><th>Stored</th><td>${h.tables.families} families · ${h.tables.children} children · ${h.tables.answers.toLocaleString('en-GB')} answers · ${h.tables.boards} whiteboards · ${h.tables.emails} emails</td></tr><tr><th>Question library</th><td>${h.library.live} live · ${h.library.draft} draft</td></tr></table></section></div>
     ${card('🐞 Errors', errs.errors.length ? `<div class="scrollx"><table class="atable"><thead><tr><th>When</th><th>Where</th><th>Error</th><th>Page</th></tr></thead><tbody>${errs.errors.slice(0, 50).map(e => `<tr><td>${rel(e.created_at)}</td><td>${esc(e.source)}</td><td><details><summary>${esc(e.message)}</summary><pre class="sm">${esc(e.detail || '')}</pre></details></td><td>${esc(e.url || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No errors recorded. 🎉</p>', `last 7 days: ${errs.week.map(w => `${w.n} ${esc(w.source)}`).join(' · ') || 'none'}`)}
     <p class="muted sm">Speed figures cover the last hour since the server last started. Backups are copies of the database made every night; copy the backups folder off the server too (see docs/DEPLOY.md).</p>`;
+}
+
+/* ---------- voices: each tutor's fixed ElevenLabs voice ---------- */
+const SAMPLE = { pip: 'Hello! I’m Pip. Let’s plan today’s lessons together.', amara: 'Hi, I’m Amara. Let’s find the quickest way to solve this, and show our working.', kai: 'Hello, I’m Kai. What a brilliant word! Let’s read the passage again.', aisha: 'Hi, I’m Aisha. Can you spot the pattern? Let’s crack the code.', rosa: 'Hello, I’m Rosa. Take your time. Turn the shape in your head, step by step.' };
+async function voices(root, d, head) {
+  const log = d.local ? { enabled: false, model: MODEL, cacheMB: 0, cast: Object.entries(CAST).map(([id, c]) => ({ id, ...c, voiceId: null, fingerprint: '—', lines: 0, ready: false })) } : await api.call('GET', 'api/admin/voices');
+  const n = log.cast.filter(c => c.ready).length;
+  root.innerHTML = `${head('Voices', 'Each tutor has one fixed voice. Every line is made once and saved, so a tutor always sounds exactly the same.')}
+    <section class="atiles">${tile(`${n} of ${log.cast.length}`, 'Tutors with their own voice', log.enabled ? 'the rest use the device voice' : 'ElevenLabs isn’t connected yet')}${tile(log.cast.reduce((t, c) => t + c.lines, 0).toLocaleString('en-GB'), 'Lines saved', `${log.cacheMB} MB on the server`)}${tile(esc(log.model), 'Voice model', 'fixed, so voices never drift')}</section>
+    ${log.enabled ? '' : `<section class="card"><h3>⚠️ Not connected yet</h3><p>Tutors are using the device’s own voices. To give each tutor their ElevenLabs voice, set these on the server (never in the website code):</p><ul><li><code>ELEVENLABS_API_KEY</code>: your ElevenLabs API key</li><li><code>ELEVENLABS_VOICE_PIP</code>, <code>_AMARA</code>, <code>_KAI</code>, <code>_AISHA</code>, <code>_ROSA</code>: the voice ID you choose for each tutor in the ElevenLabs voice library</li></ul><p class="muted sm">See docs/DEPLOY.md. Once set, each tutor below shows ✅ and a “Play sample” button.</p></section>`}
+    <section class="card"><h3>🎙️ Voice log</h3><div class="scrollx"><table class="atable"><thead><tr><th>Tutor</th><th>Character</th><th>Voice ID</th><th>Settings (locked)</th><th class="num">Lines saved</th><th>Version</th><th></th></tr></thead><tbody>
+    ${log.cast.map(c => `<tr><td><b>${esc(c.name)}</b><br><span class="muted sm">${esc(c.role)}</span></td><td class="sm">${esc(c.brief)}</td><td>${c.voiceId ? `<code>${esc(c.voiceId)}</code>` : '<span class="muted">not chosen</span>'}</td>
+      <td class="sm">stability ${c.settings.stability} · similarity ${c.settings.similarity_boost} · style ${c.settings.style} · speed ${c.settings.speed} · seed ${c.seed}</td><td class="num">${c.lines}</td><td><code>${esc(c.fingerprint)}</code></td>
+      <td>${c.ready ? `<button class="btn sm" data-play="${c.id}">▶ Play sample</button>` : '<span class="muted sm">device voice</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="muted sm">“Version” is a fingerprint of the voice ID, model and settings. If any of them is changed, the tutor gets a new version and new lines are made; nothing changes otherwise.</p></section>`;
+  root.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const w = b.dataset.play; b.disabled = true; sayAs(w, SAMPLE[w] || `Hello, I’m ${CREW[w]?.name || w}.`, { onend: () => { b.disabled = false; }, device: () => { b.disabled = false; toast('That voice couldn’t be played.', 'bad'); } }); });
 }
 
 /* ---------- emails & leads ---------- */

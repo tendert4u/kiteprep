@@ -68,3 +68,48 @@ export function speakText(text, { voice = null, pitch = 1, rate = 1, lang = 'en-
 }
 /** A rough idea of how long text takes to say, for safety timers (about 2.3 words a second at normal speed). */
 export const speechMs = (text, rate = 1) => Math.max(2500, String(text ?? '').split(/\s+/).length / 2.3 * 1000 / (rate || 1));
+
+/* ---------- each tutor's own ElevenLabs voice (when the server has one), the device voice otherwise ---------- */
+// The server holds the API key and the fixed voice cast (server/voice.js), and keeps every line it has made, so a tutor
+// always sounds the same. Here we only ask the server for a line and play it. Any problem: the device voice takes over.
+let cloud = null; const made = new Map(); let playing = null;
+function cloudStatus() {
+  if (cloud) return cloud;
+  cloud = (typeof fetch === 'undefined' || typeof Audio === 'undefined') ? Promise.resolve({ enabled: false, cast: {} })
+    : fetch('/api/voice', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { enabled: false, cast: {} }).catch(() => ({ enabled: false, cast: {} }));
+  return cloud;
+}
+/** Forget what the server said (after logging in or out). */
+export const resetCharacterVoices = () => { cloud = null; };
+/** Does this tutor have their own recorded voice right now? */
+export const hasOwnVoice = async who => !!(await cloudStatus()).cast?.[who];
+async function lineUrl(who, text) {
+  const k = who + '\n' + text; if (made.has(k)) return made.get(k);
+  const r = await fetch('/api/voice', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who, text }) });
+  if (!r.ok) throw new Error('voice ' + r.status);
+  const url = URL.createObjectURL(await r.blob()); made.set(k, url);
+  if (made.size > 150) { const [old, u] = made.entries().next().value; made.delete(old); URL.revokeObjectURL(u); }
+  return url;
+}
+/** Stop any tutor line that is playing. */
+export function stopOwnVoice() { if (playing) { const p = playing; playing = null; p.stop(); } }
+/**
+ * Say text as one tutor. Uses their own ElevenLabs voice when there is one, otherwise device(), which should start
+ * the device voice. onstart/onend fire once. Returns { stop }.
+ */
+export function sayAs(who, text, { rate = 1, onstart, onend, device } = {}) {
+  stopOwnVoice(); let stopped = false, ended = false, audio = null;
+  const fin = () => { if (ended) return; ended = true; onend?.(); };
+  const handle = { stop: () => { stopped = true; if (audio) { audio.pause(); audio.src = ''; } fin(); } };
+  playing = handle;
+  const fallback = () => { if (stopped) return; if (playing === handle) playing = null; device ? device() : fin(); };
+  (async () => {
+    if (!(await hasOwnVoice(who))) return fallback();
+    const url = await lineUrl(who, String(text)); if (stopped) return;
+    audio = new Audio(url); audio.playbackRate = rate || 1; audio.preservesPitch = true;
+    audio.onplaying = () => onstart?.(); audio.onended = () => { if (playing === handle) playing = null; fin(); };
+    audio.onerror = fallback;
+    await audio.play();
+  })().catch(fallback);
+  return handle;
+}

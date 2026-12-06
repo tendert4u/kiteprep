@@ -28,6 +28,16 @@ HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it
 
 Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries, AI plan explanations and **whiteboard "Check my working"** (Claude reads a picture of the pupil's working, about $0.03–0.05 per check; without a key a practice checker marks the typed answer only). Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
 
+### Tutor voices (ElevenLabs) — incomplete until voices are chosen
+
+Each tutor (Pip, Amara, Kai, Aisha, Rosa) can speak with their own ElevenLabs voice. The cast is fixed in `assets/js/voice-cast.js`: model `eleven_multilingual_v2`, each tutor's stability, similarity, style, speed and seed. Every line is made once and saved under `data/voice-cache/` (or `VOICE_CACHE_DIR`), so a line always sounds exactly the same and is only paid for once. Back that folder up with the database.
+
+1. In ElevenLabs, choose a voice for each tutor from the voice library (the character notes are on Admin → Voices).
+2. On the server (never in the website code) set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_PIP`, `ELEVENLABS_VOICE_AMARA`, `ELEVENLABS_VOICE_KAI`, `ELEVENLABS_VOICE_AISHA`, `ELEVENLABS_VOICE_ROSA` (the voice IDs).
+3. Restart, open Admin → Voices and press "Play sample" for each tutor.
+
+Changing a voice ID or a setting gives that tutor a new "version" (shown on Admin → Voices); recordings from the old version are never mixed in. Voices are only for signed-in families, and each family can have 400 new lines made an hour (saved lines are free). A tutor without a voice ID, or any failure, falls back to the device's own voice.
+
 
 **Test it live (about 1 minute, a few pence):** with the key set, run `npm run ai-check`. It starts the app in memory and checks that the AI is on, that hints never give the answer away, that "Check my working" reads a correct and an incorrect piece of handwritten working (pictures in `tests/fixtures/`), and that parent summaries are written. Every line should show ✓.
 
