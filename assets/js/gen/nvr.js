@@ -94,3 +94,7 @@ export const NVR = [
       return Q({ prompt: `Each figure has a two-letter code. What is the code for the last figure?<div class="nvr-row codes">${known.map(box).join('')}<div class="nvr-code"><div class="nvr-box">${fig({ s: shapes[tgt[0]], f: fills[tgt[1]] }, 70)}</div><b>??</b></div></div>`, pics: false, ...mc(ans, [L1[tgt[0]] + L2[(tgt[1] + 1) % 3], L1[(tgt[0] + 1) % 3] + L2[tgt[1]], L1[(tgt[0] + 2) % 3] + L2[(tgt[1] + 2) % 3], L1[tgt[0]] + L2[(tgt[1] + 2) % 3]], 5), explain: [`First letter = shape: ${shapes.map((s, i) => `${L1[i]} = ${s}`).join(', ')}.`, `Second letter = shading: ${fills.map((f, i) => `${L2[i]} = ${FILLNAME[f]}`).join(', ')}.`, `The last figure is a ${FILLNAME[fills[tgt[1]]]} ${shapes[tgt[0]]}, so its code is <b>${ans}</b>.`], target: 50 }); } }
 ];
 export const NVR_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="nvr-stripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" class="nf-n"/><line x1="0" y1="0" x2="0" y2="8" class="nf-line"/></pattern></defs></svg>`;
+
+// Cubes and dice, figure counting, 3D shapes and nets
+import { NVR_MORE } from './nvr-more.js';
+NVR.push(...NVR_MORE);

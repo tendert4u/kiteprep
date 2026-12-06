@@ -76,3 +76,7 @@ export const VR = [
     gen() { const li = Math.floor(Math.random() * LOGIC.length); const q = LOGIC[li](); return Q({ sub: li === 2 ? 'days' : 'ordering', prompt: q.prompt, ...mc(q.answer, q.choices.filter(c => c !== q.answer), 4), explain: q.why, target: 60 }); } }
 ];
 
+
+// Insert a letter, missing word, move a letter, make a word
+import { VR_MORE } from './vr-more.js';
+VR.push(...VR_MORE);

@@ -9,7 +9,7 @@ ok(CHECKLIST.vr.length === 21 && CHECKLIST.nvr.length === 11 && CHECKLIST.maths.
 ok(new Set(Object.keys(SKILLS)).size === SKILL_COUNT, 'every skill has its own id');
 ok(Object.values(SKILLS).every(k => k.topics.every(t => TOPICS[t])), 'every linked lesson is a real KitePrep topic');
 ok(Object.values(SKILLS).every(k => !k.sub || SUBTOPICS[k.topics[0]]?.[k.sub]), 'every linked skill within a topic exists');
-ok(Object.values(SKILLS).filter(k => !k.topics.length).length === 8, '8 skills are marked “lesson coming soon”');
+ok(Object.values(SKILLS).every(k => k.topics.length), 'every one of the 61 skills has a lesson');
 ok(Object.values(SKILLS).every(k => k.title && k.about && k.about.length > 20), 'every skill has a title and a plain description');
 const used = new Set(Object.values(SKILLS).flatMap(k => k.topics)); ok(Object.keys(TOPICS).filter(t => !used.has(t)).every(t => TOPICS[t].sats), 'every 11+ topic in KitePrep is part of the syllabus (SATs-only topics aside)');
 ok(CHECKLIST_ORDER.every(s => CHECKLIST[s].every(k => SKILLS[k.id].subject === s)), 'skills are grouped by subject');

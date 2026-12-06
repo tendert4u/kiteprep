@@ -44,7 +44,7 @@ function topbar() {
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
   const view = c ? 'pupil' : location.hash.startsWith('#/tutor') ? 'tutor' : 'parent';
   const viewAs = s && f ? `<label class="viewas"><span>View as</span><select data-viewas aria-label="View as">${[['pupil', 'Pupil'], ['parent', 'Parent'], ['tutor', 'Tutor']].map(([k, l]) => `<option value="${k}"${view === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
-  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>KitePrep</span></a><span class="mode">${s ? { pupil: 'Pupil', parent: 'Parent', tutor: 'Tutor' }[view] : ''}</span>${viewAs}<div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
+  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>KitePrep</span></a>${viewAs}<div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
 }
 
 function authPage(mode = 'login') {
@@ -99,9 +99,9 @@ const pickChild = id => (id && st.child(decodeURIComponent(id))) || st.kids()[0]
 /** Child chooser for grown-up pages that show one child at a time. */
 const childTabs = (base, ch, tail = '') => st.kids().length > 1 ? `<div class="childtabs" role="tablist" aria-label="Choose a child">${st.kids().map(k => `<a role="tab" href="${base}/${k.id}${tail}" class="${k.id === ch.id ? 'on' : ''}" aria-selected="${k.id === ch.id}"><span class="kav xs">${k.avatar}</span>${esc(k.name)}</a>`).join('')}</div>` : '';
 /** The tutor view's side menu. Tutor view uses the parent's login on this device: separate tutor logins aren't built yet. */
-const tutorNav = (active, ch) => `<nav class="kidnav sidenav" aria-label="Tutor menu"><p class="navh">Teaching</p>${[['syllabus', '📚', 'Syllabus'], ['lessons', '🎬', 'Lessons']].map(([id, ic, l]) => `<a href="#/tutor/${ch.id}/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}
+const tutorNav = (active, ch) => `<nav class="kidnav sidenav" aria-label="Tutor menu"><button class="navtoggle" type="button" aria-expanded="false">☰ Menu<span aria-hidden="true">▾</span></button><p class="navh">Teaching</p>${[['syllabus', '📚', 'Syllabus'], ['lessons', '🎬', 'Lessons']].map(([id, ic, l]) => `<a href="#/tutor/${ch.id}/${id}" class="${active === id ? 'on' : ''}"><span aria-hidden="true">${ic}</span>${l}</a>`).join('')}
   <p class="navh">${esc(ch.name)}</p><a href="#/parent/child/${ch.id}"><span aria-hidden="true">📊</span>Progress report</a><a href="#/parent/child/${ch.id}/homework"><span aria-hidden="true">📒</span>Homework</a><a href="#/parent/child/${ch.id}/mocks"><span aria-hidden="true">📝</span>Tests & mocks</a>
-  <p class="navnote">Tutor view uses your login on this device. Separate tutor logins are coming soon.</p></nav>`;
+  </nav><p class="muted tutornote">Tutor view uses your login on this device. Separate tutor logins are coming soon.</p>`;
 async function route() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?'); const params = new URLSearchParams(query);
   const parts = path.split('/').filter(Boolean); const [a, b, c, d] = parts;
@@ -175,6 +175,10 @@ async function route() {
   return parentHome(m);
 }
 try { const t = localStorage.getItem('studywise:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }
+// Side menu: the phone Menu button
+document.addEventListener('click', e => {
+  const t = e.target.closest('.navtoggle'); if (t) { const n = t.closest('.sidenav'); n.classList.toggle('open'); t.setAttribute('aria-expanded', n.classList.contains('open')); return; }
+});
 // Background sync notices (server mode)
 let lastSyncErr = 0;
 window.addEventListener('studywise:sync', e => {

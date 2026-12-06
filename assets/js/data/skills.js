@@ -21,6 +21,11 @@ export const SUBTOPICS = {
   'v-number-series': { add: 'Adding patterns', grow: 'Growing differences', mult: 'Multiplying patterns', alt: 'Alternating series' },
   'v-letter-sums': { 'letter-sums': 'Letter sums', 'number-links': 'Number connections' },
   'v-logic': { ordering: 'Ordering puzzles', days: 'Days & time puzzles' },
+  'v-make-word': { front: 'Front and back letters', join: 'Joining the middle' },
+  'n-cubes': { dice: 'Dice', nets: 'Opposite faces on a net' },
+  'n-counting': { triangles: 'Counting triangles', squares: 'Counting squares', rectangles: 'Counting rectangles' },
+  'n-nets': { shape: 'Naming 3D shapes from nets', 'cube-net': 'Cube nets' },
+  'm-position': { read: 'Reading coordinates', translate: 'Translations', reflect: 'Reflections', compass: 'Compass directions' },
   'n-odd-one-out': { dots: 'Counting elements', fill: 'Shading', shape: 'Shape type', sides: 'Number of sides' }
 };
 export const subName = (topic, sub) => (SUBTOPICS[topic] || {})[sub] || null;
@@ -33,5 +38,7 @@ export const PREREQS = {
   'e-antonyms': ['e-synonyms'], 'e-cloze': ['e-synonyms', 'e-grammar'], 'e-comprehension': ['e-cloze'], 'e-figurative': ['e-grammar'], 'e-punctuation': ['e-grammar'],
   'v-letter-codes': ['v-letter-series'], 'v-analogies': ['e-synonyms'], 'v-odd-two-out': ['e-synonyms'], 'v-compound': ['e-spelling'], 'v-hidden-words': ['e-spelling'],
   'v-letter-sums': ['m-calculation'], 'v-number-series': ['m-calculation'],
-  'n-analogies': ['n-series'], 'n-matrices': ['n-series'], 'n-reflection': ['n-rotation'], 'n-codes': ['n-odd-one-out']
+  'n-analogies': ['n-series'], 'n-matrices': ['n-series'], 'n-reflection': ['n-rotation'], 'n-codes': ['n-odd-one-out'],
+  'v-insert-letter': ['e-spelling'], 'v-missing-word': ['e-spelling'], 'v-move-letter': ['e-spelling'], 'v-make-word': ['v-letter-codes'],
+  'n-cubes': ['n-rotation'], 'n-nets': ['m-geometry'], 'm-position': ['m-geometry']
 };

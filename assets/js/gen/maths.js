@@ -283,3 +283,7 @@ for (const t of MATHS) {
     return base.call(this, level);
   };
 }
+
+// Position and direction
+import { POSITION } from './maths-position.js';
+MATHS.push(...POSITION);

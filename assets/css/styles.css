@@ -861,17 +861,30 @@ fieldset.pp-q { display: block; } .pp-legend { display: flex; gap: 14px; float: 
 .viewas { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 800; color: var(--muted); margin-left: 10px; }
 .viewas select { font: inherit; font-weight: 800; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 5px 28px 5px 10px; }
 .kidpick { display: grid; gap: 8px; margin-top: 10px; }
+/* Side menu: a compact icon rail, one item under the other, so every tab (down to Ask a tutor) is in view. */
+.navtoggle { display: none; }
+main:has(> .sidenav) { position: relative; padding-left: 236px; min-height: 700px; }
+main:has(> .sidenav) > .sidenav { position: absolute; left: 16px; top: 24px; width: 200px; display: flex; flex-direction: column; gap: 0; overflow: visible; margin: 0; flex-wrap: nowrap;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; box-shadow: var(--shadow); }
+main:has(> .sidenav) > .sidenav a { border: 0; background: none; border-radius: 9px; padding: 0 10px; height: 36px; color: var(--ink); font-weight: 700; font-size: .93rem; white-space: nowrap; }
+main:has(> .sidenav) > .sidenav a:hover:not(.on) { background: var(--soft); }
+main:has(> .sidenav) > .sidenav a.on { background: color-mix(in srgb, var(--brand) 13%, transparent); color: var(--brand); }
+.sidenav .navh { margin: 8px 10px 2px; font-size: .66rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sidenav .navh:first-of-type { margin-top: 2px; }
+.sidenav .navnote { margin: 10px 6px 2px; font-size: .72rem; color: var(--muted); line-height: 1.35; }
+/* the rail: icon above a short label */
+main:has(> .sidenav) { padding-left: 112px; }
+main:has(> .sidenav) > .sidenav { width: 84px; padding: 6px; }
 .sidenav .navh, .sidenav .navnote { display: none; }
-@media (min-width: 900px) {
-  main:has(> .sidenav) { position: relative; padding-left: 250px; min-height: 640px; }
-  main:has(> .sidenav) > .sidenav { position: absolute; left: 16px; top: 24px; width: 214px; display: flex; flex-direction: column; gap: 2px; overflow: visible; margin: 0;
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; box-shadow: var(--shadow); }
-  main:has(> .sidenav) > .sidenav a { border: 0; background: none; border-radius: 10px; padding: 9px 12px; color: var(--ink); font-weight: 700; }
-  main:has(> .sidenav) > .sidenav a:hover:not(.on) { background: var(--soft); }
-  main:has(> .sidenav) > .sidenav a.on { background: color-mix(in srgb, var(--brand) 13%, transparent); color: var(--brand); }
-  .sidenav .navh { display: block; margin: 10px 12px 4px; font-size: .7rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .sidenav .navh:first-child { margin-top: 2px; }
-  .sidenav .navnote { display: block; margin: 12px 8px 2px; font-size: .74rem; color: var(--muted); line-height: 1.35; }
+main:has(> .sidenav) > .sidenav a { flex-direction: column; justify-content: center; gap: 1px; height: 54px; padding: 0 2px; font-size: .64rem; font-weight: 800; text-align: center; white-space: normal; line-height: 1.1; }
+main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
+/* phones: a Menu button that opens the same list, one under the other */
+@media (max-width: 640px) {
+  main:has(> .sidenav) { padding-left: 16px; min-height: 0; }
+  main:has(> .sidenav) > .sidenav { position: static; width: auto; margin: 12px 0 4px; }
+  .navtoggle { display: flex; align-items: center; justify-content: space-between; width: 100%; font: inherit; font-weight: 800; color: inherit; background: none; border: 0; padding: 6px 8px; cursor: pointer; }
+  .sidenav:not(.open) > :not(.navtoggle) { display: none !important; }
+  .sidenav.open { display: grid !important; grid-template-columns: repeat(4, 1fr); } .sidenav.open .navtoggle { grid-column: 1 / -1; }
 }
 .childtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; } .childtabs a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); text-decoration: none; color: var(--muted); font-weight: 800; } .childtabs a.on { border-color: var(--brand); color: var(--brand); }
 .sylh { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
@@ -895,4 +908,9 @@ fieldset.pp-q { display: block; } .pp-legend { display: flex; gap: 14px; float: 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .lessonwrap { max-width: 980px; } .lessonhero { display: flex; gap: 18px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; box-shadow: var(--shadow); margin: 18px 0; border-top: 5px solid var(--sc, var(--brand)); }
 .lessonhero h1 { margin: 2px 0 6px; } .lessonpart .lp-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .lessonpart .lp-h h2 { margin: 0; } .lessonpart .lp-h .cta { margin-left: auto; }
-@media (max-width: 720px) { .sylf { grid-template-columns: 1fr; } .sylh { flex-direction: column; align-items: flex-start; } .pickup, .lessonhero { flex-direction: column; align-items: flex-start; } .sylrow { grid-template-columns: 30px minmax(0, 1fr); } .sylm { grid-column: 2; align-items: flex-start; text-align: left; } .viewas > span { display: none; } }
+@media (max-width: 720px) { .sylf { grid-template-columns: 1fr; } .sylh { flex-direction: column; align-items: flex-start; } .pickup, .lessonhero { flex-direction: column; align-items: flex-start; } .sylrow { grid-template-columns: 30px minmax(0, 1fr); } .sylm { grid-column: 2; align-items: flex-start; text-align: left; } .viewas { margin-left: 4px; font-size: .74rem; } }
+
+
+.coordgrid { max-width: 100%; height: auto; font: 700 10px var(--body, sans-serif); }
+.coordgrid .gl { stroke: var(--line); stroke-width: 1; } .coordgrid .ax { stroke: var(--ink); stroke-width: 2; } .coordgrid text { fill: var(--muted); } .coordgrid .pt { fill: var(--brand); } .coordgrid .pl { fill: var(--ink); font-size: 13px; font-weight: 900; }
+.tutornote { font-size: .82rem; margin: 0 0 10px; }
