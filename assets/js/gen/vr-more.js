@@ -33,6 +33,8 @@ const MAKE = {
     ['SHIP', 'SHOP', 'STOP'], ['LAMP', 'LACE', 'RICE'], ['BOAT', 'BOLD', 'COLD'], ['TENT', 'TEAR', 'YEAR'], ['RING', 'RIDE', 'MADE'], ['CORN', 'COAT', 'BEAT']],
   join: [['MOON', 'ONCE', 'CELL'], ['MIST', 'STOP', 'OPEN'], ['COIN', 'INTO', 'TOWN'], ['MEAL', 'ALSO', 'SOCK'], ['SHOP', 'OPEN', 'ENDS'], ['IDEA', 'EAST', 'STEP'], ['ACHE', 'HERE', 'REST']]
 };
+// Every word in the make-a-word banks is a real word, so they double as believable wrong options.
+const REAL4 = [...new Set(Object.values(MAKE).flat(2))];
 const RULE = { front: (a, b) => a.slice(0, 2) + b.slice(2), join: (a, b) => a.slice(2) + b.slice(0, 2) };
 const RULE_SAY = { front: 'the first two letters of the left word, then the last two letters of the right word', join: 'the last two letters of the left word, then the first two letters of the right word' };
 
@@ -56,7 +58,8 @@ export const VR_MORE = [
     lesson: { ideas: ['In the first two groups, the middle word is made from letters of the two outside words.', 'Number the letters of each outside word 1 2 3 4, then find where each letter of the middle word came from.', 'Use exactly the same positions in the last group.'], tip: 'Write the numbers under the letters. The rule is always the same in all three groups.' },
     gen() { const rule = pick(['front', 'front', 'join']); const [e1, e2, t] = shuffle(MAKE[rule]).slice(0, 3); const ans = t[1];
       const box = (x, mid) => `<span>${x[0]} (${mid}) ${x[2]}</span>`;
-      const ds = [RULE.front(t[0], t[2]), RULE.join(t[0], t[2]), t[2].slice(0, 2) + t[0].slice(2), t[0].slice(2) + t[2].slice(2), t[0].slice(0, 2) + t[2].slice(0, 2), ...shuffle(MAKE[rule].map(x => x[1]))];
+      const shared = w => [...w].filter((c, i) => c === ans[i]).length; // letters in the same place as the answer
+      const ds = shuffle(REAL4.filter(w => w !== ans && w !== t[0] && w !== t[2])).sort((a, b) => shared(b) - shared(a));
       return Q({ sub: rule, prompt: `Find the word that completes the last group in the same way as the first two.<div class="wgrp">${box(e1, e1[1])}${box(e2, e2[1])}${box(t, '?')}</div>`, ...mc(ans, ds, 5),
         explain: [`Look at the first group: ${e1[1]} is made from ${e1[0]} and ${e1[2]}.`, `The rule is: ${RULE_SAY[rule]}. Check with the second group: ${e2[0]} and ${e2[2]} make ${e2[1]} ✓`, `Use the same rule on ${t[0]} and ${t[2]}: <b>${ans}</b>.`] }); } }
 ];

@@ -914,3 +914,4 @@ main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
 .coordgrid { max-width: 100%; height: auto; font: 700 10px var(--body, sans-serif); }
 .coordgrid .gl { stroke: var(--line); stroke-width: 1; } .coordgrid .ax { stroke: var(--ink); stroke-width: 2; } .coordgrid text { fill: var(--muted); } .coordgrid .pt { fill: var(--brand); } .coordgrid .pl { fill: var(--ink); font-size: 13px; font-weight: 900; }
 .tutornote { font-size: .82rem; margin: 0 0 10px; }
+.coordgrid .pl { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }

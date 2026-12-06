@@ -11,8 +11,8 @@ function gridSVG(pts, { min = 0, max = 6 } = {}) {
   let g = '';
   for (let v = min; v <= max; v++) g += `<line x1="${o(v)}" y1="${oy(min)}" x2="${o(v)}" y2="${oy(max)}" class="gl"/><line x1="${o(min)}" y1="${oy(v)}" x2="${o(max)}" y2="${oy(v)}" class="gl"/>`;
   g += `<line x1="${o(min)}" y1="${oy(0)}" x2="${o(max)}" y2="${oy(0)}" class="ax"/><line x1="${o(0)}" y1="${oy(min)}" x2="${o(0)}" y2="${oy(max)}" class="ax"/>`;
-  for (let v = min; v <= max; v++) if (v) g += `<text x="${o(v)}" y="${oy(0) + 14}" text-anchor="middle">${v}</text><text x="${o(0) - 8}" y="${oy(v) + 4}" text-anchor="end">${v}</text>`;
-  g += `<text x="${o(0) - 8}" y="${oy(0) + 14}" text-anchor="end">0</text><text x="${o(max) + 10}" y="${oy(0) + 4}">x</text><text x="${o(0) - 3}" y="${oy(max) - 8}">y</text>`;
+  for (let v = min; v <= max; v++) if (v) g += `<text x="${o(v)}" y="${oy(0) + 14}" text-anchor="middle">${v < 0 ? '−' + -v : v}</text><text x="${o(0) - 6}" y="${oy(v) + 4}" text-anchor="end">${v < 0 ? '−' + -v : v}</text>`;
+  g += `<text x="${o(0) + (min < 0 ? 4 : -8)}" y="${oy(0) + 14}" text-anchor="${min < 0 ? 'start' : 'end'}">0</text><text x="${o(max) + 10}" y="${oy(0) + 4}">x</text><text x="${o(0) - 3}" y="${oy(max) - 8}">y</text>`;
   g += pts.map(([x, y, l]) => `<circle cx="${o(x)}" cy="${oy(y)}" r="4.5" class="pt"/><text x="${o(x) + 7}" y="${oy(y) - 7}" class="pl">${l}</text>`).join('');
   return `<svg class="coordgrid" viewBox="0 0 ${W} ${W}" width="${Math.min(W, 300)}" role="img" aria-label="coordinate grid">${g}</svg>`;
 }
