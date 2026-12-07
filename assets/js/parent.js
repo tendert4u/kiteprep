@@ -407,9 +407,11 @@ function bindChildForm(root, c) {
     const data = { name: d.get('name'), dob: d.get('dob') || null, year: +d.get('year'), avatar: d.get('avatar'), pin: d.get('pin') || '', exams: exs.length ? exs : ['universal'], schools, dailyMins: +d.get('daily'), schedule: { ...(c?.schedule || {}), setting: d.get('setting') === 'home' ? 'home' : 'school' } };
     if (c) { st.updateChild(c.id, data); c.today = null; c.plan = null; toast('Saved ✓'); return go('#/parent/child/' + c.id); }
     const s = st.seatInfo(); if (s.free <= 0) return siblingUpsell(data);
-    const k = st.addChild(data); st.updateChild(k.id, { dailyMins: data.dailyMins, schedule: data.schedule }); toast(`🎉 ${esc(k.name)}'s plan is ready`); go('#/parent/child/' + k.id);
+    const k = st.addChild(data); st.updateChild(k.id, { dailyMins: data.dailyMins, schedule: data.schedule }); toast(`🎉 ${esc(k.name)}'s plan is ready`); go(afterAdd(k));
   };
 }
+/** New families who came from the welcome page go back there to choose a dashboard. */
+function afterAdd(k) { let w = null; try { w = sessionStorage.getItem('kp-after-add'); sessionStorage.removeItem('kp-after-add'); } catch (e) { /* ignore */ } return w === 'welcome' ? '#/welcome' : '#/parent/child/' + k.id; }
 export function addChildPage(root) { root.innerHTML = `${nav('add')}<section class="card">${childForm(null)}</section>`; bindChildForm(root, null); }
 function siblingUpsell(data) {
   const f = st.family(); const p = f.plan; const cyc = p.cycle;
@@ -421,11 +423,11 @@ function siblingUpsell(data) {
     if (st.serverMode()) {
       e.target.disabled = true; e.target.textContent = 'Adding a place…';
       try { await st.addSeat(); } catch (x) { e.target.disabled = false; e.target.textContent = `Confirm & add ${data.name}`; return toast(x.message, 'bad'); }
-      const k = st.addChild(data); m.close(); toast(`🎉 ${esc(k.name)} added to your family`); return go('#/parent/child/' + k.id);
+      const k = st.addChild(data); m.close(); toast(`🎉 ${esc(k.name)} added to your family`); return go(afterAdd(k));
     }
     if (fromSolo) p.tier = 'family'; else { if (p.extraSeats >= st.SIBLING.max) { toast('Maximum family size reached', 'bad'); return; } p.extraSeats++; }
     if (p.status !== 'trial') f.invoices.unshift({ id: 'INV-' + (1001 + f.invoices.length), date: Date.now(), amount: fromSolo ? st.PLANS.family[cyc] - st.PLANS.solo[cyc] : st.SIBLING[cyc], desc: fromSolo ? 'Upgrade to Family plan (pro rata)' : `Sibling seat for ${data.name} (pro rata)`, method: p.method ? p.method.label : '—', status: 'Paid' });
-    st.persist(); const k = st.addChild(data); m.close(); toast(`🎉 ${esc(k.name)} added to your family`); go('#/parent/child/' + k.id);
+    st.persist(); const k = st.addChild(data); m.close(); toast(`🎉 ${esc(k.name)} added to your family`); go(afterAdd(k));
   };
 }
 

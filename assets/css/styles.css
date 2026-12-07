@@ -915,3 +915,23 @@ main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
 .coordgrid .gl { stroke: var(--line); stroke-width: 1; } .coordgrid .ax { stroke: var(--ink); stroke-width: 2; } .coordgrid text { fill: var(--muted); } .coordgrid .pt { fill: var(--brand); } .coordgrid .pl { fill: var(--ink); font-size: 13px; font-weight: 900; }
 .tutornote { font-size: .82rem; margin: 0 0 10px; }
 .coordgrid .pl { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+
+/* Welcome page for new families */
+.welcome { max-width: 1120px; }
+.whero { text-align: center; padding: 20px 8px 8px; } .whero h1 { margin: 4px 0 8px; } .whero .lede { max-width: 680px; margin: 0 auto 16px; }
+.wsteps { list-style: none; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 0; margin: 8px 0 16px; }
+.wsteps li { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-weight: 800; color: var(--muted); }
+.wsteps b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--soft); color: var(--ink); }
+.wsteps li.now { color: var(--ink); border-color: var(--brand); } .wsteps li.now b { background: var(--brand); color: #fff; } .wsteps li.done b { background: #1D8F52; color: #fff; }
+.wlayout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.wmain { display: grid; gap: 16px; } .wmain .card h2, .wmore h2 { margin-top: 0; }
+.wreg { position: sticky; top: 76px; }
+.wdays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .wday { background: var(--soft); border-radius: 12px; padding: 12px; } .wday h3 { font-size: 1rem; margin: 4px 0; }
+.wdn { display: inline-block; background: var(--sun); color: var(--sun-ink); font-weight: 900; font-size: .75rem; border-radius: 999px; padding: 2px 10px; }
+.wgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; } .witem { display: flex; gap: 10px; } .witem > span { font-size: 1.6rem; } .witem h3 { font-size: 1rem; margin: 0 0 2px; } .witem p { margin: 0; }
+.wplans { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; } .wplan { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; } .wplan h3 { margin: 0; } .wplan .price { font-size: 1.6rem; font-weight: 900; margin: 4px 0; } .wplan .price small { font-size: .85rem; color: var(--muted); }
+.wlinks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; } .wlink { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 12px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; } .wlink:hover { border-color: var(--brand); } .wlink > span:first-child { font-size: 1.4rem; } .wlink small { display: block; color: var(--muted); }
+.wdoors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 8px 0 12px; } .wdoor { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; } .wdoor h2 { margin: 0; } .wdi { font-size: 2.4rem; } .wkids { display: flex; flex-wrap: wrap; gap: 8px; }
+.wmore { margin-top: 16px; } .wmore summary { cursor: pointer; font-weight: 900; } .wmore[open] summary { margin-bottom: 12px; } .wmore > section { margin-bottom: 12px; box-shadow: none; }
+@media (max-width: 900px) { .wlayout { grid-template-columns: 1fr; } .wreg { position: static; order: -1; } .wdoors { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .wdays, .wgrid, .wplans, .wlinks { grid-template-columns: 1fr; } }
