@@ -941,3 +941,18 @@ main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
 .v-work { display: flex; flex-direction: column; gap: .45em; }
 .v-work .v-step.done { opacity: .62; font-size: .86em; } .v-work .v-step.done .v-num { animation: none; background: #A9C7B4; }
 .v-work + .v-ans { margin-top: .5em; }
+
+/* Floating whiteboard (pupil area): a button that stays put, and a window that can be dragged and resized */
+.fwb-fab { position: fixed; right: 18px; bottom: 18px; z-index: 85; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border: 0; border-radius: 999px; background: var(--brand); color: #fff; font: inherit; font-weight: 900; cursor: pointer; box-shadow: 0 10px 28px rgba(20,30,80,.35); }
+.fwb-fab:hover { transform: translateY(-2px); } .fwb-fab span { font-size: 1.25rem; } .fwb-fab[hidden] { display: none; }
+.fwb { position: fixed; z-index: 90; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px rgba(10,15,40,.35); overflow: hidden; min-width: 280px; min-height: 300px; }
+.fwb.moving { opacity: .92; user-select: none; }
+.fwb-h { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--brand); color: #fff; cursor: move; touch-action: none; user-select: none; }
+.fwb-h b { flex: 1; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fwb-grip { opacity: .8; font-size: 1.1rem; }
+.fwb-b { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: rgba(255,255,255,.18); color: #fff; font: inherit; font-weight: 900; cursor: pointer; text-decoration: none; }
+.fwb-body { flex: 1; min-height: 0; display: flex; flex-direction: column; } .fwb-load { margin: auto; }
+.fwb .wb { flex: 1; min-height: 0; border: 0; border-radius: 0; --wb-h: auto; } .fwb .wb-stage { flex: 1; min-height: 0; height: auto; }
+.fwb .wb-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } .fwb .wb-grp { flex: none; } .fwb .wb-status { display: none; }
+.fwb-rs { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 58%, transparent 58%, transparent 70%, var(--muted) 70%, var(--muted) 78%, transparent 78%); }
+@media (max-width: 640px) { .fwb-fab { right: 12px; bottom: 12px; padding: 12px 14px; } .fwb-fab b { display: none; } }
+@media print { .fwb-fab, .fwb { display: none; } }

@@ -21,6 +21,7 @@ import { calendarPage } from './calendar.js';
 import { guidesPage } from './parent-guides.js';
 import { syllabusPage, lessonPage } from './syllabus-browser.js';
 import { welcomePage } from './welcome.js';
+import { syncFloatBoard } from './floatboard.js';
 import { lessonVideo, playVideo } from './tutor.js';
 import { question } from './data/syllabus.js';
 import { videosPage as tutorVideos } from './videos.js';
@@ -193,7 +194,9 @@ initTips();
 // Error monitoring: unexpected errors are sent to the server log (admins see them on the dashboard).
 window.addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) st.reportError(e.message, e.error?.stack || `${e.filename}:${e.lineno}`); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && !r.offline && !r.status) st.reportError(String(r.message || r), r.stack); });
-window.addEventListener('hashchange', route);
+// The floating whiteboard follows the page: shown for pupils, hidden for grown-ups and on pages with their own board.
+const routeAndBoard = () => Promise.resolve(route()).finally(syncFloatBoard);
+window.addEventListener('hashchange', routeAndBoard);
 startStudyClock();
-st.init().then(route).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>KitePrep couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
+st.init().then(routeAndBoard).catch(e => { app.innerHTML = `<main class="wrap"><div class="card"><h2>KitePrep couldn't start</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="app.html">Try again</a></div></main>`; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
