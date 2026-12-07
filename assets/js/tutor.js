@@ -10,7 +10,10 @@ import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
 // Put a staged diagram beside the scene text (the diagram builds up one step at a time as Pip talks).
 const withDgm = (html, spec, stage, anim = 'new') => { const d = spec ? renderDiagram(spec, stage, { anim }) : ''; return d ? `<div class="v-split"><div class="v-txt">${html}</div><div class="v-dgm">${d}</div></div>` : html; };
 
-const MAX_SECONDS = 6 * 60;
+const MAX_SECONDS = 9 * 60;
+/** Steps written so far, like working on a real board: earlier steps stay up (faded), the current one is bright. cur = -1: all done. */
+const working = (steps, cur) => `<div class="v-work">${steps.slice(0, cur < 0 ? steps.length : cur + 1).map((st, j) => `<div class="v-step${j !== cur ? ' done' : ''}"><span class="v-num">${j + 1}</span><div>${st}</div></div>`).join('')}</div>`;
+const HOLD = 1600; // extra time on each step so children can read and copy the working
 // Pip and friends live in crew.js. PIP_SVG draws Pip (the host); tutorSVG draws any tutor.
 export const PIP_SVG = (cls = '', o = {}) => tutorSVG('pip', cls, o);
 export const PIP_KITE = KITE;
@@ -24,11 +27,11 @@ const POPS = ['⭐', '🌟', '✨', '💡', '🎉', '🧠', '🚀', '👏'];
 export function lessonVideo(topic, example, { challenge = null } = {}) {
   const sc = []; const who = tutorFor(topic); const me = CREW[who]; sc.tutor = who;
   sc.push({ mood: 'wave', title: topic.title, show: `<div class="v-title"><small>${esc(topic.strand || '')}</small><h2>${esc(topic.title)}</h2></div>`, say: `Hi! I'm ${me.name}, ${me.intro}! Today we're learning ${topic.title}. Let's go!`, pop: '👋' });
-  topic.lesson.ideas.forEach((idea, i) => sc.push({ mood: i % 2 ? 'think' : 'happy', title: `Big idea ${i + 1}`, show: withDgm(`<div class="v-idea"><span class="v-num">${i + 1}</span><p>${idea}</p></div>`, CONCEPT[topic.id]?.[i], 99, 'all'), say: speakable(idea), pop: POPS[i % POPS.length] }));
+  topic.lesson.ideas.forEach((idea, i) => sc.push({ mood: i % 2 ? 'think' : 'happy', kind: 'idea', hold: 600, title: `Big idea ${i + 1}`, show: withDgm(`<div class="v-idea"><span class="v-num">${i + 1}</span><p>${idea}</p></div>`, CONCEPT[topic.id]?.[i], 99, 'all'), say: speakable(idea), pop: POPS[i % POPS.length] }));
   if (example) {
     sc.push({ mood: 'think', title: 'Let\'s try one together', show: withDgm(`<div class="v-q">${example.diagram ? '' : example.visualHtml || ''}<div class="v-qp">${example.prompt}</div></div>`, example.diagram, 0), say: `Let's try one together. ${speakable(example.prompt)}`, pop: '🤔' });
-    example.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: withDgm(`<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, example.diagram, i + 1), say: speakable(st) }));
-    sc.push({ mood: 'wow', title: 'The answer', show: withDgm(`<div class="v-ans">Answer: <b>${esc(strip(example.answerLabel || example.answer))}</b></div>`, example.diagram, 99, 'none'), say: `So the answer is ${speakable(example.answerLabel || example.answer)}. Brilliant!`, confetti: true, pop: '🎉' });
+    example.explain.forEach((st, i) => sc.push({ mood: 'happy', kind: 'step', hold: HOLD, title: `Step ${i + 1} of ${example.explain.length}`, show: withDgm(working(example.explain, i), example.diagram, i + 1), say: speakable(st) }));
+    sc.push({ mood: 'wow', kind: 'answer', hold: HOLD, title: 'The answer', show: withDgm(`${working(example.explain, -1)}<div class="v-ans">Answer: <b>${esc(strip(example.answerLabel || example.answer))}</b></div>`, example.diagram, 99, 'none'), say: `So the answer is ${speakable(example.answerLabel || example.answer)}. Brilliant!`, confetti: true, pop: '🎉' });
   }
   sc.push({ mood: 'happy', title: 'Top tip', show: withDgm(`<div class="v-tip"><b>Top tip</b><p>${topic.lesson.tip}</p></div>`, TIP_DIAGRAM[topic.id], 99, 'all'), say: `Here's my top tip. ${speakable(topic.lesson.tip)}`, pop: '💡' });
   if (challenge) sc.push({ mood: 'think', title: `Your turn! ${me.name}'s challenge`, cta: true, show: withDgm(`<div class="v-q"><div class="v-qp">${challenge.prompt}</div><p class="v-chal">✏️ Work it out on your whiteboard, then press <b>Check my working</b>. I'll give you a hint, not the answer!</p></div>`, challenge.diagram && ['rect', 'tri-area', 'cuboid', 'lshape', 'line-angles', 'iso', 'polygon', 'tri-angles'].includes(challenge.diagram.type) ? challenge.diagram : null, 0), say: `Now it's your turn! Here's a challenge. ${speakable(challenge.prompt)} Work it out on your whiteboard, show every step, then press check my working. I'll give you a hint, but not the answer!`, pop: '✏️' });
@@ -41,13 +44,13 @@ export function fixVideo(topic, q, given, misLabel = null) {
   sc.push({ mood: 'think', title: 'The question', show: withDgm(`<div class="v-q">${q.diagram ? '' : q.visualHtml || ''}<div class="v-qp">${q.prompt}</div>${given != null && !q.pics ? `<div class="v-given">You answered: <s>${esc(strip(given))}</s></div>` : ''}</div>`, q.diagram, 0), say: `Here's the question. ${speakable(q.prompt)}`, pop: '🔍' });
   if (misLabel || (given != null && q.mis && q.mis[given])) { const lab = misLabel || q.mis[given]; sc.push({ mood: 'think', title: 'A common mix-up', show: `<div class="v-idea"><span class="v-num">⚠️</span><p>Lots of people get caught out here: <b>${esc(lab)}</b>. Let's see why.</p></div>`, say: `Here's a really common mix-up: ${speakable(lab)}. Let's see why that trips us up.`, pop: '⚠️' }); }
   sc.push({ mood: 'think', title: 'Remember the foundation', show: `<div class="v-idea"><span class="v-num">💡</span><p>${topic.lesson.ideas[0]}</p></div>`, say: `First, remember the foundation. ${speakable(topic.lesson.ideas[0])}` });
-  q.explain.forEach((st, i) => sc.push({ mood: 'happy', title: `Step ${i + 1}`, show: withDgm(`<div class="v-step"><span class="v-num">${i + 1}</span><div>${st}</div></div>`, q.diagram, i + 1), say: speakable(st) }));
-  sc.push({ mood: 'wow', title: 'The answer', show: withDgm(`<div class="v-ans">${q.pics ? 'The correct figure:' : 'Correct answer:'} <b>${q.pics ? q.answer : esc(strip(q.answerLabel || q.answer))}</b></div>`, q.diagram, 99, 'none'), say: q.pics ? `And that's the correct figure. Nice work sticking with it!` : `So the correct answer is ${speakable(q.answerLabel || q.answer)}. Nice work sticking with it!`, confetti: true, pop: '🎉' });
+  q.explain.forEach((st, i) => sc.push({ mood: 'happy', kind: 'step', hold: HOLD, title: `Step ${i + 1} of ${q.explain.length}`, show: withDgm(working(q.explain, i), q.diagram, i + 1), say: speakable(st) }));
+  sc.push({ mood: 'wow', kind: 'answer', hold: HOLD, title: 'The answer', show: withDgm(`${working(q.explain, -1)}<div class="v-ans">${q.pics ? 'The correct figure:' : 'Correct answer:'} <b>${q.pics ? q.answer : esc(strip(q.answerLabel || q.answer))}</b></div>`, q.diagram, 99, 'none'), say: q.pics ? `And that's the correct figure. Nice work sticking with it!` : `So the correct answer is ${speakable(q.answerLabel || q.answer)}. Nice work sticking with it!`, confetti: true, pop: '🎉' });
   sc.push({ mood: 'wave', title: 'Top tip', show: `<div class="v-tip"><b>Remember next time</b><p>${topic.lesson.tip}</p></div>`, say: `Remember next time: ${speakable(topic.lesson.tip)} You've got this!`, pop: '🌟' });
   return trim(sc);
 }
-export const estSeconds = scenes => Math.round(scenes.reduce((t, s) => t + Math.max(4, s.say.split(/\s+/).length / 2.6 + 1.2), 0));
-function trim(sc) { while (estSeconds(sc) > MAX_SECONDS && sc.length > 4) sc.splice(sc.length - 3, 1); return sc; }
+export const estSeconds = scenes => Math.round(scenes.reduce((t, s) => t + Math.max(5, s.say.split(/\s+/).length / 2.3 + 1.3 + (s.hold || 0) / 1000), 0));
+function trim(sc) { while (estSeconds(sc) > MAX_SECONDS) { const ideas = sc.map((s, i) => s.kind === 'idea' ? i : -1).filter(i => i >= 0); if (ideas.length <= 2) break; sc.splice(ideas.at(-1), 1); } return sc; }
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 /* ---------- voice ---------- */
@@ -84,6 +87,7 @@ export function say(text, { onstart, onend, rate = 1, who = 'pip' } = {}) {
 }
 
 /* ---------- player ---------- */
+const TEACH_PACE = 0.92; // lessons are spoken a little slower than normal conversation
 export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}) {
   const total = estSeconds(scenes); const who = scenes.tutor || 'pip'; const me = CREW[who] || CREW.pip;
   const el = document.createElement('div'); el.className = 'vmodal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
@@ -95,7 +99,7 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
     <div class="vctl"><button class="vb vprev" aria-label="Previous scene">⏮</button><button class="vb vplay" aria-label="Play">▶</button><button class="vb vnext" aria-label="Next scene">⏭</button>
       <span class="vscene"></span><span class="vsp"></span>
       <label class="vtog"><input type="checkbox" class="vcc" checked> Captions</label><label class="vtog"><input type="checkbox" class="vvoice" checked> 🔊 Voice</label>
-      <select class="vrate" aria-label="Speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select></div></div>`;
+      <select class="vrate" aria-label="Speed"><option value="0.75">0.75×</option><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select></div></div>`;
   document.body.appendChild(el); document.body.classList.add('noscroll');
   const $ = s => el.querySelector(s);
   let i = 0, playing = false, timer = null, startedAt = 0, token = 0, heard = false;
@@ -107,14 +111,21 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
     $('.vcap').textContent = s.say; $('.vcap').hidden = !$('.vcc').checked;
     $('.vscene').textContent = `${i + 1} / ${scenes.length}`; if (cta) $('.vcta').hidden = !s.cta;
     const before = scenes.slice(0, i).reduce((t, x) => t + estSeconds([x]), 0); $('.vprog i').style.width = (before / total * 100) + '%';
-    if (s.pop) { const p = document.createElement('span'); p.className = 'vpop'; p.textContent = s.pop; p.style.left = (55 + Math.random() * 35) + '%'; p.style.top = (8 + Math.random() * 30) + '%'; $('.vpops').appendChild(p); setTimeout(() => p.remove(), 2600); }
+    if (s.pop) { const p = document.createElement('span'); p.className = 'vpop'; p.textContent = s.pop; p.style.right = (1 + Math.random() * 4) + '%'; p.style.top = (6 + Math.random() * 30) + '%'; $('.vpops').appendChild(p); setTimeout(() => p.remove(), 2600); }
     if (s.confetti) confetti($('.vconf'));
+    fit();
+  }
+  function fit() {
+    const ch = $('.vchalk'), sh = $('.vshow'); if (!ch || !sh) return;
+    sh.style.fontSize = ''; let f = parseFloat(getComputedStyle(sh).fontSize), d = ch.clientHeight * .8; ch.style.setProperty('--dmax', Math.round(d) + 'px');
+    for (let k = 0; k < 16 && (ch.scrollHeight > ch.clientHeight + 2 || ch.scrollWidth > ch.clientWidth + 2); k++) { f *= .92; d *= .9; sh.style.fontSize = f + 'px'; ch.style.setProperty('--dmax', Math.round(d) + 'px'); }
+    ch.scrollTop = ch.scrollHeight; // if it still doesn't fit, keep the newest working in view
   }
   function speak() {
     const s = scenes[i]; const my = ++token; const pip = $('.vpip .pip'); pip.classList.add('talking');
-    const minMs = Math.max(2500, s.say.split(/\s+/).length / 3.4 * 1000 / (+$('.vrate').value));
+    const minMs = Math.max(3500, s.say.split(/\s+/).length / 2.3 * 1000 / (+$('.vrate').value)) + (s.hold || 0);
     // If speech ends suspiciously early (no voice installed, muted engine), keep the scene up long enough to read.
-    const done = () => { if (my !== token) return; const left = minMs - (Date.now() - startedAt); if (left > 120) { timer = setTimeout(() => { startedAt -= left; done(); }, left); return; } pip.classList.remove('talking'); if (playing) { if (i < scenes.length - 1) { i++; render(); timer = setTimeout(speak, 450); } else { playing = false; ui(); $('.vprog i').style.width = '100%'; } } };
+    const done = () => { if (my !== token) return; const left = minMs - (Date.now() - startedAt); if (left > 120) { timer = setTimeout(() => { startedAt -= left; done(); }, left); return; } pip.classList.remove('talking'); if (playing) { if (i < scenes.length - 1) { i++; render(); timer = setTimeout(speak, 1300); } else { playing = false; ui(); $('.vprog i').style.width = '100%'; } } };
     const rate = +$('.vrate').value; startedAt = Date.now();
     if (hasTTS && $('.vvoice').checked) {
       speechSynthesis.cancel(); try { speechSynthesis.resume(); } catch (e) { /* Chrome can get stuck paused */ }
@@ -124,18 +135,19 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
       // Fallback in case the browser never fires onend
       const ms = Math.max(3000, s.say.split(/\s+/).length / 2.4 * 1000 / rate) * 1.6 + 6000; // generous: long text is spoken in pieces, and a gap between pieces must not end the scene early timer = setTimeout(() => { if (my === token && speechSynthesis.speaking === false) done(); }, ms);
       // The tutor's own recorded voice when there is one; the device voice otherwise
-      sayAs(who, forSpeech(s.say), { rate: voiceRate() * rate, onstart, onend: done, device: () => speakText(forSpeech(s.say), { voice: v, pitch: pitchFor(who, v), rate: voiceRate() * rate, onstart, onend: done }) });
-    } else timer = setTimeout(done, Math.max(3200, s.say.split(/\s+/).length / 2.6 * 1000 / rate + 800));
+      sayAs(who, forSpeech(s.say), { rate: voiceRate() * rate * TEACH_PACE, onstart, onend: done, device: () => speakText(forSpeech(s.say), { voice: v, pitch: pitchFor(who, v), rate: voiceRate() * rate * TEACH_PACE, onstart, onend: done }) });
+    } else timer = setTimeout(done, Math.max(3800, s.say.split(/\s+/).length / 2.1 * 1000 / rate + 1200) + (s.hold || 0));
   }
   function stop() { token++; clearTimeout(timer); stopOwnVoice(); if (hasTTS) speechSynthesis.cancel(); $('.vpip .pip').classList.remove('talking'); }
   function ui() { $('.vplay').textContent = playing ? '⏸' : '▶'; $('.vplay').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('.vbig').hidden = playing; }
   function play() { playing = true; ui(); speak(); }
   function pause() { playing = false; stop(); ui(); }
   function go(d) { stop(); i = Math.max(0, Math.min(scenes.length - 1, i + d)); render(); if (playing) speak(); }
-  function close(skip = false) { pause(); el.remove(); document.body.classList.remove('noscroll'); document.removeEventListener('keydown', key); if (!skip) onClose && onClose(); }
+  function close(skip = false) { pause(); el.remove(); removeEventListener('resize', fit); document.body.classList.remove('noscroll'); document.removeEventListener('keydown', key); if (!skip) onClose && onClose(); }
   if (cta) $('.vcta').onclick = () => { close(true); cta.onClick(); };
   const key = e => { if (e.key === 'Escape') close(); if (e.key === ' ' && e.target.tagName !== 'SELECT') { e.preventDefault(); playing ? pause() : play(); } if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
   document.addEventListener('keydown', key);
+  addEventListener('resize', fit);
   $('.vplay').onclick = () => playing ? pause() : play(); $('.vbig').onclick = play;
   $('.vprev').onclick = () => go(-1); $('.vnext').onclick = () => go(1); $('.vx').onclick = () => close();
   $('.vcc').onchange = () => { $('.vcap').hidden = !$('.vcc').checked; };

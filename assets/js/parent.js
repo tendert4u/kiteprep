@@ -235,7 +235,7 @@ async function reportsTab(T, c) {
 }
 
 /* ---------- study plan ---------- */
-const PKIND = { stretch: '🚀 Stretch', learn: '🎬 Learn', practice: '💪 Practise', check: '🏅 Mastery check', review: '🔁 Review', timed: '⏱ Timed', mock: '📝 Mock exam', writing: '✍️ Writing' };
+const PKIND = { stretch: '🚀 Stretch', learn: '🎬 Learn', practice: '💪 Practice', check: '🏅 Mastery check', review: '🔁 Review', timed: '⏱ Timed', mock: '📝 Mock exam', writing: '✍️ Writing' };
 function planTab(T, c, pr) {
   const plan = st.refreshPlan(c); const s = plan.settings; const today = st.L.dayKey(); const wk = plan.weeks[0]; const ai = c.ai?.plan; const aiOn = st.serverMode() && st.serverInfo()?.ai;
   const item = it => `<div class="pitem ${it.topic ? 's-' + TOPICS[it.topic].subject : ''}">${PKIND[it.kind] || it.kind}${it.topic ? `: ${TOPICS[it.topic].title}` : ''} <small class="muted">${it.mins}m</small></div>`;

@@ -265,8 +265,8 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .vplayer { width: min(100%, 960px); background: #12162E; border-radius: 22px; overflow: hidden; color: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
 .vtop { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-family: var(--display); } .vtop b { flex: 1; font-weight: 600; } .vlen { font-size: .85rem; opacity: .7; }
 .vx { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-weight: 900; }
-.vstage { position: relative; aspect-ratio: 16 / 9; background: radial-gradient(ellipse at 30% 0%, #3B4CA8, #1B2152 70%); overflow: hidden; }
-.vboard { position: absolute; left: 4%; top: 7%; width: 64%; height: 70%; background: #1F4D3A; border: 10px solid #8B5A2B; border-radius: 14px; box-shadow: inset 0 0 40px rgba(0,0,0,.4); }
+.vstage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(64px, 12%, 112px); grid-template-rows: auto auto; gap: 10px 12px; padding: 14px; background: radial-gradient(ellipse at 30% 0%, #3B4CA8, #1B2152 70%); overflow: hidden; }
+.vboard { position: relative; grid-column: 1; grid-row: 1; height: clamp(250px, 54vh, 500px); background: #1F4D3A; border: 10px solid #8B5A2B; border-radius: 14px; box-shadow: inset 0 0 40px rgba(0,0,0,.4); }
 .vchalk { position: absolute; inset: 0; padding: 4% 5%; display: flex; flex-direction: column; gap: 8px; color: #F4F7F2; font-family: var(--display); overflow: auto; }
 .vscene-t { font-size: clamp(.7rem, 1.6vw, .95rem); text-transform: uppercase; letter-spacing: .1em; opacity: .7; font-family: var(--body); font-weight: 800; }
 .vshow { font-size: clamp(.85rem, 2.1vw, 1.35rem); line-height: 1.35; animation: chalkin .6s ease both; } .vshow b { color: #FFE27A; } .vshow .frac span:first-child { border-color: #fff; }
@@ -278,13 +278,13 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .v-ans { font-size: 1.3em; background: rgba(255,226,122,.15); border: 3px dashed #FFE27A; border-radius: 14px; padding: 10px 14px; animation: pop .6s cubic-bezier(.2,1.6,.5,1); } .v-ans svg { background: #fff; border-radius: 8px; width: 70px; height: 70px; vertical-align: middle; --ink: #18203A; --card: #fff; }
 .v-tip { background: #FFC23D; color: #3A2600; border-radius: 14px; padding: 12px 16px; transform: rotate(-1.5deg); animation: pop .6s cubic-bezier(.2,1.6,.5,1); } .v-tip b { font-family: var(--body); text-transform: uppercase; letter-spacing: .08em; font-size: .7em; }
 @keyframes chalkin { from { opacity: 0; transform: translateY(12px); filter: blur(2px); } }
-.vpip { position: absolute; right: 3%; bottom: 0; width: 28%; } .vpip .pip { width: 100%; height: auto; }
+.vpip { grid-column: 2; grid-row: 1; align-self: end; width: 100%; } .vpip .pip { width: 100%; height: auto; display: block; }
 .vpops { position: absolute; inset: 0; pointer-events: none; } .vpop { position: absolute; font-size: clamp(1.6rem, 5vw, 3.4rem); animation: popfloat 2.6s ease forwards; }
 @keyframes popfloat { 0% { transform: scale(0) rotate(-20deg); opacity: 0; } 15% { transform: scale(1.3) rotate(8deg); opacity: 1; } 30% { transform: scale(1) rotate(0); } 85% { opacity: 1; } 100% { transform: translateY(-40px); opacity: 0; } }
 .vconf, .panel, .feedback { position: relative; } .vconf { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .vconf i, .panel > i, .feedback > i { position: absolute; top: -10px; width: 9px; height: 14px; border-radius: 2px; animation: fall linear forwards; pointer-events: none; }
 @keyframes fall { to { top: 105%; transform: rotate(720deg) translateX(30px); } }
-.vcap { position: absolute; left: 4%; right: 33%; bottom: 4%; background: rgba(0,0,0,.72); padding: 6px 12px; border-radius: 10px; font-size: clamp(.72rem, 1.7vw, 1rem); font-weight: 700; line-height: 1.35; }
+.vcap { grid-column: 1 / -1; grid-row: 2; min-height: 2.7em; background: rgba(0,0,0,.72); padding: 6px 12px; border-radius: 10px; font-size: clamp(.72rem, 1.7vw, 1rem); font-weight: 700; line-height: 1.35; }
 .vbig { position: absolute; inset: 0; margin: auto; width: 86px; height: 86px; border-radius: 50%; border: 0; background: #FFC23D; color: #3A2600; font-size: 2.2rem; cursor: pointer; box-shadow: 0 8px 30px rgba(0,0,0,.4); animation: pulse 1.6s infinite; }
 .vbar { padding: 0 14px; } .vprog { position: relative; height: 6px; background: rgba(255,255,255,.15); border-radius: 99px; margin-top: 10px; } .vprog i { display: block; height: 100%; background: #FFC23D; border-radius: 99px; transition: width .4s; } .vprog span { position: absolute; top: -2px; width: 2px; height: 10px; background: rgba(255,255,255,.4); }
 .vctl { display: flex; align-items: center; gap: 8px; padding: 10px 14px 14px; flex-wrap: wrap; font-size: .9rem; } .vb { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1rem; }
@@ -306,7 +306,7 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .cert-medal { font-size: 3rem; line-height: 1; } .sig { font-family: 'Brush Script MT', cursive; font-size: 1.3rem; } .cert-id { font-size: .7rem; color: #8E88A8; margin: 4px 0 0; }
 @media print { body.printing-cert > *:not(.modal.print-me) { display: none !important; } .modal.print-me { position: static; background: none; padding: 0; } .modal.print-me .modal-card { box-shadow: none; width: 100%; max-height: none; padding: 0; } .modal.print-me .modal-x, .modal.print-me .cta { display: none; } .cert { min-width: 0; } }
 
-@media (max-width: 640px) { .kc-stats, .kstats { grid-template-columns: repeat(2, 1fr); } .vcap { right: 4%; bottom: 3%; } .vpip { width: 30%; bottom: 14%; opacity: .95; } .vboard { width: 92%; height: 64%; } .top-in .mode { display: none; } }
+@media (max-width: 640px) { .kc-stats, .kstats { grid-template-columns: repeat(2, 1fr); } .vstage { grid-template-columns: minmax(0, 1fr) 48px; padding: 8px; gap: 8px; } .vboard { height: min(56vh, 420px); border-width: 6px; } .top-in .mode { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
 [data-fb] { position: relative; } [data-fb] > i { position: absolute; top: -10px; width: 9px; height: 14px; border-radius: 2px; animation: fall 1.6s linear forwards; pointer-events: none; }
 .bad-banner { background: var(--bad-bg); }
@@ -472,7 +472,7 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14p
 .chal-src { font-size: .75rem; color: var(--muted); font-weight: 700; }
 @media (max-width: 900px) { .chal { grid-template-columns: 1fr; } .chal-side { position: static; } }
 
-.vcta { position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); z-index: 4; font-size: clamp(.9rem, 2vw, 1.15rem); padding: 12px 22px; box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: pop .6s cubic-bezier(.2,1.6,.5,1); }
+.vcta { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); z-index: 4; font-size: clamp(.9rem, 2vw, 1.15rem); padding: 12px 22px; box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: pop .6s cubic-bezier(.2,1.6,.5,1); }
 .v-chal { margin-top: 10px; font-size: .8em; color: #FFE27A; }
 .choice.picked { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--card)); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -935,3 +935,9 @@ main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
 .wmore { margin-top: 16px; } .wmore summary { cursor: pointer; font-weight: 900; } .wmore[open] summary { margin-bottom: 12px; } .wmore > section { margin-bottom: 12px; box-shadow: none; }
 @media (max-width: 900px) { .wlayout { grid-template-columns: 1fr; } .wreg { position: static; order: -1; } .wdoors { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .wdays, .wgrid, .wplans, .wlinks { grid-template-columns: 1fr; } }
+
+/* lesson videos: the whole worked method stays on the board, and diagrams shrink to fit */
+.vchalk .dgm { max-height: var(--dmax, 320px); }
+.v-work { display: flex; flex-direction: column; gap: .45em; }
+.v-work .v-step.done { opacity: .62; font-size: .86em; } .v-work .v-step.done .v-num { animation: none; background: #A9C7B4; }
+.v-work + .v-ans { margin-top: .5em; }

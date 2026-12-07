@@ -25,7 +25,7 @@ const mins = s => Math.max(1, Math.round(s / 60));
 
 /** The pupil menu: grouped, shown as a side menu on bigger screens (see sidenav in app.js) and a scrolling row on phones. */
 export const KID_MENU = [['My learning', [['home', '🏫', 'School day'], ['path', '🧭', 'My path'], ['subjects', '📚', 'Syllabus'], ['homework', '📒', 'Homework'], ['mocks', '📝', 'Tests & mocks']]],
-  ['Practise', [['boards', '✏️', 'Whiteboard'], ['reading', '📖', 'Reading'], ['words', '🔤', 'Word games'], ['fractions', '🍕', 'Fraction Arcade'], ['tables', '✖️', 'Times tables'], ['videos', '🎬', 'Videos']]],
+  ['Practice', [['boards', '✏️', 'Whiteboard'], ['reading', '📖', 'Reading'], ['words', '🔤', 'Word games'], ['fractions', '🍕', 'Fraction Arcade'], ['tables', '✖️', 'Times tables'], ['videos', '🎬', 'Videos']]],
   ['Me', [['rewards', '🏆', 'Rewards'], ['certificates', '📜', 'Certificates'], ['help', '🙋', 'Ask a tutor']]]];
 export function kidNav(active) {
   const cur = KID_MENU.flatMap(g => g[1]).find(x => x[0] === active);
@@ -33,7 +33,7 @@ export function kidNav(active) {
 }
 const L_LVL = (c, id) => { const mn = st.L.minLevel(c, id), E = st.L.expectedLevel(c); return `<span class="chip ${mn < E ? 'c-warn' : 'c-new'}"${tip(mn < E ? `<b>Catching up</b><br>The check-up placed this topic below the Year ${c.year} standard, so questions start at ${st.L.levelName(mn)}. It steps up to the ${st.L.levelName(E)} once answers there are reliable (70%+ of the last 6).` : `<b>${st.L.levelName(E)} and above</b><br>Questions start at your year's standard and get harder as you answer well.`)}>${mn < E ? '⬆ Catching up: ' + st.L.LEVELS[mn].short : '🎒 ' + st.L.LEVELS[E].short + ' level+'}</span>`; };
 const stageChip = s => `<span class="chip stagechip ${s.chip}">${s.kid}</span>`;
-const KIDKIND = { trialrev: 'Revision', trialtest: 'Readiness test', learn: 'Learn', practice: 'Practise', check: 'Mastery check', review: 'Review', timed: 'Timed practice', mock: 'Mock exam', weekly: 'Weekly test', writing: 'Writing', fix: 'Fix a mix-up', stretch: 'Stretch' };
+const KIDKIND = { trialrev: 'Revision', trialtest: 'Readiness test', learn: 'Learn', practice: 'Practice', check: 'Mastery check', review: 'Review', timed: 'Timed practice', mock: 'Mock exam', weekly: 'Weekly test', writing: 'Writing', fix: 'Fix a mix-up', stretch: 'Stretch' };
 
 /* Daily timetable: today's sessions from the study plan (or the learning path when there is no plan). Stable for the day. */
 export function timetable(c) {
@@ -148,7 +148,7 @@ export function kidPath(root, c) {
   const recs = st.L.recommend(c, 8); const due = st.L.reviewDue(c); const pr = st.profile(c);
   root.innerHTML = `${kidNav('path')}<div class="page-h"><p class="eyebrow">Made for you</p><h1>🧭 My learning path</h1><p class="muted">KitePrep watches how you learn and picks what will help you most next. Every step has a reason.</p></div>
   <section class="card path-card" data-allrecs>${recList(recs)}</section>
-  <section class="card"><h3>🗺️ How you learn a topic</h3><ol class="journey"><li>Learn with your tutor</li><li>Guided practice</li><li>Practise</li><li>Mastery check</li><li>Mastered ✓</li></ol><p class="muted sm">Topics you've mastered come back for quick reviews so you never forget them${due.length ? `: <b>${due.length} review${due.length > 1 ? 's' : ''} due now</b>` : ''}.</p></section>
+  <section class="card"><h3>🗺️ How you learn a topic</h3><ol class="journey"><li>Learn with your tutor</li><li>Guided practice</li><li>Practice</li><li>Mastery check</li><li>Mastered ✓</li></ol><p class="muted sm">Topics you've mastered come back for quick reviews so you never forget them${due.length ? `: <b>${due.length} review${due.length > 1 ? 's' : ''} due now</b>` : ''}.</p></section>
   ${pr.subjects.map(s => `<section class="card s-${s}"><h3>${SUBJECTS[s].icon} ${SUBJECTS[s].name}</h3><div class="stackrow"><span>My topics</span>${stageStack(c, [s])}<small>${st.subjectSummary(c, s).complete}/${SYLLABUS[s].filter(t => !t.writing).length}</small></div>
     <div class="chips">${SYLLABUS[s].filter(t => !t.writing).map(t => { const sg = st.L.stage(c, t.id); return `<a class="chip ${sg.chip}" href="#/kid/topic/${t.id}">${sg.key === 'mastered' ? '✓ ' : ''}${t.title}</a>`; }).join('')}</div></section>`).join('')}`;
   bindRecs(root, c, recs);
@@ -221,7 +221,7 @@ export function kidTopic(root, c, id) {
   const ex = question(id, 1); const len = estSeconds(lessonVideo(t, ex));
   root.innerHTML = `${kidNav('subjects')}<p class="crumb"><a class="link" href="#/kid/subjects/${t.subject}">← ${SUBJECTS[t.subject].name}</a></p>
   <section class="topic-h s-${t.subject}"><div><p class="eyebrow">${t.strand}</p><h1>${tick(x.complete)} ${t.title}</h1><p><span${tip(X.stage(c, id), `topic/${id}/stage`, c.id)}>${stageChip(x.stage)}</span> ${L_LVL(c, id)} ${m?.review?.due && x.complete ? (m.review.due <= Date.now() ? '<span class="chip c-due">Review due</span>' : `<span class="chip c-new">Next review ${rel(m.review.due)}</span>`) : ''}</p></div><span${tip(X.mastery(c, id), `topic/${id}/mastery`, c.id)}>${ring(x.mastery, { size: 84, label: x.answered ? x.mastery + '%' : '—' })}</span></section>
-  <section class="card s-${t.subject}"><h3>🗺️ My journey</h3><ol class="journey">${[`Learn with ${tutorName(t)}`, 'Guided practice', 'Practise', 'Mastery check', 'Mastered ✓'].map((l, i) => `<li class="${i < step || (i === 4 && step === 4) ? 'done' : i === step ? 'cur' : ''}">${l}</li>`).join('')}</ol>
+  <section class="card s-${t.subject}"><h3>🗺️ My journey</h3><ol class="journey">${[`Learn with ${tutorName(t)}`, 'Guided practice', 'Practice', 'Mastery check', 'Mastered ✓'].map((l, i) => `<li class="${i < step || (i === 4 && step === 4) ? 'done' : i === step ? 'cur' : ''}">${l}</li>`).join('')}</ol>
     <div class="cta"><button class="btn primary" data-next>${rec.icon || '▶'} ${rec.verb} · ${rec.mins} min</button><span class="muted sm">${esc(rec.reason || '')}</span></div></section>
   <div class="topic-grid s-${t.subject}">
     <section class="card lessoncard"><div class="lesson-pip">${tutorSVG(tutorFor(t), 'mini')}</div><div><h3>🎬 Animated lesson with ${tutorName(t)}</h3><p class="muted">The key ideas and a worked example in about ${Math.ceil(len / 60)} minute${len > 60 ? 's' : ''}.</p><div class="cta"><button class="btn video" data-watch>▶ Watch lesson</button>${!t.writing && t.subject !== 'english' ? `<a class="btn" href="#/kid/challenge/${id}">✏️ Whiteboard challenge</a>` : ''}<button class="btn" data-p10>Practise 10</button>${x.checkReady ? '<button class="btn" data-check>🏅 Mastery check</button>' : ''}</div><p class="ask-link"><a class="link" href="#/kid/help/${id}">🙋 Finding this tricky? Ask ${tutorName(t)} for help</a></p></div></section>
