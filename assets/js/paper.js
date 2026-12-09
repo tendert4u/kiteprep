@@ -13,6 +13,7 @@ import { NVR_DEFS } from './gen/nvr.js';
 import { renderDiagram } from './diagrams.js';
 import { timerCues, soundOn, setSound, canSpeak } from './cues.js';
 import { isCorrect, Q_PICTURE } from './session.js';
+import { saveResume, takeResume, clearResume } from './resume.js';
 
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 const LETTERS = 'ABCDE';
@@ -23,6 +24,10 @@ const LETTERS = 'ABCDE';
  */
 export function runPaper(root, opts) {
   const { child } = opts;
+  // A paper left part-way (window closed, reload) comes back with the same questions, answers and time left; the clock
+  // stops while the window is closed, and the paper reopens paused so the child is ready before it runs again.
+  const sig = `mock|${opts.title}`; const saved = opts.resume ? takeResume(child, sig) : null;
+  if (saved) opts = { ...opts, sections: saved.secs.map(x => ({ ...x, items: [] })) };
   // Questions are set up front at the child's level (their year standard, or catch-up level), as in a printed paper.
   const secs = opts.sections.map(sec => {
     const qs = sec.items.flatMap(it => Array.from({ length: it.n }, () => { const L = it.level || minLevel(child, it.topic); const q = question(it.topic, L, it.sub); q.level = L; q.section = sec.title; return q; }));
@@ -30,10 +35,14 @@ export function runPaper(root, opts) {
     const order = []; qs.forEach(q => { const k = q.passage?.title; if (!k) order.push([q]); else { const g = order.find(x => x[0].passage?.title === k); g ? g.push(q) : order.push([q]); } });
     return { ...sec, questions: order.flat() };
   });
-  const all = secs.flatMap(s => s.questions); all.forEach((q, i) => { q.pid = `p${i}`; });
-  const given = {}, spent = {}; // answers by question id; seconds spent on each question (while its card has focus)
+  if (saved) saved.secs.forEach((x, i) => { secs[i].questions = x.pids.map(pid => saved.all.find(q => q.pid === pid)); });
+  const all = secs.flatMap(s => s.questions); if (!saved) all.forEach((q, i) => { q.pid = `p${i}`; });
+  const given = { ...(saved?.given || {}) }, spent = { ...(saved?.spent || {}) }; // answers by question id; seconds spent on each question (while its card has focus)
   let s = -1, endAt = 0, paused = null, tick = null, cues = null, live = false, ended = false, focusQ = null, focusAt = 0;
-  const started = Date.now();
+  const started = Date.now() - (saved?.elapsed || 0) * 1000;
+  const snapshot = () => { if (!opts.resume || !live || ended) return; const left = paused ?? Math.max(1, (endAt - Date.now()) / 1000);
+    saveResume(child, { sig, kind: 'paper', go: opts.resume, title: opts.title, all, secs: secs.map(x => ({ title: x.title, seconds: x.seconds, pids: x.questions.map(q => q.pid) })), given, spent, s, left, elapsed: (Date.now() - started) / 1000 }); };
+  const onHide = () => { credit(); snapshot(); };
   const credit = () => { if (focusQ && !paused) spent[focusQ] = (spent[focusQ] || 0) + (Date.now() - focusAt) / 1000; focusAt = Date.now(); };
   const showCue = t => { const c = root.querySelector('[data-cue]'); if (c) { c.textContent = t; c.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } };
   const sndBtn = () => canSpeak() ? `<button type="button" class="btn ghost" data-cuesnd aria-pressed="${soundOn()}" title="Spoken timer cues">${soundOn() ? '🔊' : '🔇'}<span class="sr">Spoken timer cues ${soundOn() ? 'on' : 'off'}</span></button>` : '';
@@ -53,9 +62,14 @@ export function runPaper(root, opts) {
   }
   function begin() {
     live = true; s = 0; endAt = Date.now() + total * 1000; cues = timerCues(total, showCue);
-    draw(); cues.start(); clearInterval(tick); tick = setInterval(step, 250); step();
+    draw(); cues.start(); clearInterval(tick); tick = setInterval(step, 250); addEventListener('pagehide', onHide); snapshot(); step();
   }
-  function goTo(i) { if (!live || paused != null || i < 0 || i >= secs.length) return; credit(); focusQ = null; s = i; draw(); window.scrollTo?.({ top: 0 }); }
+  /** Back after the window closed: the same section, answers and time left, paused until the child is ready. */
+  function reopen() {
+    live = true; s = Math.min(saved.s || 0, secs.length - 1); endAt = Date.now() + saved.left * 1000; cues = timerCues(total, showCue);
+    draw(); clearInterval(tick); tick = setInterval(step, 250); addEventListener('pagehide', onHide); pause(true);
+  }
+  function goTo(i) { if (!live || paused != null || i < 0 || i >= secs.length) return; credit(); focusQ = null; s = i; draw(); snapshot(); window.scrollTo?.({ top: 0 }); }
 
   /* ---------- a section: every question on one page ---------- */
   function card(q, n) {
@@ -89,10 +103,10 @@ export function runPaper(root, opts) {
     const cards = [...root.querySelectorAll('[data-card]')];
     const count = () => { const k = done(sec); root.querySelector('[data-count]').textContent = `${k} of ${sec.questions.length} answered in this section`; const tn = root.querySelector(`[data-tabn="${s}"]`); if (tn) tn.textContent = `${k}/${sec.questions.length}`; };
     root.querySelectorAll('[data-a]').forEach(inp => {
-      inp.oninput = () => { const v = inp.value.trim(); if (v) given[inp.dataset.a] = v; else delete given[inp.dataset.a]; count(); };
+      inp.oninput = () => { const v = inp.value.trim(); if (v) given[inp.dataset.a] = v; else delete given[inp.dataset.a]; count(); snapshot(); };
       inp.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); const c = cards[cards.indexOf(inp.closest('[data-card]')) + 1]; c ? c.querySelector('input:checked, [data-a], input')?.focus() : (root.querySelector('[data-next]') || root.querySelector('[data-finish]')).focus(); };
     });
-    root.querySelectorAll('.pp-opt input').forEach(r => r.onchange = () => { const q = all.find(x => x.pid === r.name); given[q.pid] = q.choices[+r.value]; count(); });
+    root.querySelectorAll('.pp-opt input').forEach(r => r.onchange = () => { const q = all.find(x => x.pid === r.name); given[q.pid] = q.choices[+r.value]; count(); snapshot(); });
     root.querySelector('[data-paper]').addEventListener('focusin', e => { const c = e.target.closest('[data-card]'); if (c && c.dataset.q !== focusQ) { credit(); focusQ = c.dataset.q; } });
     root.querySelector('[data-finish]').onclick = finishMock; root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => goTo(+b.dataset.tab)); root.querySelector('[data-prev]')?.addEventListener('click', () => goTo(s - 1)); root.querySelector('[data-next]')?.addEventListener('click', () => goTo(s + 1)); root.querySelector('[data-pause]').onclick = pause; root.querySelector('[data-end]').onclick = end; wireSnd();
     count(); cards[0]?.querySelector('[data-a], input')?.focus();
@@ -100,11 +114,13 @@ export function runPaper(root, opts) {
   function step() {
     const el = root.querySelector('[data-left]'); if (!el) return stop(); // the child left the page
     if (paused != null) return;
+    if (++ticks % 20 === 0) snapshot();
     const left = (endAt - Date.now()) / 1000; el.textContent = mmss(Math.ceil(Math.max(0, left)));
     el.parentElement.classList.toggle('low', left <= 60); el.parentElement.classList.toggle('vlow', left <= 15);
     cues?.tick(left); if (left <= 0) { cues?.end(); timeUp(); }
   }
-  function stop() { clearInterval(tick); }
+  let ticks = 0;
+  function stop() { clearInterval(tick); removeEventListener('pagehide', onHide); }
   async function finishMock() {
     const blank = all.filter(q => !given[q.pid]).length, left = Math.ceil((endAt - Date.now()) / 1000);
     const where = secs.filter(x => x.questions.some(q => !given[q.pid])).map(x => x.title);
@@ -120,11 +136,11 @@ export function runPaper(root, opts) {
   }
 
   /* ---------- pause, resume, end ---------- */
-  function pause() {
-    if (!live || paused != null) return; credit(); paused = Math.max(1, (endAt - Date.now()) / 1000); if (canSpeak()) speechSynthesis.cancel();
+  function pause(back = false) {
+    if (!live || paused != null) return; credit(); paused = Math.max(1, (endAt - Date.now()) / 1000); if (canSpeak()) speechSynthesis.cancel(); snapshot();
     root.querySelector('[data-paper]').classList.add('paused'); root.querySelectorAll('.paper input, .paper button').forEach(b => b.disabled = true);
     const ov = document.createElement('div'); ov.className = 'pp-pause'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'pp-pause-h');
-    ov.innerHTML = `<div class="card"><p class="pp-pause-i" aria-hidden="true">⏸</p><h2 id="pp-pause-h">Paused</h2><p class="muted">The clock has stopped with <b>${mmss(Math.ceil(paused))}</b> left for the mock. The questions are hidden until you carry on.</p>
+    ov.innerHTML = `<div class="card"><p class="pp-pause-i" aria-hidden="true">⏸</p><h2 id="pp-pause-h">${back === true ? 'Welcome back!' : 'Paused'}</h2><p class="muted">${back === true ? 'Your mock was saved where you left it. ' : ''}The clock has stopped with <b>${mmss(Math.ceil(paused))}</b> left for the mock. The questions are hidden until you carry on.</p>
       <div class="pp-pause-a"><button class="btn primary big-btn" data-resume>▶ Resume</button><button class="btn ghost" data-endp>End the mock</button></div></div>`;
     root.querySelector('.paper').append(ov); ov.querySelector('[data-resume]').onclick = resume; ov.querySelector('[data-endp]').onclick = end; ov.querySelector('[data-resume]').focus();
   }
@@ -141,7 +157,7 @@ export function runPaper(root, opts) {
 
   /* ---------- marking: only at the end, like a real exam ---------- */
   function finish() {
-    if (ended) return; ended = true; stop(); if (canSpeak()) speechSynthesis.cancel();
+    if (ended) return; ended = true; stop(); clearResume(child, sig); if (canSpeak()) speechSynthesis.cancel();
     const answers = all.map(q => { const g = given[q.pid] ?? ''; return { q, given: g, correct: !!g && isCorrect(q, g), secs: Math.max(1, Math.round(spent[q.pid] || 0)), hints: 0, conf: null }; });
     // Only questions the child actually answered teach the learner model anything; skipped ones still appear in the review.
     answers.filter(a => a.given).forEach(a => recordAnswer(child, a.q, a.correct, a.secs, { level: a.q.level, mode: 'mock', given: a.given }));
@@ -149,6 +165,6 @@ export function runPaper(root, opts) {
     opts.onFinish?.({ mode: 'mock', answers, total: all.length, correct: answers.filter(a => a.correct).length, seconds: (Date.now() - started) / 1000, title: opts.title, hints: 0 });
   }
 
-  intro();
+  saved ? reopen() : intro();
   return { stop };
 }

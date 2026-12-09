@@ -88,7 +88,7 @@ export function say(text, { onstart, onend, rate = 1, who = 'pip' } = {}) {
 
 /* ---------- player ---------- */
 const TEACH_PACE = 0.92; // lessons are spoken a little slower than normal conversation
-export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}) {
+export function playVideo(scenes, { title = 'Lesson', onClose, cta = null, start = 0, onScene = null } = {}) {
   const total = estSeconds(scenes); const who = scenes.tutor || 'pip'; const me = CREW[who] || CREW.pip;
   const el = document.createElement('div'); el.className = 'vmodal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
   el.innerHTML = `<div class="vplayer">
@@ -102,7 +102,7 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
       <select class="vrate" aria-label="Speed"><option value="0.75">0.75×</option><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select></div></div>`;
   document.body.appendChild(el); document.body.classList.add('noscroll');
   const $ = s => el.querySelector(s);
-  let i = 0, playing = false, timer = null, startedAt = 0, token = 0, heard = false;
+  let i = Math.max(0, Math.min(scenes.length - 1, start | 0)), playing = false, timer = null, startedAt = 0, token = 0, heard = false;
   const hasTTS = 'speechSynthesis' in window;
   if (!hasTTS) { $('.vvoice').checked = false; $('.vvoice').disabled = true; $('.vnosound').hidden = false; $('.vnosound').textContent = `🔇 This browser can't play ${me.name}'s voice, so captions are on. Try Chrome, Edge or Safari for sound.`; }
   function render() {
@@ -113,7 +113,7 @@ export function playVideo(scenes, { title = 'Lesson', onClose, cta = null } = {}
     const before = scenes.slice(0, i).reduce((t, x) => t + estSeconds([x]), 0); $('.vprog i').style.width = (before / total * 100) + '%';
     if (s.pop) { const p = document.createElement('span'); p.className = 'vpop'; p.textContent = s.pop; p.style.right = (1 + Math.random() * 4) + '%'; p.style.top = (6 + Math.random() * 30) + '%'; $('.vpops').appendChild(p); setTimeout(() => p.remove(), 2600); }
     if (s.confetti) confetti($('.vconf'));
-    fit();
+    fit(); onScene && onScene(i);
   }
   function fit() {
     const ch = $('.vchalk'), sh = $('.vshow'); if (!ch || !sh) return;

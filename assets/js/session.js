@@ -16,6 +16,7 @@ import { sessionStat } from './explain.js';
 import { NVR_DEFS } from './gen/nvr.js';
 import { renderDiagram } from './diagrams.js';
 import { timerCues, soundOn, setSound, canSpeak } from './cues.js';
+import { saveResume, takeResume, clearResume } from './resume.js';
 
 // Shape questions get their picture up front (stage 0 shows only what the question gives you).
 export const Q_PICTURE = new Set(['rect', 'tri-area', 'cuboid', 'lshape', 'line-angles', 'iso', 'polygon']);
@@ -66,6 +67,16 @@ export function runSession(root, opts) {
   const plan = []; (opts.items || []).forEach(it => { for (let i = 0; i < it.n; i++) plan.push({ topic: it.topic, section: it.section, level: it.level, sub: it.sub }); });
   if (opts.shuffle) plan.sort(() => Math.random() - .5);
   const level = {}; const answers = []; let idx = 0, q = null, qStart = 0, sessStart = Date.now(), tick = null, locked = false, streak = 0, hintsShown = 0, hintList = [], conf = null, aiUsed = false, offered = false;
+  // Keep the pupil's place (opts.resume says how to reopen this work): a closed window or reload comes back to the same question.
+  const sig = `${mode}|${opts.title}`; const saved = opts.resume ? takeResume(child, sig) : null; let restoreQ = null;
+  if (saved && saved.plan?.length) {
+    plan.splice(0, plan.length, ...saved.plan); (saved.answers || []).forEach((a, i) => { if (a) answers[i] = a; }); Object.assign(level, saved.level || {});
+    streak = saved.streak || 0; sessStart = Date.now() - (saved.elapsed || 0) * 1000;
+    if (answers[saved.idx]) idx = saved.idx + 1; else { idx = saved.idx; restoreQ = saved.q; }
+    setTimeout(() => toast(`👋 Welcome back! Carrying on from question ${Math.min(idx + 1, plan.length)} of ${plan.length}.`), 300);
+  }
+  const snapshot = () => { if (opts.resume && q && idx < plan.length) saveResume(child, { sig, kind: 'session', go: opts.resume, title: opts.title, plan, answers, idx, q, level, streak, elapsed: (Date.now() - sessStart) / 1000 }); };
+  const onHide = () => snapshot();
   const E = expectedLevel(child); const floor = t => minLevel(child, t);
   // Timed work (mocks, timed homework): the clock says when to start, when one minute is left and when time is up.
   let cueText = '', cueAt = 0;
@@ -78,8 +89,8 @@ export function runSession(root, opts) {
     if (idx >= plan.length) return finish();
     const p = plan[idx]; let L = p.level === 'adapt' ? (answers[idx - 1]?.q.topic === p.topic ? (answers[idx - 1].correct ? Math.min(3, E + 1) : Math.max(1, E - 1)) : E) : (p.level || lvl(p.topic));
     if (mode === 'check') L = idx % 2 ? Math.min(3, E + 1) : E; // mastery is checked at the year standard and above
-    q = question(p.topic, L, p.sub); q.section = p.section; q.level = L; locked = false; qStart = Date.now(); hintsShown = 0; hintList = M.hints ? hintsFor(q) : []; conf = null; aiUsed = false; offered = false;
-    render(); if (M.hints === 'open') showHint();
+    if (restoreQ) { q = restoreQ; restoreQ = null; L = q.level; } else { q = question(p.topic, L, p.sub); q.section = p.section; q.level = L; } locked = false; qStart = Date.now(); hintsShown = 0; hintList = M.hints ? hintsFor(q) : []; conf = null; aiUsed = false; offered = false;
+    snapshot(); render(); if (M.hints === 'open') showHint();
   }
   function header() {
     const limit = opts.limitSec; const el = (Date.now() - sessStart) / 1000;
@@ -102,7 +113,7 @@ export function runSession(root, opts) {
       ${choices}
       ${M.hints ? `<div class="hintbar"><button class="btn sm hintbtn" data-hint>💡 Hint <span data-hc>(${hintList.length} available)</span></button>${serverMode() && serverInfo()?.ai ? '<button class="btn sm ghost" data-ai hidden>🤖 Ask Pip a question</button>' : ''}<div class="hints" data-hints aria-live="polite"></div></div>` : ''}
       <div data-fb></div></div></div></div>`;
-    root.querySelector('[data-exit]').onclick = async () => { if ((exam || mode === 'check' || mode === 'diagnostic') && !(await ask(exam ? 'Your answers so far will be marked. Questions you have not reached count as wrong.' : 'Your answers so far are saved. You can start again later.', { title: exam ? 'Leave the exam?' : 'Stop now?', ok: exam ? 'Finish now' : 'Stop', cancel: 'Keep going' }))) return; exam ? finish() : (stop(), opts.onExit && opts.onExit(answers)); };
+    root.querySelector('[data-exit]').onclick = async () => { if ((exam || mode === 'check' || mode === 'diagnostic') && !(await ask(exam ? 'Your answers so far will be marked. Questions you have not reached count as wrong.' : 'Your answers so far are saved. You can start again later.', { title: exam ? 'Leave the exam?' : 'Stop now?', ok: exam ? 'Finish now' : 'Stop', cancel: 'Keep going' }))) return; exam ? finish() : (stop(), clearResume(child, sig), opts.onExit && opts.onExit(answers)); };
     root.querySelectorAll('.choice').forEach(b => b.onclick = () => answer(q.choices[+b.dataset.i], b));
     root.querySelectorAll('[data-conf]').forEach(b => b.onclick = () => { conf = b.dataset.conf; root.querySelectorAll('[data-conf]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     const hb = root.querySelector('[data-hint]'); if (hb) hb.onclick = showHint;
@@ -129,11 +140,13 @@ export function runSession(root, opts) {
       const el = (Date.now() - qStart) / 1000; const qt = root.querySelector('[data-qt]'); if (qt && !locked) qt.textContent = '⏱ ' + mmss(el);
       // Offer a hint when a question seems to be hard for this child.
       if (M.hints === 'offer' && !offered && !locked && hintsShown === 0 && (el > q.target * 1.3 || (el > 12 && ['gap', 'new'].includes(stage(child, q.topic).key)))) { offered = true; const hb = root.querySelector('[data-hint]'); if (hb) { hb.classList.add('pulse'); hb.firstChild.textContent = '💡 Stuck? Try a hint '; } }
+      if (++saveTicks % 10 === 0) snapshot(); // keeps the clock's time left up to date
       if (opts.limitSec) { const left = opts.limitSec - (Date.now() - sessStart) / 1000; const l = root.querySelector('[data-left]'); if (l) { l.textContent = '⏳ ' + mmss(Math.max(0, left)); l.classList.toggle('hot', left < 60); } cues?.tick(left); if (left <= 0) { cues?.end(); toast('⏰ Time is up! Let\'s see how you did.'); finish(); } }
       const cueEl = root.querySelector('[data-cue]'); if (cueEl && !cueEl.hidden && Date.now() - cueAt > 5000) cueEl.hidden = true;
     }, 500);
   }
-  function stop() { clearInterval(tick); document.removeEventListener('keydown', keys); }
+  let saveTicks = 0;
+  function stop() { clearInterval(tick); document.removeEventListener('keydown', keys); removeEventListener('pagehide', onHide); }
   function answer(given, btn) {
     if (locked) return; locked = true; const secs = (Date.now() - qStart) / 1000; const ok = isCorrect(q, given);
     answers[idx] = { q, given, correct: ok, secs, hints: hintsShown, conf };
@@ -143,6 +156,7 @@ export function runSession(root, opts) {
     streak = ok ? streak + 1 : 0;
     let events = [];
     if (!exam) events = recordAnswer(child, q, ok, secs, { level: q.level, hints: hintsShown, given, conf, mode });
+    if (idx + 1 < plan.length) snapshot(); else clearResume(child, sig);
     if (!M.marking) { if (btn) btn.classList.add('picked'); idx++; return setTimeout(next, 200); }
     root.querySelectorAll('.choice').forEach(b => { b.disabled = true; const c = q.choices[+b.dataset.i]; if (c === q.answer) b.classList.add('right'); else if (b === btn) b.classList.add('wrong'); else b.classList.add('dim'); });
     const inp = root.querySelector('[data-form] input'); if (inp) { inp.disabled = true; inp.classList.add(ok ? 'right' : 'wrong'); root.querySelector('[data-form] button').disabled = true; }
@@ -163,7 +177,7 @@ export function runSession(root, opts) {
     const coinEl = root.querySelector('.tbox.coin'); if (coinEl) coinEl.textContent = '🪙 ' + child.coins;
   }
   function finish() {
-    stop(); const total = plan.length; const done = answers.filter(Boolean);
+    stop(); clearResume(child, sig); const total = plan.length; const done = answers.filter(Boolean);
     if (exam) done.forEach(a => recordAnswer(child, a.q, a.correct, a.secs, { level: a.q.level, mode: M.recordAs || 'mock', given: a.given, conf: a.conf }));
     const res = { mode, answers: done, total, correct: done.filter(a => a.correct).length, seconds: (Date.now() - sessStart) / 1000, title: opts.title, hints: done.reduce((t, a) => t + (a.hints || 0), 0) };
     persist(); opts.onFinish && opts.onFinish(res);
@@ -173,8 +187,8 @@ export function runSession(root, opts) {
     if (!locked && q.choices && i > -1 && i < q.choices.length) { const b = root.querySelectorAll('.choice')[i]; b && !b.disabled && b.click(); }
     else if (locked && e.key === 'Enter') { const n = root.querySelector('[data-next]'); n && (e.preventDefault(), n.click()); }
   };
-  document.addEventListener('keydown', keys);
-  next(); cues?.start();
+  document.addEventListener('keydown', keys); addEventListener('pagehide', onHide);
+  next(); if (!saved) cues?.start();
   return { stop };
 }
 const PRAISE = ['Brilliant!', 'Spot on!', 'Superstar!', 'Nailed it!', 'Fantastic!', 'Great thinking!', 'You\'re on fire!', 'Correct!'];

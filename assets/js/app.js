@@ -4,7 +4,8 @@ import * as st from './store.js';
 import { $, go, toast, modal, LOGO, tip, initTips } from './ui.js';
 import * as X from './explain.js';
 import { renderDetail } from './detail.js';
-import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav, startActivity } from './kid.js';
+import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav, startActivity, resumeWork } from './kid.js';
+import { getResume } from './resume.js';
 import { mountAsk } from './askhelp.js';
 import { TOPICS } from './data/syllabus.js';
 import { kidBoards, kidChallenge } from './boards.js';
@@ -128,6 +129,8 @@ async function route() {
     app.innerHTML = `${topbar()}<main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
     // Trial over and no plan yet: the pupil area is locked (their work is kept).
     if (st.family().access === false) { m.innerHTML = `<section class="card locked"><div class="lock-pip">🔒</div><h1>Your free trial has finished</h1><p>Well done for everything you learned, ${esc(kid.name)}! All your progress, coins and certificates are saved.</p><p class="muted">Ask a grown-up to choose a plan, and you can carry on with Pip straight away.</p><button class="btn primary" data-parent>👤 Grown-ups: choose a plan</button></section>`; bindTop(); return; }
+    // Back after the window closed or the page reloaded: reopen unfinished work at the same question or scene (resume.js).
+    if (!resumeChecked) { resumeChecked = true; const rs = getResume(kid); if (rs && !(rs.go.hash && rs.go.hash === location.hash)) return resumeWork(m, kid, rs); }
     switch (b) {
       case 'subjects': return syllabusPage(m, kid, { role: 'pupil', nav: kidNav('subjects'), subject: c, onContinue: (topic, kind) => startActivity(m, kid, { kind: ['learn', 'practice', 'check', 'review', 'stretch'].includes(kind) ? kind : 'practice', topic }) });
       case 'explain': await st.loadCohort(kid); return renderDetail(m, kid, parts.slice(2), { base: '#/kid' });
@@ -195,6 +198,7 @@ initTips();
 window.addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) st.reportError(e.message, e.error?.stack || `${e.filename}:${e.lineno}`); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r && !r.offline && !r.status) st.reportError(String(r.message || r), r.stack); });
 // The floating whiteboard follows the page: shown for pupils, hidden for grown-ups and on pages with their own board.
+let resumeChecked = false; // once per page load
 const routeAndBoard = () => Promise.resolve(route()).finally(syncFloatBoard);
 window.addEventListener('hashchange', routeAndBoard);
 startStudyClock();

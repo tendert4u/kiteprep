@@ -52,7 +52,7 @@ async function openWindow() {
   const c = st.activeChild(); if (!c || win) return;
   win = document.createElement('section'); win.className = 'fwb'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-label', 'Whiteboard');
   win.innerHTML = `<header class="fwb-h" title="Drag to move"><span class="fwb-grip" aria-hidden="true">⠿</span><b>✏️ ${esc(c.name)}’s whiteboard</b>
-      <a class="fwb-b" href="#/kid/boards" title="All my boards" aria-label="All my boards">🗂️</a><button type="button" class="fwb-b" data-min title="Hide the whiteboard (your work is saved)" aria-label="Hide the whiteboard">—</button></header>
+      <a class="fwb-b" href="#/kid/boards" target="_blank" rel="noopener" title="All my boards (opens in a new tab, so this question stays open)" aria-label="All my boards">🗂️</a><button type="button" class="fwb-b" data-min title="Hide the whiteboard (your work is saved)" aria-label="Hide the whiteboard">—</button></header>
     <div class="fwb-body"><p class="muted center fwb-load">Opening your whiteboard…</p></div><span class="fwb-rs" aria-hidden="true" title="Drag to resize"></span>`;
   document.body.appendChild(win); if (fab) fab.hidden = true;
   let saved = null; try { saved = JSON.parse(ls.get(POS_KEY) || 'null'); } catch (e) { saved = null; }

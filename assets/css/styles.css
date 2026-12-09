@@ -891,6 +891,8 @@ main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
 .syl-ring { flex: none; width: 96px; height: 96px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: conic-gradient(var(--brand) calc(var(--p, 0) * 1%), var(--soft) 0); position: relative; }
 .syl-ring::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--card); } .syl-ring b, .syl-ring small { position: relative; } .syl-ring b { font-family: var(--display); font-size: 1.4rem; } .syl-ring small { color: var(--muted); font-size: .72rem; font-weight: 700; }
 .pickup { display: flex; gap: 16px; align-items: center; background: color-mix(in srgb, var(--sc, var(--brand)) 9%, var(--card)); border-color: color-mix(in srgb, var(--sc, var(--brand)) 25%, var(--line)); }
+.resumebar { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
+.resumebar h2 { margin: 2px 0 4px; } .resumebar .cta { margin: 0; display: flex; gap: 8px; align-items: center; }
 .pickup h2 { margin: 2px 0 4px; } .pickup .cta { margin-top: 10px; } .pu-av, .lh-av { flex: none; width: 92px; } .pu-av svg, .lh-av svg, .syl-av svg { width: 100%; height: auto; display: block; }
 .sylbar { position: sticky; top: 8px; z-index: 5; }
 .sylf { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; margin: 0; }

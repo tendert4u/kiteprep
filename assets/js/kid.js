@@ -17,6 +17,7 @@ import { ks2Card, ks2Year, mountKs2Reports } from './ks2.js';
 import * as SCH from './schedule.js';
 import * as PT from './progress-tests.js';
 import { pickUpCard } from './syllabus-browser.js';
+import { getResume, saveResume, clearResume, resumeLabel } from './resume.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const avatar = c => { const bg = st.SHOP.find(s => s.id === c.equipped.bg); const hat = st.SHOP.find(s => s.id === c.equipped.hat); return `<span class="kav" style="background:${bg ? bg.css : ''}">${c.avatar}${hat ? `<span class="khat">${hat.emoji}</span>` : ''}</span>`; };
@@ -69,7 +70,7 @@ export function kidHome(root, c) {
   const lens = rows.map(r => r.id === 'reg' ? 5 : r.brk ? 10 : r.rev ? 15 : r.period?.mins || 15); const at = SCH.rowTimes(day.start, lens);
   rows.forEach((r, i) => r.t = SCH.fmtTime(at[i]));
   rows.push({ id: 'hw', t: 'Home', label: 'Homework', sub: hw.length ? `${hw.length} to do: next due ${rel(hw[0].due)}` : 'All done! 🎉', icon: '📒', hw: true });
-  root.innerHTML = `${kidNav('home')}${pickUpCard(c, { pupil: true })}
+  root.innerHTML = `${kidNav('home')}${resumeCard(c)}${pickUpCard(c, { pupil: true })}
   ${greetingCard(c, tt)}
   ${trialBanner(c)}
   <section class="hello kid-hello"><div class="hello-l">${avatar(c)}<div><p class="yearline"><span class="clubchip" title="Every KitePrep pupil is a member of the Kite Club">🪁 Kite Club member</span> <span class="yearchip"${tip(X.yearGroup(c), 'year', c.id)}>🎒 Year ${c.year}${st.ageOf(c.dob) ? ` · age ${st.ageOf(c.dob)}` : ''}</span> <span class="goalchip"${tip(X.goal(c), 'readiness', c.id)}>🎯 ${st.L.scaleFor(c).exam} ready by ${new Date(st.L.goalInfo(c).date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</span> <a class="housechip" href="#/kid/house" style="--hc:${h.color}"${tip(X.house(c))}>${H.houseOf(c).emoji} ${h.name} House</a> <span class="eyebrow">${esc(pr.name)}</span></p><h1>${c.prefs?.greet === false ? `${greet()}, ${esc(c.name)}!` : `${esc(c.name)}'s school day`}</h1><p class="muted">Your lessons today are chosen just for you, from what you know and what you're learning next.</p><p class="houseline">${H.houseOf(c).emoji} You're in <b>${h.name} House</b>: every correct answer earns a point for your house. <a class="link" href="#/kid/house">${H.showRace(c) ? 'See the house race →' : 'My house →'}</a></p></div></div>
@@ -93,9 +94,11 @@ export function kidHome(root, c) {
   $$('[data-mood]', root).forEach(b => b.onclick = () => { H.saveFeeling(c, { mood: b.dataset.mood }); st.earn(c, 5, 'Shared how you feel about your house'); toast('💬 Thanks! You can say more on your house page.'); kidHome(root, c); });
   const vs = $('[data-voiceskip]', root); if (vs) vs.onclick = () => { (c.prefs ||= {}).voiceSkip = H.weekStart().toDateString(); st.persist(); kidHome(root, c); };
   $$('[data-watch]', root).forEach(b => b.onclick = () => watchLesson(b.dataset.watch));
-  $$('[data-period]', root).forEach(b => b.onclick = () => { const p = tt.periods.find(x => x.id === b.dataset.period); startActivity(root, c, { ...p, kind: p.kind === 'timed' ? 'timed' : p.kind }, () => markPeriod(c, p.id)); });
+  const rb = $('[data-resume]', root); if (rb) rb.onclick = () => { const s = getResume(c); s ? resumeWork(root, c, s) : kidHome(root, c); };
+  const rn = $('[data-resumeno]', root); if (rn) rn.onclick = () => $('[data-resumebar]', root)?.remove();
+  $$('[data-period]', root).forEach(b => b.onclick = () => { const p = tt.periods.find(x => x.id === b.dataset.period); startActivity(root, c, { ...p, period: p.id, kind: p.kind === 'timed' ? 'timed' : p.kind }, () => markPeriod(c, p.id)); });
   const br = $('[data-break]', root); br && (br.onclick = () => { markPeriod(c, 'break'); kidHome(root, c); toast('🍎 Break done! Now 15 minutes of revision.'); });
-  const rv = $('[data-rev]', root); rv && (rv.onclick = () => startActivity(root, c, { kind: 'revision' }, () => markPeriod(c, 'rev')));
+  const rv = $('[data-rev]', root); rv && (rv.onclick = () => startActivity(root, c, { kind: 'revision', period: 'rev' }, () => markPeriod(c, 'rev')));
   const ex = $('[data-extra]', root); if (ex) ex.onclick = () => addExtra(root, c, tt);
 }
 /* The day at a glance: school day, weekend or holiday, when lessons start, extra lessons, and the 2½-hour rest reminder. */
@@ -158,10 +161,28 @@ export function stageStack(c, subjects) {
   return `<div class="stack" role="img" aria-label="${Object.entries(n).map(([k, v]) => `${v} ${st.L.STAGES[k].label}`).join(', ')}">${['mastered', 'confident', 'improving', 'gap', 'new'].map(k => n[k] ? `<i class="st-${k}" style="width:${n[k] / ts.length * 100}%" title="${n[k]} ${st.L.STAGES[k].label}"></i>` : '').join('')}</div>`;
 }
 
-export function watchLesson(topicId, onClose) {
-  const t = TOPICS[topicId]; let ex = null;
-  if (!t.writing) { ex = question(topicId, 1); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown in the explanation'; }
-  playVideo(lessonVideo(t, ex, { challenge: chal(topicId) }), { title: `${t.title}: animated lesson`, onClose, cta: ctaFor(topicId) });
+export function watchLesson(topicId, onClose, back = null) {
+  const t = TOPICS[topicId]; let ex = back ? back.ex : null; const c = st.activeChild();
+  if (!t.writing && !ex) { ex = question(topicId, 1); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown in the explanation'; }
+  const title = `${t.title}: animated lesson`; const sig = 'video|watch|' + topicId;
+  let cta = ctaFor(topicId); if (cta) { const go2 = cta.onClick; cta = { ...cta, onClick: () => { clearResume(c, sig); go2(); } }; }
+  playVideo(lessonVideo(t, ex, { challenge: chal(topicId) }), { title, start: back?.scene || 0, cta,
+    onScene: i => saveResume(c, { sig, kind: 'video', title, scene: i, go: { watch: { topic: topicId, ex, scene: i } } }),
+    onClose: () => { clearResume(c, sig); onClose && onClose(); } });
+}
+/** "Carry on where you stopped" on the school day. */
+function resumeCard(c) {
+  const s = getResume(c); if (!s) return ''; const l = resumeLabel(s);
+  return `<section class="card resumebar" data-resumebar><div><p class="eyebrow">⏯ Unfinished</p><h2>Carry on where you stopped</h2><p class="muted"><b>${esc(l.title)}</b> · ${esc(l.where)}</p></div>
+    <div class="cta"><button class="btn primary" data-resume>Carry on →</button><button class="btn ghost sm" data-resumeno>Not now</button></div></section>`;
+}
+/** Reopen a saved piece of work (resume.js) exactly where it was left. */
+export function resumeWork(root, c, s) {
+  const g = s.go;
+  if (g.hash) return location.hash === g.hash ? null : go(g.hash);
+  if (g.trial) return trialActivity(root, c, g.trial, null);
+  if (g.watch) { if (!TOPICS[g.watch.topic]) return clearResume(c); go('#/kid/topic/' + g.watch.topic); return setTimeout(() => watchLesson(g.watch.topic, null, g.watch), 80); }
+  if (g.act) { const a = g.act; if (a.topic && !TOPICS[a.topic]) return clearResume(c); return startActivity(root, c, a, a.period ? () => markPeriod(c, a.period) : null); }
 }
 /* Pip ends each lesson with a challenge question to work out on the whiteboard ("Check my working" reads it). */
 let chalQ = null;
@@ -180,18 +201,26 @@ export function startActivity(root, c, a, after) {
     const today = new Date(); today.setHours(0, 0, 0, 0); const topics = [...new Set(c.log.filter(l => l.d >= today.getTime()).map(l => l.topic))].filter(id => TOPICS[id]);
     if (!topics.length) return toast('Do a lesson first: revision goes over what you learned today.', 'bad');
     const per = Math.max(2, Math.ceil(8 / topics.length));
-    return runSession(root, { child: c, mode: 'review', title: 'Revision: today\'s learning', items: topics.slice(0, 4).map(tp => ({ topic: tp, n: per })), shuffle: true, onExit: () => go('#/kid'),
+    return runSession(root, { child: c, mode: 'review', title: 'Revision: today\'s learning', items: topics.slice(0, 4).map(tp => ({ topic: tp, n: per })), shuffle: true, onExit: () => go('#/kid'), resume: { act: { kind: 'revision', period: a.period } },
       onFinish: res => { after && after(res); st.earn(c, 20, 'Revision finished'); st.persist(); renderResults(root, res, { child: c, onBack: () => go('#/kid'), title: 'Revision done! +20 coins', extra: `<p class="muted">Revising the same day helps new learning move into long-term memory. Topics: ${topics.slice(0, 4).map(id => TOPICS[id].title).join(', ')}.</p>` }); } });
   }
   const t = TOPICS[a.topic]; const back = () => go('#/kid');
   const finishWith = (res, extra, opts = {}) => { after && after(res); renderResults(root, res, { child: c, onBack: back, extra, ...opts }); };
   const nextStep = () => { const r = st.L.recommend(c, 3).find(x => x.kind !== 'diagnostic'); return r ? { label: `Next: ${KIDKIND[r.kind]} ${r.title || ''}`, go: () => startActivity(root, c, r) } : null; };
-  const run = (mode, items, onDone, extra = {}) => runSession(root, { child: c, mode, title: extra.title || t.title, items, limitSec: extra.limitSec, onExit: back, onFinish: onDone });
-  const guided = () => run('guided', [{ topic: a.topic, n: 6, sub: a.sub }], res => { const s = st.topicStats(c, a.topic); finishWith(res, progressLine(c, a.topic), { title: 'Great learning!', next: { label: 'Keep practising →', go: () => startActivity(root, c, { kind: 'practice', topic: a.topic }) } }); void s; }, { title: `${t.title}: guided practice` });
+  // How to reopen this work if the window closes part-way (resume.js); lessons reopen at the same scene.
+  const base = { kind: a.kind, topic: a.topic, sub: a.sub, period: a.period };
+  const run = (mode, items, onDone, extra = {}) => runSession(root, { child: c, mode, title: extra.title || t.title, items, limitSec: extra.limitSec, onExit: back, onFinish: onDone, resume: { act: extra.act || base } });
+  const video = (scenes, title, onClose, cta) => { const sig = `video|${a.kind}|${a.topic}`; const ex = scenes.ex;
+    if (cta) { const go2 = cta.onClick; cta = { ...cta, onClick: () => { clearResume(c, sig); go2(); } }; }
+    return playVideo(scenes, { title, cta, start: a.scene || 0, onScene: i => saveResume(c, { sig, kind: 'video', title, scene: i, go: { act: { ...base, ex, scene: i } } }), onClose: () => { clearResume(c, sig); onClose(); } }); };
+  const lessonEx = () => { if (a.ex) return a.ex; const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown'; return ex; };
+  const guided = () => run('guided', [{ topic: a.topic, n: 6, sub: a.sub }], res => { const s = st.topicStats(c, a.topic); finishWith(res, progressLine(c, a.topic), { title: 'Great learning!', next: { label: 'Keep practising →', go: () => startActivity(root, c, { kind: 'practice', topic: a.topic }) } }); void s; }, { title: `${t.title}: guided practice`, act: { ...base, kind: 'guided' } });
+  const fixRun = () => run('fix', [{ topic: a.topic, n: 6, sub: a.sub }], res => { if (res.correct / res.total >= 0.67) st.finishFix(c, a.topic); finishWith(res, `<p>${res.correct / res.total >= 0.67 ? '🔧 <b>Mix-up fixed!</b> +15 coins. Pip will check it again in a review.' : 'Nearly there: we\'ll practise this again soon.'}</p>${progressLine(c, a.topic)}`, { next: nextStep() }); }, { title: `${t.title}: fixing a mix-up`, act: { ...base, kind: 'fixrun' } });
   switch (a.kind) {
-    case 'learn': return playVideo(lessonVideo(t, (() => { const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; if (ex.pics) ex.answerLabel = 'the figure shown'; return ex; })(), { challenge: chal(a.topic) }), { title: `${t.title}: animated lesson`, onClose: guided, cta: ctaFor(a.topic) });
-    case 'fix': { const ex = question(a.topic, 1, a.sub); ex.visualHtml = ex.visual || ''; const mis = st.L.misconceptions(c).find(m => m.topic === a.topic);
-      return playVideo(fixVideo(t, ex, null, mis ? mis.label : null), { title: `Fixing a mix-up: ${t.title}`, onClose: () => run('fix', [{ topic: a.topic, n: 6, sub: a.sub }], res => { if (res.correct / res.total >= 0.67) st.finishFix(c, a.topic); finishWith(res, `<p>${res.correct / res.total >= 0.67 ? '🔧 <b>Mix-up fixed!</b> +15 coins. Pip will check it again in a review.' : 'Nearly there: we\'ll practise this again soon.'}</p>${progressLine(c, a.topic)}`, { next: nextStep() }); }, { title: `${t.title}: fixing a mix-up` }) }); }
+    case 'learn': { const ex = lessonEx(); const sc = lessonVideo(t, ex, { challenge: chal(a.topic) }); sc.ex = ex; return video(sc, `${t.title}: animated lesson`, guided, ctaFor(a.topic)); }
+    case 'fixrun': return fixRun();
+    case 'fix': { const ex = lessonEx(); const mis = st.L.misconceptions(c).find(m => m.topic === a.topic); const sc = fixVideo(t, ex, null, mis ? mis.label : null); sc.ex = ex;
+      return video(sc, `Fixing a mix-up: ${t.title}`, fixRun); }
     case 'guided': return guided();
     case 'check': return run('check', [{ topic: a.topic, n: 5 }], res => { const r = st.finishCheck(c, a.topic, res.correct, res.total, res.hints);
       finishWith(res, r.passed ? `<p class="good">🏅 Mastered! ${esc(t.title)} now has a tick. It'll come back for a quick review in 3 days.</p>` : `<p>You need 4 out of 5 to master this. Let's practise a little more first. You're close!</p>${progressLine(c, a.topic)}`, { title: r.passed ? 'Topic mastered!' : 'Almost there!', next: nextStep() });
@@ -256,10 +285,10 @@ function trialBanner(c) {
 function trialActivity(root, c, kind, after) {
   const t = st.trialInfo(); if (!t.inTrial || !t.testDay) return toast('The readiness test opens on day 3 of your trial.', 'bad');
   const back = () => go('#/kid');
-  if (kind === 'trialrev') return runSession(root, { child: c, mode: 'review', title: 'Day 3 revision', items: T.revisionItems(c, t.start), shuffle: true, onExit: back,
+  if (kind === 'trialrev') return runSession(root, { child: c, mode: 'review', title: 'Day 3 revision', items: T.revisionItems(c, t.start), shuffle: true, onExit: back, resume: { trial: kind },
     onFinish: res => { after && after(res); c.trial = { ...(c.trial || {}), revDone: true }; st.earn(c, 20, 'Trial revision finished'); c.today = null; st.persist();
       renderResults(root, res, { child: c, onBack: back, title: 'Revision done! +20 coins', extra: '<p>Now for your readiness test. It\'s 25 minutes, with no hints and no marks until the end. Tap how sure you are for each answer. Just do your best!</p>', next: { label: '🎯 Start my readiness test', go: () => trialActivity(root, c, 'trialtest', null) } }); } });
-  return runSession(root, { child: c, mode: 'trialtest', title: 'Readiness test', items: T.testItems(c, t.start), shuffle: true, limitSec: T.TEST_MINUTES * 60, onExit: back,
+  return runSession(root, { child: c, mode: 'trialtest', title: 'Readiness test', items: T.testItems(c, t.start), shuffle: true, limitSec: T.TEST_MINUTES * 60, onExit: back, resume: { trial: 'trialtest' },
     onFinish: res => {
       after && after(res); const rep = T.buildTrialReport(c, res, t); st.saveTrialReport(c, rep); st.earn(c, 100, 'Readiness test finished', 10); c.today = null; st.persist();
       st.emailTrialReport(c).catch(() => {});
@@ -276,7 +305,7 @@ export function kidDiagnostic(root, c, subject) {
   if (subject) {
     if (!d || (d.done && !st.L.canRetakeDiagnostic(c))) d = d && !d.done ? d : st.L.startDiagnostic(c); if (d.done) d = st.L.startDiagnostic(c);
     const items = st.L.diagnosticItems(c, subject);
-    return runSession(root, { child: c, mode: 'diagnostic', title: `Check-up: ${SUBJECTS[subject].name}`, items, onExit: () => go('#/kid/diagnostic'),
+    return runSession(root, { child: c, mode: 'diagnostic', title: `Check-up: ${SUBJECTS[subject].name}`, items, onExit: () => go('#/kid/diagnostic'), resume: { hash: '#/kid/diagnostic/' + subject },
       onFinish: res => { st.L.finishDiagnosticPart(c, subject, res); st.earn(c, 50, `Check-up: ${SUBJECTS[subject].name}`); c.today = null; st.refreshPlan(c, true); st.persist(); const sum = st.L.diagnosticSummary(c).subjects[subject];
         renderResults(root, res, { child: c, title: `${SUBJECTS[subject].name} check-up done! +50 coins`, backLabel: 'Back to my check-up', onBack: () => go('#/kid/diagnostic'),
           extra: `<div class="two" style="text-align:left;width:100%"><div class="card"><h3>⭐ My superpowers</h3>${sum.strengths.length ? `<ul class="ticks">${sum.strengths.map(r => `<li>${esc(r.title)}</li>`).join('')}</ul>` : '<p class="muted">We\'ll find them as you learn!</p>'}</div><div class="card"><h3>🚀 Next adventures</h3>${sum.gaps.concat(sum.partial).length ? `<ul class="ticks">${sum.gaps.concat(sum.partial).slice(0, 8).map(r => `<li>${esc(r.title)}</li>`).join('')}</ul>` : '<p class="muted">Wow, nothing to fix here!</p>'}</div></div><p class="muted">${sum.placement ? `At or above your Year ${c.year} level in <b>${sum.placement.at + sum.placement.above}</b> topic${sum.placement.at + sum.placement.above === 1 ? '' : 's'}${sum.placement.below ? `. <b>${sum.placement.below}</b> will start a level lower and work back up to Year ${c.year} level and beyond` : ''}. ` : ''}Your learning path has been updated.</p>` }); } });
@@ -317,7 +346,7 @@ export function kidHomework(root, c, hwId, extra, params) {
     const h = c.homework.find(x => x.id === hwId); if (!h) return go('#/kid/homework');
     const per = Math.ceil(h.n / h.topics.length);
     return runSession(root, { child: c, mode: 'homework', title: `Homework: ${h.title}`, items: h.topics.map(tp => ({ topic: tp, n: per })), limitSec: h.mins * 60, shuffle: true,
-      onExit: () => go('#/kid/homework'),
+      onExit: () => go('#/kid/homework'), resume: { hash: '#/kid/homework/' + h.id },
       onFinish: res => { const r = st.completeHomework(c, h.id, res); renderResults(root, res, { child: c, onBack: () => go('#/kid/homework/view/' + h.id), backLabel: 'See this homework', extra: `<p class="${r.onTime ? 'good' : 'bad'}">${r.onTime ? '✅ Handed in on time! +30 coins, +5 house points' : '⚠️ Handed in after the deadline.'} ${res.seconds <= h.mins * 60 ? 'Finished within the time limit.' : ''}</p>` }); r.ev.forEach(e => e.cert && setTimeout(() => showCert(e.cert), 600)); } });
   }
   const filter = params?.get('f') || 'all'; const all = c.homework.slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.status === 'done' ? b.completedAt - a.completedAt : a.due - b.due));
@@ -337,7 +366,7 @@ function bindRows(root, c, ctx = {}) {
   const act = row => { const { c, ctx } = root.__rows;
     if (row.dataset.rowhw) return go('#/kid/homework/view/' + row.dataset.rowhw);
     if (row.dataset.rowrec != null && ctx.recs) return startActivity(root, c, ctx.recs[+row.dataset.rowrec]);
-    if (row.dataset.rowtt && ctx.tt) { const id = row.dataset.rowtt; if (id === 'reg') return go('#/kid/explain/streak'); if (id === 'hw') return go('#/kid/homework'); if (id === 'break') { markPeriod(c, 'break'); return kidHome(root, c); } if (id === 'rev') return startActivity(root, c, { kind: 'revision' }, () => markPeriod(c, 'rev')); const p = ctx.tt.periods.find(x => x.id === id); if (p) startActivity(root, c, p, () => markPeriod(c, p.id)); }
+    if (row.dataset.rowtt && ctx.tt) { const id = row.dataset.rowtt; if (id === 'reg') return go('#/kid/explain/streak'); if (id === 'hw') return go('#/kid/homework'); if (id === 'break') { markPeriod(c, 'break'); return kidHome(root, c); } if (id === 'rev') return startActivity(root, c, { kind: 'revision', period: 'rev' }, () => markPeriod(c, 'rev')); const p = ctx.tt.periods.find(x => x.id === id); if (p) startActivity(root, c, { ...p, period: p.id }, () => markPeriod(c, p.id)); }
   };
   root.addEventListener('click', e => { if (e.target.closest('button,a,input,[data-tip]')) return; const row = e.target.closest('[data-rowhw],[data-rowrec],[data-rowtt]'); if (row && root.contains(row)) act(row); });
   root.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.closest('button,a')) return; const row = e.target.closest('[data-rowhw],[data-rowrec],[data-rowtt]'); if (row) { e.preventDefault(); act(row); } });
@@ -351,7 +380,7 @@ function weeklyTest(root, c, after) {
   const plan = PT.weeklyTopics(c, { gaps, strong });
   if (!plan.length) return toast('Do a few lessons first: the weekly test checks what you\'ve been learning.', 'bad');
   const back = () => go('#/kid');
-  return runSession(root, { child: c, mode: 'weeklytest', title: 'Weekly test', items: plan.map(({ topic, n }) => ({ topic, n })), shuffle: true, limitSec: PT.WEEKLY.minutes * 60, onExit: back,
+  return runSession(root, { child: c, mode: 'weeklytest', title: 'Weekly test', items: plan.map(({ topic, n }) => ({ topic, n })), shuffle: true, limitSec: PT.WEEKLY.minutes * 60, onExit: back, resume: { act: { kind: 'weekly' } },
     onFinish: res => {
       const rec = PT.recordTest(c, res, 'weekly'); const sum = PT.testSummary(rec); const prev = (c.tests || []).filter(x => x.kind === 'weekly').at(-2);
       after && after(res); st.earn(c, 30, 'Weekly test finished'); st.refreshPlan(c, true); st.persist();
@@ -370,7 +399,7 @@ export function kidMocks(root, c, examId) {
     const ex = EXAMS[examId];
     // Each section is one page of questions with its own clock, as in the exam's format (paper.js).
     const sections = ex.mock.map(sec => { const tps = SYLLABUS[sec.subject].filter(t => !t.writing && (!sec.topics || sec.topics.includes(t.id))); return { title: sec.title || SUBJECTS[sec.subject].name, seconds: sec.mins * 60, items: Array.from({ length: sec.n }, () => ({ topic: tps[R(0, tps.length - 1)].id, n: 1 })) }; });
-    return runPaper(root, { child: c, title: `${ex.name} mock`, sections, onExit: () => go('#/kid/mocks'),
+    return runPaper(root, { child: c, title: `${ex.name} mock`, sections, onExit: () => go('#/kid/mocks'), resume: { hash: '#/kid/mocks/' + examId },
       onFinish: res => { const { rec, cert } = st.saveMock(c, { exam: examId, examName: ex.name, correct: res.correct, total: res.total, seconds: res.seconds });
         PT.recordTest(c, res, 'mock'); const mp = c.today?.periods?.find(p => p.kind === 'mock'); if (mp) markPeriod(c, mp.id); st.refreshPlan(c, true); st.persist();
         renderResults(root, res, { child: c, onBack: () => go('#/kid/mocks'), extra: `<div class="mockscore"><div><b>${rec.std}</b><small>${rec.scale === 'sats' ? `Estimated scaled score${rec.std >= 100 ? ' · expected standard ✓' : ''}` : 'Estimated standardised score'}</small></div>${rec.liveCohort ? `<div><b>${rec.cohortPct}<sup>th</sup></b><small>Percentile vs Year ${c.year} ${esc(ex.name)} pupils</small></div>` : `<div><b>${rec.pct}%</b><small>Questions correct</small></div>`}</div><p class="muted sm">${rec.liveCohort ? 'Standardised scores are estimates based on KitePrep pupils\' results on this mock.' : 'Not enough KitePrep pupils have sat this mock yet to compare fairly, so there is no percentile. Until there are, the estimated score assumes a typical average: treat it as a rough guide.'} Each exam sets its own pass mark.</p>` });
