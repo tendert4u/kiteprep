@@ -33,7 +33,7 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DAY = 864e5, SESSION_DAYS = 30;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const STATIC_DENY = /^\/(server|scripts|tests|tools|data|node_modules|papers|\.git|docs)(\/|$)|\/\.|package(-lock)?\.json$/;
-const DEMO_EMAIL = 'demo@studywise.app';
+const DEMO_EMAIL = 'demo@kiteprep.com'; // the demo login (its password is public), not the hello@ contact inbox
 const id = (p = '') => p + randomBytes(9).toString('base64url');
 const sha = s => createHash('sha256').update(s).digest('hex');
 

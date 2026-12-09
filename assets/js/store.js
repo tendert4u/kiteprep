@@ -156,7 +156,9 @@ export const family = () => { const u = me(); const f = u && S.families[u.family
   // When the free trial ends, the pupil area locks until a plan is chosen (the server decides in server mode; the demo can preview it).
   if (f.trialPreview === 'ended') f.access = false; else if (MODE !== 'server') f.access = !(f.plan.status === 'trial' && f.plan.trialEnds <= Date.now() && !f.trialPreview); else if (f.trialPreview && f.access === false && f.demo) f.access = true;
   return f; };
-export const isDemo = () => { const f = family(); return !!f && (!!f.demo || f.email === 'demo@studywise.app'); };
+// The demo login. A separate address from the public contact inbox (hello@), because the demo password is shared publicly.
+export const DEMO_EMAIL = 'demo@kiteprep.com'; const OLD_DEMO = 'demo@studywise.app';
+export const isDemo = () => { const f = family(); return !!f && (!!f.demo || f.email === DEMO_EMAIL || f.email === OLD_DEMO); };
 /** Admins see #/admin: ADMIN_EMAILS on the server; in the local demo, the demo family can preview it. */
 export const isAdmin = () => MODE === 'server' ? !!me()?.admin : isDemo();
 export const child = id => S.children[id];
@@ -434,7 +436,9 @@ export function resumePlan(f) { f.plan.cancelAt = null; f.plan.status = 'active'
 
 /* ---------------- demo family ---------------- */
 export async function seedDemo() {
-  const email = 'demo@studywise.app';
+  const email = DEMO_EMAIL;
+  // Browsers that already hold the old demo family keep it, under the new address.
+  if (MODE === 'local' && S.users[OLD_DEMO] && !S.users[email]) { const u = S.users[email] = { ...S.users[OLD_DEMO], email }; delete S.users[OLD_DEMO]; const f = S.families[u.familyId || u.family]; if (f && f.email === OLD_DEMO) f.email = email; }
   if (MODE === 'server') {
     try { await login(email, 'demo-password'); } catch (e) { if (e.status !== 401) throw e; await signup({ name: 'Alex Morgan', email, password: 'demo-password' }); }
     if (kids().length) return;

@@ -91,7 +91,7 @@ function satsSwitch(kids) {
 
 /* ---------- 3-day trial: progress and the readiness report ---------- */
 function trialCard(f, kids) {
-  const t = st.trialInfo(); const demo = f.demo || f.email === 'demo@studywise.app';
+  const t = st.trialInfo(); const demo = f.demo || st.isDemo();
   const preview = demo ? `<div class="trialprev"><span class="muted sm">Demo: see the 3-day trial as a new family would</span>${[0, 1, 2, 3, 'ended'].map(d => `<button class="btn sm ${(f.trialPreview || 0) === d ? 'primary' : 'ghost'}" data-tprev="${d}">${d === 'ended' ? 'Trial ended' : d ? 'Day ' + d : 'Off'}</button>`).join('')}</div>` : '';
   if (!t.inTrial && !t.ended && !kids.some(c => c.trial?.report)) return preview ? `<section class="card">${preview}</section>` : '';
   return `<section class="card trialcard"><h3>🎁 Your 3-day trial</h3>
