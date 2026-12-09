@@ -4,7 +4,7 @@
 //   DATABASE_FILE          SQLite file (default data/studywise.db) — put it on a persistent disk in production
 //   STRIPE_SECRET_KEY      sk_test_… / sk_live_…  (without it, payments are disabled and the app shows trial/demo billing)
 //   STRIPE_WEBHOOK_SECRET  whsec_… from the Stripe dashboard webhook endpoint (/api/stripe/webhook)
-//   PUBLIC_URL             e.g. https://kiteprep.co.uk — used for Stripe return URLs and secure cookies
+//   PUBLIC_URL             e.g. https://kiteprep.com — used for Stripe return URLs and secure cookies
 //   PORT                   default 8080
 //   RESEND_API_KEY, EMAIL_FROM   email delivery (see docs/DEPLOY.md)
 //   ADMIN_EMAILS           comma-separated admin addresses: #/admin, sign-up alerts, 8am summary

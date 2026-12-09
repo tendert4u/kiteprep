@@ -44,7 +44,7 @@ Changing a voice ID or a setting gives that tutor a new "version" (shown on Admi
 ## 4. Emails (Resend) and the admin dashboard
 
 ### Set up Resend (about 15 minutes, one-time)
-1. Sign up at resend.com, then **Domains → Add domain** with your domain (e.g. `kiteprep.co.uk`).
+1. Sign up at resend.com, then **Domains → Add domain** with your domain (e.g. `kiteprep.com`).
 2. Add the DNS records Resend shows (SPF, DKIM, and MX for the `send` subdomain) at your domain registrar, then press **Verify**. This usually takes minutes, but DNS can take up to a day.
 3. **API Keys → Create API key** with "Sending access" only. Copy it (`re_…`).
 4. On your host, set:

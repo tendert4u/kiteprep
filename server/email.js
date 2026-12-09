@@ -7,7 +7,7 @@ export const emailEnabled = () => !!process.env.RESEND_API_KEY;
 export async function sendEmail({ to, subject, html, text }) {
   if (!emailEnabled()) return { sent: false, reason: 'not-configured' };
   const r = await fetch(API() + '/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'KitePrep <reports@kiteprep.co.uk>', to: [to], subject, html, text }) });
+    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'KitePrep <hello@kiteprep.com>', to: [to], subject, html, text }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return { sent: false, reason: j.message || `HTTP ${r.status}` };
   return { sent: true, id: j.id };
