@@ -5,7 +5,7 @@ import { question, TOPICS } from './data/syllabus.js';
 import { SUBJECTS } from './data/exams.js';
 import { POOLS, START_LEVEL, nextLevel } from './freecheck.js';
 import { askQuestion } from './quiz.js';
-import { lessonVideo, playVideo, voicePicker } from './tutor.js';
+import { lessonVideo, playVideo } from './tutor.js';
 import { mountWords } from './vocab.js';
 import { mountFractions } from './fractions.js';
 import { bandForYear } from './data/words.js';
@@ -41,8 +41,7 @@ async function practise(subject) {
 function lesson() {
   const host = $('[data-lesson]'); const ids = [...new Set(Object.keys(SUBJECTS).flatMap(s => POOLS[s][year]))].filter(id => TOPICS[id] && !id.startsWith('n-'));
   host.innerHTML = `<div class="lesson-pick"><label>Choose a topic<select data-topic>${Object.keys(SUBJECTS).filter(s => s !== 'nvr').map(s => `<optgroup label="${esc(SUBJECTS[s].name)}">${ids.filter(id => TOPICS[id].subject === s).map(id => `<option value="${id}">${esc(TOPICS[id].title)}</option>`).join('')}</optgroup>`).join('')}</select></label><button class="btn primary" data-play>▶ Watch the lesson</button></div>
-    <p class="muted sm">About 2 minutes. Your tutor explains the big ideas, works through an example step by step, then gives a top tip.</p><details class="vpick-d"><summary>Change the tutors' voice</summary><div data-vp></div></details>`;
-  voicePicker(host.querySelector('[data-vp]'));
+    <p class="muted sm">About 2 minutes. Your tutor explains the big ideas, works through an example step by step, then gives a top tip.</p>`;
   host.querySelector('[data-play]').onclick = () => { const t = TOPICS[host.querySelector('[data-topic]').value]; let ex = null; try { ex = question(t.id, START_LEVEL[year]); } catch { ex = null; } playVideo(lessonVideo(t, ex), { title: t.title }); };
 }
 

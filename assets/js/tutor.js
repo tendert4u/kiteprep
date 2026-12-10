@@ -3,7 +3,7 @@
 import { tutorSVG, tutorFor, tutorName, CREW, KITE } from './crew.js';
 import { esc, strip, pick } from './util.js';
 import { forSpeech } from './pronounce.js';
-import { VOICE_KEY, loadPrefs, rankVoices, voiceFor, pitchFor, voiceRate, bestVoice, speakText, sayAs, stopOwnVoice } from './voices.js';
+import { rankVoices, voiceFor, pitchFor, voiceRate, bestVoice, speakText, sayAs, stopOwnVoice } from './voices.js';
 export { rankVoices, voiceRate };
 import { renderDiagram, CONCEPT, TIP_DIAGRAM } from './diagrams.js';
 
@@ -56,25 +56,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2
 /* ---------- voice ---------- */
 /* ---------- Pip's voice: the most natural British voice on this device, at a normal pitch ---------- */
 // Device voices differ (Windows/Edge has natural "Online" voices, Apple has "Premium"/"Enhanced" ones, Chrome has Google's).
-// We rank them, use the best by default, and let families choose a voice and speed (saved on this device).
+// We rank them and use the best match. Only the KitePrep admin chooses the tutors' voices (on the server); families can't change them.
 let voice = null;
 const pickVoice = bestVoice;
-export function setVoice({ name, rate } = {}) { const p = { ...loadPrefs(), ...(name !== undefined ? { name } : {}), ...(rate !== undefined ? { rate } : {}) }; try { localStorage.setItem(VOICE_KEY, JSON.stringify(p)); } catch (e) { /* private mode */ } voice = pickVoice(); }
-const nice = v => v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*Online\s*\(Natural\)/i, ' (natural)').replace(/\s*-\s*English.*$/i, '').replace(/\s*\(Enhanced\)|\s*\(Premium\)/i, ' (enhanced)');
-/** A small voice chooser for Pip and friends: voice, speed and a sample. Used on the Account page and the free lesson page. */
-export function voicePicker(host) {
-  const draw = () => {
-    const ranked = rankVoices().slice(0, 8); const want = loadPrefs().name; const cur = want ? pickVoice() : null; const rate = voiceRate();
-    if (!soundSupported()) { host.innerHTML = '<p class="muted sm">This browser has no built-in voices, so Pip\'s lessons show captions instead.</p>'; return; }
-    host.innerHTML = `<div class="vpick"><label>Voice<select data-vname>${ranked.length ? `<option value=""${cur ? '' : ' selected'}>Automatic: each tutor gets a matching voice (recommended)</option>` + ranked.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? ' selected' : ''}>${esc(nice(v))} for every tutor</option>`).join('') : '<option>Loading voices…</option>'}</select></label>
-      <label>Speed<select data-vrate>${[[0.9, 'A little slower'], [1, 'Normal'], [1.1, 'A little faster']].map(([r, l]) => `<option value="${r}"${r === rate ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      <button class="btn" type="button" data-vtry>🔊 Hear the tutors</button></div><p class="muted sm">Voices come from this device, so each phone, tablet or computer has its own choice. "Natural" and "enhanced" voices sound the most lifelike.</p>`;
-    host.querySelector('[data-vname]').onchange = e => setVoice({ name: e.target.value });
-    host.querySelector('[data-vrate]').onchange = e => setVoice({ rate: +e.target.value });
-    host.querySelector('[data-vtry]').onclick = () => say('Hi, I\'m Pip! And these are my friends.', { who: 'pip', onend: () => say('I\'m Amara. A third of twenty-four is eight.', { who: 'amara' }) });
-  };
-  draw(); if (soundSupported() && !speechSynthesis.getVoices().length) speechSynthesis.addEventListener('voiceschanged', draw, { once: true });
-}
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) { speechSynthesis.addEventListener('voiceschanged', () => { voice = pickVoice(); }); voice = pickVoice(); }
 
 /** Speak with Pip's voice. Returns false when this browser has no speech support. */

@@ -5,7 +5,6 @@ import * as st from './store.js';
 import { $, go, toast, modal } from './ui.js';
 import { nav } from './parent.js';
 import { BRAND } from './brand.js';
-import { voicePicker } from './tutor.js';
 
 const formErr = (form, msg) => { const e = $('.err', form); e.hidden = !msg; e.textContent = msg || ''; };
 const busy = (btn, on, label) => { btn.disabled = on; if (label) btn.textContent = label; };
@@ -56,12 +55,10 @@ export function accountPage(root) {
     <p class="muted sm">Need to change your email address? Write to <a class="link" href="mailto:${BRAND.support}">${BRAND.support}</a> from your current address.</p></section>
   <section class="card"><h3>🔑 Change password</h3><form class="form" data-chpw><div class="row3"><label>Current password<input name="cur" type="password" autocomplete="current-password" required></label><label>New password<input name="pw" type="password" autocomplete="new-password" minlength="8" required></label><label>New password again<input name="pw2" type="password" autocomplete="new-password" minlength="8" required></label></div><p class="err" hidden></p><button class="btn primary">Change password</button></form>
     <p class="muted sm">Changing your password signs out every other device.</p></section>
-  <section class="card"><h3>🗣️ Pip's voice on this device</h3><p class="muted">Choose the voice Pip uses in lessons, and how fast Pip talks.</p><div data-voice></div></section>
   <section class="card"><h3>📦 Your data</h3><p>Download a copy of everything ${BRAND.name} holds about your family: your account, each child's progress, answers, mock results, reports, whiteboards and reading records.</p><button class="btn" data-export>⬇️ Download my data</button>
     <p class="muted sm">How we use and protect it: <a class="link" href="privacy.html" target="_blank" rel="noopener">privacy policy</a> · <a class="link" href="terms.html" target="_blank" rel="noopener">terms and refunds</a>. Questions about your data: <a class="link" href="mailto:${BRAND.support}">${BRAND.support}</a>.</p></section>
   <section class="card danger-zone"><h3>🗑️ Delete your account</h3><p>This permanently deletes your account and <b>all</b> your children's learning data. ${server ? 'Any subscription is cancelled straight away and you won\'t be charged again. ' : ''}It can't be undone, so download your data first if you want to keep it.</p>
     ${f.demo ? '<p class="muted sm">The demo family can\'t be deleted.</p>' : '<button class="btn danger" data-del>Delete my account…</button>'}</section>`;
-  voicePicker($('[data-voice]', root));
   // change password
   const cf = $('[data-chpw]', root);
   cf.onsubmit = async e => { e.preventDefault(); const d = new FormData(cf); if (d.get('pw') !== d.get('pw2')) return formErr(cf, 'The two new passwords don\'t match.');

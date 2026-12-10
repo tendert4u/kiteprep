@@ -1,7 +1,7 @@
 // Which device voice each tutor speaks with. Shared by the lessons (tutor.js) and the Skills Studio checks (skills-page.js),
 // so a tutor sounds the same everywhere: Kai and Pip get a male voice, Amara, Aisha and Rosa a female one.
 // Device voices differ (Windows/Edge has natural "Online" voices, Apple has "Premium"/"Enhanced" ones, Chrome has Google's).
-// We rank them and use the best match. A family can choose one voice for every tutor (saved on this device).
+// We rank them and use the best match. Families can't change the voices: only the KitePrep admin can, on the server.
 import { CREW } from './crew.js';
 
 export const VOICE_KEY = 'studywise:voice';
@@ -11,7 +11,9 @@ const MALE = /\bMale|Ryan|Thomas|Daniel|Arthur|Oliver|George|Alfie|Elliot|Noah|G
 const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Pipe Organ|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley|Junior|Ralph|Fred|Kathy|Princess/i;
 const GOOD = /Sonia|Libby|Ryan|Thomas|Maisie|Serena|Kate|Daniel|Arthur|Martha|Stephanie|Oliver|Google UK English/i;
 
-export const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(VOICE_KEY)) || {}; } catch (e) { return {}; } };
+// Older versions let families pick a voice and speed on their device. That choice is now ignored and cleared.
+try { if (typeof localStorage !== 'undefined') localStorage.removeItem(VOICE_KEY); } catch (e) { /* private mode */ }
+export const loadPrefs = () => ({});
 export const voiceRate = () => +(loadPrefs().rate || 1);
 export function rankVoices() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
