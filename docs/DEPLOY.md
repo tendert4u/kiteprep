@@ -24,6 +24,20 @@ Any host that runs a Node process **with a persistent disk** works (Render, Rail
 
 HTTPS is required for secure cookies and Apple Pay. Hosts like Render provide it automatically.
 
+### On Hostinger Business web hosting (Node.js web app)
+Hostinger's Business plan can run Node.js apps (hPanel → **Websites → Add website → Node.js web app**).
+1. Choose **Upload archive** and upload `KitePrep-server.zip` (or connect the GitHub repository). It must have `package.json` at the top level.
+2. Settings: Node.js **22 or 24** (KitePrep needs 22.13 or newer) · build command: none (`npm install` only) · entry file `server/server.js` (or start command `npm start`).
+3. Environment variables (type them only into hPanel, never into the website files or a chat):
+   - `ADMIN_EMAILS=hello@kiteprep.com` · `PUBLIC_URL=https://kiteprep.com` (or the temporary address while testing) · `TZ=Europe/London`
+   - `RESEND_API_KEY` (section 4) so emails, including the admin password link, are sent
+   - optional: `ELEVENLABS_API_KEY`, `ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
+4. Test on Hostinger's temporary address first. Then point `kiteprep.com` at the Node.js app instead of the old static files (the app serves every page itself).
+5. **Before real families sign up:** sign up a test family, redeploy, and check the family is still there. The database is a file (`data/studywise.db` unless `DATABASE_FILE` says otherwise); if a redeploy wipes it, ask Hostinger support for a folder that persists and set `DATABASE_FILE` (and `BACKUP_DIR`) to it.
+
+### First admin sign-in
+Open `/app.html#/admin` → **First time here, or forgotten the admin password?** → enter an `ADMIN_EMAILS` address → open the emailed link within an hour → choose a password (12+ characters). Parent and demo accounts can't open the admin dashboard.
+
 ## 3. Turn on the AI features (optional)
 
 Set `ANTHROPIC_API_KEY` (from console.anthropic.com) to enable AI hints from Pip, AI coach summaries, AI plan explanations and **whiteboard "Check my working"** (Claude reads a picture of the pupil's working, about $0.03–0.05 per check; without a key a practice checker marks the typed answer only). Each family is limited to 40 AI requests an hour to control cost. Leave it unset and the app uses its built-in hints and summaries.
