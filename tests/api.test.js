@@ -255,26 +255,49 @@ D.q("DELETE FROM email_log WHERE kind = 'admin-daily'").run(); mails.length = 0;
 ok(lr.admin === 2 && mails.some(m => /KitePrep today:/.test(m.body.subject) && m.body.html.includes('Trial funnel')), 'admins get the 8am daily summary');
 ok((await handlerLifecycle(nine.getTime() + 3600e3)).admin === 0, 'daily summary sent once a day');
 ok(D.q("SELECT COUNT(*) n FROM email_log WHERE kind IN ('welcome', 'admin-signup', 'day1', 'readiness', 'admin-daily')").get().n >= 6, 'every email is logged');
-// admin dashboard
-ok((await B('GET', '/api/admin/overview')).status === 403, 'non-admins cannot open the admin dashboard');
-r = await A('GET', '/api/admin/overview');
+// admin dashboard: separate admin accounts and sign-in, never a parent account
+ok((await B('GET', '/api/admin/overview')).status === 401, 'non-admins cannot open the admin dashboard');
+ok((await A('GET', '/api/admin/overview')).status === 401, 'a parent account whose email is an admin address still cannot open the admin dashboard');
+const AD = client(); mails.length = 0;
+ok((await AD('POST', '/api/admin/setup', { email: 'cara@example.com' })).status === 200 && !mails.some(m => m.body.to[0] === 'cara@example.com'), 'admin set-up: no link for an address that is not in ADMIN_EMAILS (same reply)');
+ok((await AD('POST', '/api/admin/setup', { email: 'ann@example.com' })).status === 200, 'admin set-up asked');
+const setupMail = mails.find(m => m.body.to[0] === 'ann@example.com' && /admin password/.test(m.body.subject)); const adminToken = setupMail?.body.text.match(/admin\/set\/([A-Za-z0-9_-]+)/)?.[1];
+ok(!!adminToken, 'admin set-up link emailed to the admin address');
+ok((await AD('POST', '/api/admin/set-password', { token: adminToken, password: 'short' })).status === 400, 'admin passwords need 12+ characters');
+r = await AD('POST', '/api/admin/set-password', { token: adminToken, password: 'a-long-admin-passphrase' }); ok(r.status === 200 && r.body.admin.email === 'ann@example.com', 'admin password set and signed in');
+ok((await client()('POST', '/api/admin/set-password', { token: adminToken, password: 'another-long-passphrase' })).status === 400, 'a set-up link works once');
+ok((await client()('POST', '/api/admin/login', { email: 'ann@example.com', password: 'correct-horse' })).status === 401, 'the parent password does not open the admin account');
+{ const AD2 = client(); ok((await AD2('POST', '/api/admin/login', { email: 'ann@example.com', password: 'a-long-admin-passphrase' })).status === 200 && (await AD2('GET', '/api/admin/me')).body.admin.email === 'ann@example.com', 'admin signs in on the admin page');
+  await AD2('POST', '/api/admin/logout', {}); ok((await AD2('GET', '/api/admin/me')).status === 401, 'admin sign-out ends the admin session'); }
+r = await AD('GET', '/api/admin/overview');
 ok(r.status === 200 && r.body.kpis.families >= 2 && r.body.funnel[0].label === 'Signed up' && r.body.recent.some(f => f.email === 'cara@example.com') && Array.isArray(r.body.levels), 'admin dashboard: KPIs, funnel, readiness levels, recent families');
-ok((await A('GET', '/api/me')).body.user.admin === true, 'admin flag on /api/me');
-r = await A('GET', '/api/admin/emails'); ok(r.body.emails.some(e => e.kind === 'welcome'), 'admin email log');
+ok((await A('GET', '/api/me')).body.user.admin === false, 'parent accounts never carry the admin flag');
+r = await AD('GET', '/api/admin/emails'); ok(r.body.emails.some(e => e.kind === 'welcome'), 'admin email log');
 ok(welcome.body.html.includes('Your login details') && welcome.body.html.includes('cara@example.com') && /#\/forgot/.test(welcome.body.html) && !welcome.body.html.includes('correct-horse'), 'welcome email: login details and forgotten-password link, never the password');
-ok((await B('GET', '/api/admin/all')).status === 403 && (await B('GET', '/api/admin/family/x')).status === 403, 'non-admins cannot see members or platform health');
-ok((await B('GET', '/api/admin/voices')).status === 403, 'non-admins cannot see the voice log');
+ok((await B('GET', '/api/admin/all')).status === 401 && (await B('GET', '/api/admin/family/x')).status === 401, 'non-admins cannot see members or platform health');
+ok((await B('GET', '/api/admin/voices')).status === 401, 'non-admins cannot see the voice log');
 { const C = client(); ok((await C('POST', '/api/voice', { who: 'pip', text: 'Hello' })).status === 401, 'tutor voices are only for signed-in families (they cost money)'); }
 r = await B('GET', '/api/voice'); ok(r.status === 200 && r.body.enabled === false && r.body.cast.pip === false, 'without ElevenLabs set up, the app is told to use device voices');
 ok((await B('POST', '/api/voice', { who: 'pip', text: 'Hello' })).status === 503, 'no voice line is made until ElevenLabs is set up');
-r = await A('GET', '/api/admin/all');
+r = await AD('GET', '/api/admin/all');
 ok(r.status === 200 && r.body.list.some(x => x.email === 'cara@example.com') && !r.body.list.some(x => x.email === 'ann@example.com') && r.body.trends.weeks.length === 12 && Array.isArray(r.body.flags) && r.body.health.integrations && typeof r.body.health.requests.n === 'number', 'admin: members (admins left out), trends, health and attention list');
 const caraId = r.body.list.find(x => x.email === 'cara@example.com').id;
-r = await A('GET', '/api/admin/family/' + caraId); ok(r.status === 200 && r.body.children.some(k => k.name === 'Cleo') && r.body.emails.some(e => e.kind === 'welcome'), 'admin: one family in full, with children and emails sent');
-mails.length = 0; r = await A('POST', '/api/admin/family/' + caraId + '/reset-link', {}); ok(r.body.sent === true && mails.some(m => m.body.to[0] === 'cara@example.com' && /Reset your KitePrep password/.test(m.body.subject)), 'admin can send a family a password reset link');
+r = await AD('GET', '/api/admin/family/' + caraId); ok(r.status === 200 && r.body.children.some(k => k.name === 'Cleo') && r.body.emails.some(e => e.kind === 'welcome'), 'admin: one family in full, with children and emails sent');
+mails.length = 0; r = await AD('POST', '/api/admin/family/' + caraId + '/reset-link', {}); ok(r.body.sent === true && mails.some(m => m.body.to[0] === 'cara@example.com' && /Reset your KitePrep password/.test(m.body.subject)), 'admin can send a family a password reset link');
 D.q("UPDATE families SET plan_status = 'trial' WHERE id = ?").run(caraId); const before = D.q('SELECT trial_ends FROM families WHERE id = ?').get(caraId).trial_ends;
-r = await A('POST', '/api/admin/family/' + caraId + '/extend-trial', { days: 3 }); ok(r.status === 200 && r.body.trialEnds >= Math.max(before, Date.now()) + 3 * 864e5 - 5000, 'admin can extend a free trial');
-ok((await A('POST', '/api/admin/family/' + caraId + '/extend-trial', { days: 40 })).status === 400, 'trial extensions are limited to 14 days');
+r = await AD('POST', '/api/admin/family/' + caraId + '/extend-trial', { days: 3 }); ok(r.status === 200 && r.body.trialEnds >= Math.max(before, Date.now()) + 3 * 864e5 - 5000, 'admin can extend a free trial');
+ok((await AD('POST', '/api/admin/family/' + caraId + '/extend-trial', { days: 40 })).status === 400, 'trial extensions are limited to 14 days');
+D.q('UPDATE users SET email_verified_at = ? WHERE email = ?').run(Date.now(), 'cara@example.com'); D.q("UPDATE families SET trial_ends = ? WHERE id = ?").run(Date.now() + 20 * 3600e3, caraId);
+r = await AD('GET', '/api/admin/trial-reminders'); ok(r.body.due.some(f => f.email === 'cara@example.com' && !f.reminded), 'admin sees trials ending in the next 2 days');
+mails.length = 0; r = await AD('POST', '/api/admin/family/' + caraId + '/trial-reminder', {}); ok(r.body.sent === true && mails.some(m => m.body.to[0] === 'cara@example.com' && /free trial ends/.test(m.body.subject) && /nothing is charged/.test(m.body.html)), 'admin sends one family a trial-ending reminder');
+r = await AD('POST', '/api/admin/trial-reminders', {}); ok(r.body.sent === 0 && r.body.skipped >= 1, 'bulk reminders skip families already reminded');
+r = await AD('GET', '/api/admin/emails?kind=trial-ending'); const te = r.body.emails[0]; ok(te && te.to_addr === 'cara@example.com' && r.body.kinds.some(k => k.kind === 'welcome'), 'email log filters by type');
+r = await AD('GET', '/api/admin/email/' + te.id); ok(/nothing is charged/.test(r.body.email.body), 'admin reads the text of an email that was sent');
+ok((await AD('POST', '/api/admin/voices/pip', { voiceId: 'not a voice!' })).status === 400, 'a malformed voice ID is refused');
+r = await AD('POST', '/api/admin/voices/pip', { voiceId: 'AbCdEf1234567890' }); ok(r.body.cast.find(c => c.id === 'pip').voiceId === 'AbCdEf1234567890' && r.body.cast.find(c => c.id === 'pip').source === 'admin', 'admin sets a tutor voice');
+r = await AD('POST', '/api/admin/voices/pip', { voiceId: '' }); ok(r.body.cast.find(c => c.id === 'pip').source !== 'admin', 'admin resets a tutor voice');
+ok((await B('POST', '/api/admin/voices/pip', { voiceId: 'AbCdEf1234567890' })).status === 401, 'parents cannot change voices');
+r = await AD('GET', '/api/admin/activity'); ok(r.body.events.some(e => e.type === 'signup') && r.body.events.some(e => e.type === 'email') && r.body.events.some(e => e.type === 'admin' && /trial reminder/.test(e.text)), 'activity feed: sign-ups, emails and admin changes');
 // key-date reminder emails (deadline 3 weeks before), once only, stop when ticked off
 { const KD = await import('../assets/js/dates.js'); D.q("UPDATE families SET plan_status = 'active' WHERE id = (SELECT family_id FROM users WHERE email = 'ann@example.com')").run();
   const doc = JSON.parse(D.q("SELECT doc FROM children WHERE id = 'c_maya123'").get().doc); const ev = KD.keyDates(doc).find(e => e.kind === 'deadline' && e.days > 25);
@@ -370,24 +393,24 @@ ok((await A('DELETE', '/api/children/c_leo1234')).status === 200, 'child deleted
   ok(pruneBackups({ dir }) === 1 && readdirSync(dir).length === 1, 'backups older than 14 days are removed'); }
 /* ---------- error monitoring ---------- */
 r = await client()('POST', '/api/errors', { message: 'TypeError: x is undefined', detail: 'at kid.js:12', url: '/app.html#/kid' }); ok(r.status === 200 && D.q("SELECT 1 FROM errors WHERE source = 'browser' AND message LIKE 'TypeError%'").get(), 'browser errors are recorded');
-process.env.ADMIN_EMAILS = 'ann@example.com'; const NB = client(); await NB('POST', '/api/signup', { name: 'Not Admin', email: 'na@example.com', password: 'correct-horse' }); r = await NB('GET', '/api/admin/errors'); ok(r.status === 403, 'only admins can read the error log');
-process.env.ADMIN_EMAILS = 'ann@example.com'; r = await A('GET', '/api/admin/errors'); ok(r.status === 200 && r.body.errors[0].message.startsWith('TypeError'), 'admins see recent errors');
+process.env.ADMIN_EMAILS = 'ann@example.com'; const NB = client(); await NB('POST', '/api/signup', { name: 'Not Admin', email: 'na@example.com', password: 'correct-horse' }); r = await NB('GET', '/api/admin/errors'); ok(r.status === 401, 'only admins can read the error log');
+process.env.ADMIN_EMAILS = 'ann@example.com'; r = await AD('GET', '/api/admin/errors'); ok(r.status === 200 && r.body.errors[0].message.startsWith('TypeError'), 'admins see recent errors');
 /* ---------- question library ---------- */
 { const Q = { topic: 'm-fractions', sub: 'of', level: 2, type: 'mc', prompt: 'What is **3/4** of 36?', answer: '27', wrong: [{ text: '9', why: 'Finds 1/4 only' }, { text: '12' }, { text: '48' }], explain: ['Divide by 4: 9.', 'Multiply by 3: 27.'], status: 'draft' };
   const NB2 = client(); await NB2('POST', '/api/signup', { name: 'Not Admin 2', email: 'na2@example.com', password: 'correct-horse' });
-  ok((await NB2('POST', '/api/admin/questions', Q)).status === 403 && (await NB2('GET', '/api/admin/questions')).status === 403, 'only admins can add or list library questions');
+  ok((await NB2('POST', '/api/admin/questions', Q)).status === 401 && (await NB2('GET', '/api/admin/questions')).status === 401, 'only admins can add or list library questions');
   ok((await client()('GET', '/api/questions')).status === 401, 'library questions need a signed-in family');
-  r = await A('POST', '/api/admin/questions', Q); const qid = r.body.question?.id;
+  r = await AD('POST', '/api/admin/questions', Q); const qid = r.body.question?.id;
   ok(r.status === 200 && /^lq_/.test(qid) && r.body.question.author === 'ann@example.com', 'an admin adds a question (draft)');
-  ok((await A('POST', '/api/admin/questions', { ...Q, wrong: [{ text: '9' }] })).status === 400, 'a badly formed question is rejected with a reason');
+  ok((await AD('POST', '/api/admin/questions', { ...Q, wrong: [{ text: '9' }] })).status === 400, 'a badly formed question is rejected with a reason');
   ok((await NB2('GET', '/api/questions')).body.questions.length === 0, 'drafts are not served to families');
-  r = await A('PUT', `/api/admin/questions/${qid}`, { ...Q, status: 'live' }); ok(r.body.question.status === 'live', 'made live');
+  r = await AD('PUT', `/api/admin/questions/${qid}`, { ...Q, status: 'live' }); ok(r.body.question.status === 'live', 'made live');
   const served = (await NB2('GET', '/api/questions')).body.questions; ok(served.length === 1 && served[0].id === qid && !('author' in served[0]), 'live questions are served to every family (without the author)');
   const csvRows = [{ row: 2, id: qid, ...Q, prompt: 'What is 3/4 of 40?', answer: '30', wrong: [{ text: '10' }, { text: '12' }], status: 'live' }, { row: 3, ...Q, topic: 'v-analogies', sub: 'core', type: 'input', wrong: [], prompt: 'Hand : glove :: foot : ____', answer: 'sock', status: 'draft' }, { row: 4, ...Q, answer: '' }];
-  r = await A('POST', '/api/admin/questions/import', { questions: csvRows });
+  r = await AD('POST', '/api/admin/questions/import', { questions: csvRows });
   ok(r.body.added === 1 && r.body.updated === 1 && r.body.errors.length === 1 && r.body.errors[0].row === 4, 'spreadsheet import: adds new rows, updates rows by id, reports bad rows by row number');
-  ok((await A('GET', '/api/admin/questions')).body.questions.length === 2 && (await NB2('GET', '/api/questions')).body.questions[0].answer === '30', 'the update reaches families');
-  ok((await A('DELETE', `/api/admin/questions/${qid}`)).status === 200 && (await NB2('GET', '/api/questions')).body.questions.length === 0, 'deleting a question removes it from practice'); }
+  ok((await AD('GET', '/api/admin/questions')).body.questions.length === 2 && (await NB2('GET', '/api/questions')).body.questions[0].answer === '30', 'the update reaches families');
+  ok((await AD('DELETE', `/api/admin/questions/${qid}`)).status === 200 && (await NB2('GET', '/api/questions')).body.questions.length === 0, 'deleting a question removes it from practice'); }
 /* ---------- free readiness check: email the report ---------- */
 { const P = client(); const res = { year: 5, exam: 'kent', subjects: [{ subject: 'maths', correct: 2, total: 3, score: 80, missed: ['m-ratio'] }, { subject: 'english', correct: 1, total: 3, score: 30, missed: ['e-cloze'] }, { subject: 'vr', correct: 3, total: 3, score: 120 }, { subject: 'nvr', correct: 2, total: 3, score: 70 }] };
   ok((await P('POST', '/api/leads', { email: 'nope', consent: true, result: res })).status === 400, 'readiness report: a valid email is required');
@@ -400,7 +423,7 @@ process.env.ADMIN_EMAILS = 'ann@example.com'; r = await A('GET', '/api/admin/err
   ok(row.tips === 1 && row.year === 5 && !JSON.stringify(row).includes(unsub), 'stored: email, results summary and tips choice (only a hash of the unsubscribe link)');
   const u = await fetch(BASE + '/api/leads/unsubscribe?t=' + unsub); ok(u.status === 200 && (await u.text()).includes("won't hear from us") && D.q("SELECT tips FROM leads WHERE email = 'pam@example.com'").get().tips === 0, 'one click unsubscribes');
   ok((await P('GET', '/api/admin/leads')).status === 401, 'the list of parents is admin-only');
-  r = await A('GET', '/api/admin/leads'); ok(r.status === 200 && r.body.total === 1 && r.body.recent[0].email === 'pam@example.com', 'admins see how many reports were emailed'); }
+  r = await AD('GET', '/api/admin/leads'); ok(r.status === 200 && r.body.total === 1 && r.body.recent[0].email === 'pam@example.com', 'admins see how many reports were emailed'); }
 /* ---------- practice papers: paper 1 free, papers 2–10 for families with a live trial or plan ---------- */
 { const get = (path, cookie) => fetch(BASE + path, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : {} });
   let r = await get('/api/papers/maths/01'); const buf = Buffer.from(await r.arrayBuffer());

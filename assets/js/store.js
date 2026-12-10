@@ -160,7 +160,7 @@ export const family = () => { const u = me(); const f = u && S.families[u.family
 export const DEMO_EMAIL = 'demo@kiteprep.com'; const OLD_DEMO = 'demo@studywise.app';
 export const isDemo = () => { const f = family(); return !!f && (!!f.demo || f.email === DEMO_EMAIL || f.email === OLD_DEMO); };
 /** Admins see #/admin: ADMIN_EMAILS on the server; in the local demo, the demo family can preview it. */
-export const isAdmin = () => MODE === 'server' ? !!me()?.admin : isDemo();
+export const isAdmin = () => false; // admins sign in separately on #/admin (adminauth.js); a family account is never an admin
 export const child = id => S.children[id];
 export const kids = () => { const f = family(); return f ? f.children.map(id => S.children[id]).filter(Boolean) : []; };
 export function enterChild(id, pin) {

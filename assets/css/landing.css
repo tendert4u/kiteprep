@@ -9,7 +9,12 @@
 .phone { width: min(300px, 80vw); background: var(--card); border: 1px solid var(--line); border-radius: 30px; padding: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; transform: rotate(3deg); }
 .ph-top { font-family: var(--display); font-weight: 600; font-size: 1.1rem; } .ph-row { display: flex; gap: 10px; align-items: center; background: var(--soft); border-left: 5px solid var(--sc); border-radius: 12px; padding: 10px; font-weight: 700; } .ph-row b { width: 44px; color: var(--muted); font-size: .85rem; } .ph-row .tick, .ph-row .chip { margin-left: auto; }
 .ph-coins { font-weight: 800; font-size: .85rem; text-align: center; color: var(--muted); }
-.hero-pip { position: absolute; left: -10px; bottom: -10px; width: 150px; height: auto; } .hero-pip.with-kite { width: 210px; left: auto; right: -34px; bottom: -24px; } @media (max-width: 900px) { .hero-pip.with-kite { right: -14px; bottom: -40px; width: 140px; } }
+.hero-pip { position: absolute; left: -10px; bottom: -10px; width: 150px; height: auto; } .hero-pip.with-kite { width: 190px; left: auto; right: auto; bottom: auto; }
+/* Pip stands beside Maya's school day, never on it: card and Pip sit side by side, Pip's feet level with the card's foot. */
+.hero-art:has(.hero-pip.with-kite) { display: flex; align-items: flex-end; justify-content: center; gap: 0; }
+.hero-art:has(.hero-pip.with-kite) .hero-pip { position: relative; flex: none; margin: 0 0 -18px 4px; }
+.hero-art:has(.hero-pip.with-kite) .phone { flex: none; width: min(300px, calc(100% - 200px)); }
+@media (max-width: 900px) { .hero-art:has(.hero-pip.with-kite) .phone { width: min(300px, calc(100% - 140px)); } .hero-art:has(.hero-pip.with-kite) .hero-pip { width: 110px; margin-left: 0; } }
 .sec-h { display: flex; flex-direction: column; gap: 6px; margin-top: 30px; } .sec-h h2 { font-size: clamp(1.6rem, 3.6vw, 2.3rem); }
 .feat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; } .fi { font-size: 2rem; display: block; margin-bottom: 6px; }
 .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; } .exam.feat, .plan.feat { border: 2px solid var(--brand); box-shadow: var(--shadow); } .tags { display: flex; flex-wrap: wrap; gap: 6px; }

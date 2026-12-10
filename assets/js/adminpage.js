@@ -16,9 +16,10 @@ import { sampleInput, sampleHealth } from './admin-sample.js';
 import { CAST, MODEL } from './voice-cast.js';
 import { CREW } from './crew.js';
 import { sayAs } from './voices.js';
+import { modal } from './ui.js';
 
 const SAMPLE_KEY = 'kp-admin-sample';
-const sampleOn = () => { try { return localStorage.getItem(SAMPLE_KEY) === '1'; } catch { return false; } };
+const sampleOn = () => true; // without the server there is no real data: the preview always shows made-up example families
 
 const money = v => '£' + (Math.round(v * 100) / 100).toLocaleString('en-GB', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const tile = (v, l, sub = '') => `<div class="atile"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -62,7 +63,7 @@ export async function adminPage(root, tab = '', arg = null) {
   let d; try { d = await load(); }
   catch (e) { root.innerHTML = `${adminTabs(tab)}<div class="card"><h2>Admin dashboard</h2><p class="bad">${esc(e.message)}</p><p class="muted">The admin dashboard is for the email addresses listed in <code>ADMIN_EMAILS</code> on the server.</p></div>`; return; }
   const head = (t, sub) => `${adminTabs(tab)}<div class="page-h adminh"><div><p class="eyebrow">Admin</p><h1>${t}</h1><p class="muted sm">${sub ?? (d.local ? (d.sample ? '<b>Example data:</b> 10 made-up families, to show what the dashboard looks like in use. Nothing here is real.' : '<b>Preview:</b> numbers from the families stored in this browser. On the live site this shows every family.') : `Live data · updated ${new Date(cache.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`)}</p></div><div class="cta">${d.local ? `<label class="chk samplechk"><input type="checkbox" data-sample${d.sample ? ' checked' : ''}> Show example data (10 made-up families)</label>` : ''}<button class="btn sm ghost" data-refresh>↻ Refresh</button></div></div>`;
-  const pages = { '': overview, attention: attentionAll, members: arg ? member : membersPage, learning: learningPage, health, comms, voices };
+  const pages = { '': overview, attention: attentionAll, members: arg ? member : membersPage, learning: learningPage, health, comms, voices, activity: activityPage };
   await (pages[tab] || overview)(root, d, head, arg);
   const sw = $('[data-sample]', root); if (sw) sw.onchange = async () => { try { localStorage.setItem(SAMPLE_KEY, sw.checked ? '1' : '0'); } catch { /* private mode */ } cache = null; await adminPage(root, tab, tab === 'members' ? null : arg); };
   const r = $('[data-refresh]', root); if (r) r.onclick = async () => { cache = null; await adminPage(root, tab, arg); toast('Updated'); };
@@ -135,6 +136,7 @@ async function member(root, d, head, id) {
       <a class="btn sm" href="mailto:${esc(mm.email)}">✉️ Email ${esc(mm.name.split(' ')[0])}</a>
       <button class="btn sm" data-act="reset-link">🔑 Send a password reset link</button>
       ${mm.verified ? '' : '<button class="btn sm" data-act="verify-link">📧 Resend the confirm-email link</button>'}
+      ${mm.status === 'trial' && mm.verified ? '<button class="btn sm" data-act="trial-reminder">⏰ Send the trial-ending reminder</button>' : ''}
       ${mm.status === 'trial' ? '<button class="btn sm" data-act="extend-trial" data-days="3">⏳ Extend the free trial by 3 days</button><button class="btn sm" data-act="extend-trial" data-days="7">⏳ Extend by 7 days</button>' : ''}</div>
       <p class="muted sm">Passwords are never shown to anyone, including admins. A reset link lets the parent choose a new one; it works for 1 hour.</p>`}</section></div>
     ${card('Children', `<div class="scrollx"><table class="atable"><thead><tr><th>Name</th><th>Year</th><th>Questions</th><th>Accuracy</th><th>Time</th><th>Last learned</th><th>Setting</th><th>Readiness</th></tr></thead><tbody>${kids.map(k => `<tr><td><b>${esc(k.name)}</b></td><td>${k.year}</td><td>${k.answers}</td><td>${k.correct != null && k.answers ? Math.round(k.correct / k.answers * 100) + '%' : '—'}</td><td>${k.mins != null ? k.mins + ' min' : '—'}</td><td>${k.last ? rel(k.last) : '—'}</td><td>${k.setting === 'home' ? 'Home school' : k.setting === 'school' ? 'Main school' : '—'}</td><td>${k.level ? `L${k.level.lvl || k.level}` : '—'}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">No children added.</td></tr>'}</tbody></table></div>`)}
@@ -143,7 +145,7 @@ async function member(root, d, head, id) {
       ${full.errors.length ? card('Errors this family hit', `<table class="atable"><tbody>${full.errors.map(e => `<tr><td>${rel(e.created_at)}</td><td>${esc(e.source)}</td><td>${esc(e.message)}</td><td>${esc(e.url || '')}</td></tr>`).join('')}</tbody></table>`) : ''}` : ''}`;
   $$('[data-act]', root).forEach(b => b.onclick = async () => {
     const act = b.dataset.act; const days = +b.dataset.days || 0;
-    const msg = { 'reset-link': `Email ${mm.email} a link to choose a new password?`, 'verify-link': `Email ${mm.email} a new link to confirm their email address?`, 'extend-trial': `Give ${mm.name} ${days} more days of free trial?` }[act];
+    const msg = { 'reset-link': `Email ${mm.email} a link to choose a new password?`, 'verify-link': `Email ${mm.email} a new link to confirm their email address?`, 'extend-trial': `Give ${mm.name} ${days} more days of free trial?`, 'trial-reminder': `Email ${mm.email} now to say their free trial ends ${rel(mm.trialEnds)}? (It is also sent automatically the day before.)` }[act];
     if (!(await ask(msg, { ok: 'Yes, do it', title: 'Please confirm' }))) return;
     b.disabled = true; try { const r = await api.call('POST', `api/admin/family/${encodeURIComponent(id)}/${act}`, days ? { days } : {}); toast(act === 'extend-trial' ? `Trial now ends ${date(r.trialEnds)} ✓` : r.already ? 'Already confirmed' : r.sent ? `Sent to ${r.to} ✓` : 'Logged, but email isn’t set up on the server', r.sent || act === 'extend-trial' || r.already ? '' : 'bad'); cache = null; if (act === 'extend-trial') await adminPage(root, 'members', id); }
     catch (e) { toast(e.message, 'bad'); } finally { b.disabled = false; } });
@@ -176,32 +178,72 @@ async function health(root, d, head) {
     <p class="muted sm">Speed figures cover the last hour since the server last started. Backups are copies of the database made every night; copy the backups folder off the server too (see docs/DEPLOY.md).</p>`;
 }
 
-/* ---------- voices: each tutor's fixed ElevenLabs voice ---------- */
-const SAMPLE = { pip: 'Hello! I’m Pip. Let’s plan today’s lessons together.', amara: 'Hi, I’m Amara. Let’s find the quickest way to solve this, and show our working.', kai: 'Hello, I’m Kai. What a brilliant word! Let’s read the passage again.', aisha: 'Hi, I’m Aisha. Can you spot the pattern? Let’s crack the code.', rosa: 'Hello, I’m Rosa. Take your time. Turn the shape in your head, step by step.' };
+/* ---------- voices: each tutor's ElevenLabs voice, changeable here ---------- */
+const SAMPLE = { pip: 'Hello! I’m Pip. Let’s plan today’s lessons together.', amara: 'Hi, I’m Amara. Let’s find the quickest way to solve this, and show our working.', kai: 'Hello, I’m Kai. What a brilliant word! Let’s read the passage again.', aisha: 'Hi, I’m Aisha. Can you spot the pattern in these letters?', rosa: 'Hello, I’m Rosa. Let’s look closely at these shapes together.' };
 async function voices(root, d, head) {
-  const log = d.local ? { enabled: false, model: MODEL, cacheMB: 0, cast: Object.entries(CAST).map(([id, c]) => ({ id, ...c, voiceId: null, fingerprint: '—', lines: 0, ready: false })) } : await api.call('GET', 'api/admin/voices');
-  const n = log.cast.filter(c => c.ready).length;
-  root.innerHTML = `${head('Voices', 'Each tutor has one fixed voice. Every line is made once and saved, so a tutor always sounds exactly the same.')}
-    <section class="atiles">${tile(`${n} of ${log.cast.length}`, 'Tutors with their own voice', log.enabled ? 'the rest use the device voice' : 'ElevenLabs isn’t connected yet')}${tile(log.cast.reduce((t, c) => t + c.lines, 0).toLocaleString('en-GB'), 'Lines saved', `${log.cacheMB} MB on the server`)}${tile(esc(log.model), 'Voice model', 'fixed, so voices never drift')}</section>
-    ${log.enabled ? '' : `<section class="card"><h3>⚠️ Not connected yet</h3><p>Tutors are using the device’s own voices. To give each tutor their ElevenLabs voice, set these on the server (never in the website code):</p><ul><li><code>ELEVENLABS_API_KEY</code>: your ElevenLabs API key</li><li><code>ELEVENLABS_VOICE_PIP</code>, <code>_AMARA</code>, <code>_KAI</code>, <code>_AISHA</code>, <code>_ROSA</code>: the voice ID you choose for each tutor in the ElevenLabs voice library</li></ul><p class="muted sm">See docs/DEPLOY.md. Once set, each tutor below shows ✅ and a “Play sample” button.</p></section>`}
-    <section class="card"><h3>🎙️ Voice log</h3><div class="scrollx"><table class="atable"><thead><tr><th>Tutor</th><th>Character</th><th>Voice ID</th><th>Settings (locked)</th><th class="num">Lines saved</th><th>Version</th><th></th></tr></thead><tbody>
-    ${log.cast.map(c => `<tr><td><b>${esc(c.name)}</b><br><span class="muted sm">${esc(c.role)}</span></td><td class="sm">${esc(c.brief)}</td><td>${c.voiceId ? `<code>${esc(c.voiceId)}</code>` : '<span class="muted">not chosen</span>'}</td>
-      <td class="sm">stability ${c.settings.stability} · similarity ${c.settings.similarity_boost} · style ${c.settings.style} · speed ${c.settings.speed} · seed ${c.seed}</td><td class="num">${c.lines}</td><td><code>${esc(c.fingerprint)}</code></td>
-      <td>${c.ready ? `<button class="btn sm" data-play="${c.id}">▶ Play sample</button>` : '<span class="muted sm">device voice</span>'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="muted sm">“Version” is a fingerprint of the voice ID, model and settings. If any of them is changed, the tutor gets a new version and new lines are made; nothing changes otherwise.</p></section>`;
-  root.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const w = b.dataset.play; b.disabled = true; sayAs(w, SAMPLE[w] || `Hello, I’m ${CREW[w]?.name || w}.`, { onend: () => { b.disabled = false; }, device: () => { b.disabled = false; toast('That voice couldn’t be played.', 'bad'); } }); });
+  const log = d.local ? { enabled: false, model: MODEL, cacheMB: 0, cast: Object.entries(CAST).map(([id, c]) => ({ id, ...c, voiceId: null, source: null, fingerprint: '—', lines: 0, ready: false })) } : await api.call('GET', 'api/admin/voices');
+  const n = log.cast.filter(c => c.ready).length; const live = !d.local;
+  const src = c => c.source === 'admin' ? '<span class="chip c-prog">set here</span>' : c.source === 'env' ? '<span class="chip">server setting</span>' : '';
+  root.innerHTML = `${head('Voices', 'Choose each tutor’s ElevenLabs voice. Every line is made once and saved, so a tutor always sounds the same until you change their voice.')}
+    <section class="atiles">${tile(`${n} of ${log.cast.length}`, 'Tutors with their own voice', log.enabled ? 'the rest use the device voice' : 'ElevenLabs isn’t connected yet')}${tile(log.cast.reduce((t, c) => t + c.lines, 0).toLocaleString('en-GB'), 'Lines saved', `${log.cacheMB} MB on the server`)}${tile(esc(log.model), 'Voice model')}</section>
+    ${log.enabled ? '' : `<section class="card"><h3>⚠️ ElevenLabs isn’t connected</h3><p>Tutors use the device’s own voice until the server has <code>ELEVENLABS_API_KEY</code> (set it on the server, never in the website code). You can still choose voices below; they start working once the key is set.</p></section>`}
+    <section class="card"><h3>🎙️ Tutor voices</h3><p class="muted sm">Paste a voice ID from the voice’s page in ElevenLabs (Voice library → the voice → ID). Changing a voice gives that tutor a new “version”: new lines are made in the new voice, and lines already saved in the old voice stay as they were.</p>
+    <div class="vcast">${log.cast.map(c => `<form class="vrow" data-voice="${c.id}"><div class="vwho"><b>${esc(c.name)}</b> ${src(c)}<br><span class="muted sm">${esc(c.role)} · ${esc(c.brief)}</span></div>
+      <label class="vid"><span class="sr">${esc(c.name)}’s ElevenLabs voice ID</span><input name="voiceId" value="${esc(c.voiceId || '')}" placeholder="ElevenLabs voice ID" autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9]{10,40}"${live ? '' : ' disabled'}></label>
+      <div class="vbtns">${live ? `<button class="btn sm primary">Save</button>${c.source === 'admin' ? '<button type="button" class="btn sm ghost" data-reset>Use server setting</button>' : ''}` : ''}<button type="button" class="btn sm" data-play="${c.id}"${c.ready || d.local ? '' : ' disabled title="Choose a voice and connect ElevenLabs first"'}>▶ Play sample</button></div>
+      <small class="muted vmeta">${c.lines} lines saved · version <code>${esc(c.fingerprint)}</code> · stability ${c.settings.stability}, similarity ${c.settings.similarity_boost}, style ${c.settings.style}, speed ${c.settings.speed}</small></form>`).join('')}</div>
+    ${live ? '' : '<p class="muted sm">This is a preview: voices can be changed once KitePrep runs on its server.</p>'}</section>`;
+  const save = async (who, voiceId, btn) => { btn.disabled = true; try { await api.call('POST', `api/admin/voices/${who}`, { voiceId }); toast(voiceId ? `${CREW[who]?.name || who}’s voice saved ✓` : 'Back to the server setting ✓'); cache = null; await voices(root, d, head); } catch (e) { toast(e.message, 'bad'); btn.disabled = false; } };
+  $$('form[data-voice]', root).forEach(f => { f.onsubmit = e => { e.preventDefault(); save(f.dataset.voice, f.voiceId.value.trim(), f.querySelector('button')); };
+    const r = f.querySelector('[data-reset]'); if (r) r.onclick = () => save(f.dataset.voice, '', r); });
+  $$('[data-play]', root).forEach(b => b.onclick = async () => { const w = b.dataset.play; b.disabled = true;
+    if (d.local) return sayAs(w, SAMPLE[w] || `Hello, I’m ${CREW[w]?.name || w}.`, { onend: () => { b.disabled = false; }, device: () => { b.disabled = false; } });
+    try { const r = await fetch('api/admin/voice-sample', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studywise': '1' }, credentials: 'same-origin', body: JSON.stringify({ who: w, text: SAMPLE[w] }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'That voice couldn’t be played.');
+      const url = URL.createObjectURL(await r.blob()); const au = new Audio(url); au.onended = () => { URL.revokeObjectURL(url); b.disabled = false; }; await au.play(); }
+    catch (e) { toast(e.message, 'bad'); b.disabled = false; } });
 }
 
-/* ---------- emails & leads ---------- */
-async function comms(root, d, head) {
+/* ---------- emails, trial reminders & leads ---------- */
+const KIND = { welcome: 'Welcome', 'admin-signup': 'Sign-up alert (to admins)', 'admin-daily': 'Daily summary (to admins)', day1: 'Day-1 summary', readiness: 'Readiness report', 'readiness-resend': 'Readiness report (resent)', 'trial-ending': 'Trial ending reminder', reset: 'Password reset', verify: 'Confirm email', 'admin-setup': 'Admin password link' };
+const kindName = k => KIND[k] || k;
+async function comms(root, d, head, arg, filt = {}) {
   const m = d.m;
-  if (d.local) { root.innerHTML = `${head('Emails & leads')}<section class="card"><p>The email log and free readiness check leads are shown on the live site.</p></section>`; return; }
-  const [emails, leads] = await Promise.all([api.call('GET', 'api/admin/emails').then(r => r.emails).catch(() => []), api.call('GET', 'api/admin/leads').catch(() => null)]);
-  root.innerHTML = `${head('Emails & leads')}
-    <section class="atiles">${tile(m.email.sent7, 'Emails sent (7 days)', m.email.failed7 ? `<span class="bad">${m.email.failed7} not sent</span>` : 'none failed')}${leads ? `${tile(leads.total, 'Free checks emailed', `${leads.last30} in 30 days`)}${tile(leads.signedUp, 'Then started a trial', leads.total ? `${Math.round(leads.signedUp / leads.total * 100)}% of them` : '')}${tile(leads.tips, 'Want 11+ tips', 'opted in to occasional emails')}` : ''}</section>
-    ${card('Emails by type', hbars(m.email.byKind.map(x => ({ label: x.kind, n: x.sent, pct: false, note: x.failed ? `${x.failed} not sent` : '' }))), 'last 7 days · "not-configured" means RESEND_API_KEY isn’t set')}
-    ${card('✉️ Email log', `<div class="scrollx"><table class="atable"><thead><tr><th>When</th><th>Type</th><th>To</th><th>Subject</th><th>Status</th></tr></thead><tbody>${emails.map(e => `<tr><td>${rel(e.created_at)}</td><td>${esc(e.kind)}</td><td>${esc(e.to_addr)}</td><td>${esc(e.subject)}</td><td>${e.status === 'sent' ? '✓ sent' : `<span class="bad">${esc(e.status)}</span>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No emails yet.</td></tr>'}</tbody></table></div>`, 'last 100')}
-    ${leads?.recent?.length ? card('🧭 Free readiness check leads', `<div class="scrollx"><table class="atable"><thead><tr><th>When</th><th>Email</th><th>Year</th><th>Test</th><th>Result</th><th>Tips</th></tr></thead><tbody>${leads.recent.map(l => `<tr><td>${rel(l.created_at)}</td><td>${esc(l.email)}</td><td>${l.year}</td><td>${esc(l.exam)}</td><td>${esc(l.overall)}</td><td>${l.tips ? '✓' : ''}</td></tr>`).join('')}</tbody></table></div>`, 'parents who asked for their report by email') : ''}`;
+  if (d.local) { root.innerHTML = `${head('Emails & reminders')}<section class="card"><p>Every email KitePrep sends (welcome emails, trial reminders, readiness reports, password resets) is listed here on the live site, with its full text, and trial reminders can be sent from here.</p><p class="muted">This preview runs without the server, so there are no real emails to show.</p></section>`; return; }
+  const qs = new URLSearchParams({ ...(filt.kind ? { kind: filt.kind } : {}), ...(filt.q ? { q: filt.q } : {}), ...(filt.failed ? { failed: '1' } : {}) }).toString();
+  const [em, leads, due] = await Promise.all([api.call('GET', 'api/admin/emails' + (qs ? '?' + qs : '')).catch(() => ({ emails: [], kinds: [] })), api.call('GET', 'api/admin/leads').catch(() => null), api.call('GET', 'api/admin/trial-reminders').catch(() => ({ due: [] }))]);
+  const todo = due.due.filter(f => !f.reminded);
+  root.innerHTML = `${head('Emails & reminders')}
+    <section class="atiles">${tile(m.email.sent7, 'Emails sent (7 days)', m.email.failed7 ? `<span class="bad">${m.email.failed7} not sent</span>` : 'none failed')}${tile(due.due.length, 'Trials ending in 2 days', todo.length ? `${todo.length} not reminded yet` : 'all reminded')}${leads ? tile(leads.total, 'Free checks emailed', `${leads.last30} in 30 days`) : ''}</section>
+    <section class="card"><div class="row-between"><h3>⏰ Free trials ending soon</h3>${todo.length ? `<button class="btn sm primary" data-remindall>Send reminders to all ${todo.length}</button>` : ''}</div>
+      <p class="muted sm">KitePrep emails each family automatically the day before their trial ends. You can also send it now. Families who haven’t confirmed their email address don’t get it.</p>
+      ${due.due.length ? `<table class="atable"><thead><tr><th>Family</th><th>Trial ends</th><th>Reminder</th><th></th></tr></thead><tbody>${due.due.map(f => `<tr><td><a class="link" href="#/admin/members/${esc(f.id)}">${esc(f.name)}</a><br><span class="muted sm">${esc(f.email)}</span></td><td>${date(f.trialEnds)} (${rel(f.trialEnds)})</td><td>${f.reminded ? '<span class="chip c-good">sent</span>' : '<span class="chip c-due">not yet</span>'}</td><td>${f.reminded ? '' : `<button class="btn sm" data-remind="${esc(f.id)}">Send now</button>`}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No free trials end in the next 2 days.</p>'}</section>
+    <section class="card"><h3>✉️ Every email sent</h3>
+      <form class="efilters" data-ef><select name="kind" aria-label="Type of email"><option value="">All types</option>${em.kinds.map(k => `<option value="${esc(k.kind)}"${filt.kind === k.kind ? ' selected' : ''}>${esc(kindName(k.kind))} (${k.n})</option>`).join('')}</select>
+        <input name="q" type="search" placeholder="Search by email address or subject" value="${esc(filt.q || '')}" aria-label="Search emails"><label class="chk"><input type="checkbox" name="failed"${filt.failed ? ' checked' : ''}> Not sent only</label><button class="btn sm">Filter</button></form>
+      <div class="scrollx"><table class="atable"><thead><tr><th>When</th><th>Type</th><th>To</th><th>Subject</th><th>Status</th></tr></thead><tbody>${em.emails.map(e => `<tr class="clickrow" data-email="${e.id}" tabindex="0" title="Read this email"><td>${rel(e.created_at)}</td><td>${esc(kindName(e.kind))}</td><td>${esc(e.to_addr)}</td><td>${esc(e.subject)}</td><td>${e.status === 'sent' ? '✓ sent' : `<span class="bad">${esc(e.status)}</span>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No emails match.</td></tr>'}</tbody></table></div>
+      <p class="muted sm">Click an email to read exactly what was sent. “not-configured” means email sending (RESEND_API_KEY) isn’t set up on the server, so the email was logged but not delivered.</p></section>
+    ${card('Emails by type', hbars(m.email.byKind.map(x => ({ label: kindName(x.kind), n: x.sent, pct: false, note: x.failed ? `${x.failed} not sent` : '' }))), 'last 7 days')}
+    ${leads?.recent?.length ? card('🧭 Free readiness check leads', `<div class="scrollx"><table class="atable"><thead><tr><th>When</th><th>Email</th><th>Year</th><th>Test</th><th>Result</th></tr></thead><tbody>${leads.recent.map(l => `<tr><td>${rel(l.created_at)}</td><td>${esc(l.email)}</td><td>${esc(l.year ?? '')}</td><td>${esc(l.exam ?? '')}</td><td>${esc(l.overall ?? l.result ?? '')}</td></tr>`).join('')}</tbody></table></div>`) : ''}`;
+  const f = $('[data-ef]', root); f.onsubmit = e => { e.preventDefault(); comms(root, d, head, arg, { kind: f.kind.value, q: f.q.value.trim(), failed: f.failed.checked }); };
+  const open = async id => { try { const e = (await api.call('GET', `api/admin/email/${id}`)).email;
+    modal(`<h2>${esc(e.subject)}</h2><p class="muted sm">${esc(kindName(e.kind))} · to <b>${esc(e.to_addr)}</b>${e.parent_name ? ` (${esc(e.parent_name)})` : ''} · ${new Date(e.created_at).toLocaleString('en-GB')} · ${e.status === 'sent' ? 'sent ✓' : `<span class="bad">not sent: ${esc(e.status)}</span>`}</p><pre class="emailbody">${esc(e.body || 'The text of emails sent before this was added isn’t stored.')}</pre>`); }
+    catch (x) { toast(x.message, 'bad'); } };
+  $$('[data-email]', root).forEach(r => { r.onclick = () => open(r.dataset.email); r.onkeydown = e => { if (e.key === 'Enter') open(r.dataset.email); }; });
+  $$('[data-remind]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await api.call('POST', `api/admin/family/${encodeURIComponent(b.dataset.remind)}/trial-reminder`, {}); toast(r.sent ? `Reminder sent to ${r.to} ✓` : `Logged, but not delivered (${r.reason})`, r.sent ? '' : 'bad'); comms(root, d, head, arg, filt); } catch (e) { toast(e.message, 'bad'); b.disabled = false; } });
+  const all = $('[data-remindall]', root); if (all) all.onclick = async () => { if (!(await ask(`Email ${todo.length} famil${todo.length === 1 ? 'y' : 'ies'} now to say their free trial ends soon?`, { ok: 'Send reminders', title: 'Please confirm' }))) return; all.disabled = true;
+    try { const r = await api.call('POST', 'api/admin/trial-reminders', {}); toast(`${r.sent} reminder${r.sent === 1 ? '' : 's'} sent${r.skipped ? `, ${r.skipped} skipped` : ''} ✓`); comms(root, d, head, arg, filt); } catch (e) { toast(e.message, 'bad'); all.disabled = false; } };
+}
+
+/* ---------- activity: everything happening on the platform ---------- */
+const ACT = [['', 'Everything'], ['signup', '🎉 Sign-ups'], ['signin', '👋 Sign-ins'], ['email', '✉️ Emails'], ['payment', '💷 Payments'], ['lead', '🧭 Free checks'], ['error', '🐞 Errors'], ['admin', '🛠️ Admin changes']];
+async function activityPage(root, d, head, arg) {
+  if (d.local) { root.innerHTML = `${head('Activity')}<section class="card"><p>A live feed of everything happening on KitePrep (sign-ups, sign-ins, every email, payments, free checks, errors and every change an admin makes) is shown here on the live site.</p></section>`; return; }
+  const ev = (await api.call('GET', 'api/admin/activity')).events; const pick = ACT.some(([k]) => k === arg) ? arg || '' : '';
+  const list = pick ? ev.filter(e => e.type === pick) : ev;
+  root.innerHTML = `${head('Activity', 'The latest 200 events, newest first.')}
+    <nav class="tabs small">${ACT.map(([k, l]) => `<a href="#/admin/activity${k ? '/' + k : ''}" class="${pick === k ? 'on' : ''}">${l} (${k ? ev.filter(e => e.type === k).length : ev.length})</a>`).join('')}</nav>
+    <section class="card"><ul class="actfeed">${list.map(e => `<li><span class="ai">${e.icon}</span><div><b>${esc(e.text)}</b><small class="muted">${new Date(e.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${rel(e.at)}${e.who ? ' · ' + esc(e.who) : ''}${e.family ? ` · <a class="link" href="#/admin/members/${esc(e.family)}">family</a>` : ''}</small></div></li>`).join('') || '<li class="muted">Nothing yet.</li>'}</ul></section>`;
 }
 
 /* ---------- everything that needs attention ---------- */

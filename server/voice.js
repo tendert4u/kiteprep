@@ -11,7 +11,10 @@ import { join } from 'node:path';
 
 import { CAST, MODEL, FORMAT } from '../assets/js/voice-cast.js';
 export { CAST, MODEL, FORMAT };
-export const voiceIdFor = who => (process.env['ELEVENLABS_VOICE_' + String(who).toUpperCase()] || '').trim() || null;
+const overrides = {}; // set from the admin dashboard (saved in the settings table)
+export const setVoiceOverride = (who, id) => { if (id) overrides[who] = id; else delete overrides[who]; };
+export const voiceIdFor = who => overrides[who] || (process.env['ELEVENLABS_VOICE_' + String(who).toUpperCase()] || '').trim() || null;
+export const voiceSource = who => overrides[who] ? 'admin' : (process.env['ELEVENLABS_VOICE_' + String(who).toUpperCase()] || '').trim() ? 'env' : null;
 export const voiceEnabled = () => !!process.env.ELEVENLABS_API_KEY;
 export const cacheDir = () => process.env.VOICE_CACHE_DIR || 'data/voice-cache';
 export const MAX_CHARS = 800;
@@ -32,7 +35,7 @@ export function voiceLog() {
   const dir = cacheDir(); const counts = {}; let bytes = 0;
   if (existsSync(dir)) for (const w of readdirSync(dir)) { const d = join(dir, w); try { for (const f of readdirSync(d)) if (f.endsWith('.mp3')) { counts[w] = (counts[w] || 0) + 1; bytes += statSync(join(d, f)).size; } } catch (e) { /* not a folder */ } }
   return { enabled: voiceEnabled(), model: MODEL, format: FORMAT, cacheMB: +(bytes / 1048576).toFixed(1),
-    cast: Object.entries(CAST).map(([id, c]) => ({ id, name: c.name, role: c.role, brief: c.brief, voiceId: voiceIdFor(id), settings: c.settings, seed: c.seed, fingerprint: fingerprint(id), lines: counts[id + '-' + fingerprint(id)] || 0, ready: voiceEnabled() && !!voiceIdFor(id) })) };
+    cast: Object.entries(CAST).map(([id, c]) => ({ id, name: c.name, role: c.role, brief: c.brief, voiceId: voiceIdFor(id), source: voiceSource(id), settings: c.settings, seed: c.seed, fingerprint: fingerprint(id), lines: counts[id + '-' + fingerprint(id)] || 0, ready: voiceEnabled() && !!voiceIdFor(id) })) };
 }
 
 const inflight = new Map();

@@ -6,6 +6,7 @@ import * as X from './explain.js';
 import { renderDetail } from './detail.js';
 import { kidHome, kidSubjects, kidTopic, kidHomework, kidMocks, kidRewards, kidCerts, kidWriting, kidPath, kidDiagnostic, kidHouse, kidNav, startActivity, resumeWork } from './kid.js';
 import { getResume } from './resume.js';
+import { adminCheck, adminSignIn, adminSetPassword, adminNeedsServer, adminBar, adminSignOut } from './adminauth.js';
 import { mountAsk } from './askhelp.js';
 import { TOPICS } from './data/syllabus.js';
 import { kidBoards, kidChallenge } from './boards.js';
@@ -43,7 +44,7 @@ function topbar() {
   const s = st.state().session; const f = st.family(); const c = st.activeChild();
   let right = '';
   if (c) right = `<span class="who"${tip(X.pupil(c), 'year', c.id)}><span class="kav xs">${c.avatar}</span>${esc(c.name)} <small class="yr">Year ${c.year}</small></span><span class="coinchip"${tip(X.coins(c), 'rewards', c.id)}>🪙 ${c.coins}</span>`;
-  else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div>${st.isAdmin() ? '<a class="btn sm" href="#/admin">📊 Admin</a>' : ''}<button class="btn sm ghost" data-logout>Log out</button>`;
+  else if (s && f) right = `<div class="kidswitch">${st.kids().map(k => `<button class="kidbtn" data-kid="${k.id}" title="Open ${esc(k.name)}'s school"><span>${k.avatar}</span>${esc(k.name)}</button>`).join('')}</div><button class="btn sm ghost" data-logout>Log out</button>`;
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
   const view = c ? 'pupil' : location.hash.startsWith('#/tutor') ? 'tutor' : 'parent';
   const viewAs = s && f ? `<label class="viewas"><span>View as</span><select data-viewas aria-label="View as">${[['pupil', 'Pupil'], ['parent', 'Parent'], ['tutor', 'Tutor']].map(([k, l]) => `<option value="${k}"${view === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
@@ -115,6 +116,16 @@ async function route() {
   // Links from emails work whether or not someone is signed in.
   if (a === 'forgot' || a === 'reset' || a === 'verify') { app.innerHTML = `${topbar()}<main class="wrap auth-narrow" id="main"></main>`; bindTop(); const m = $('#main'); return a === 'forgot' ? forgotPage(m) : a === 'reset' ? resetPage(m, b) : verifyPage(m, b); }
   if (a === 'welcome') { if (st.activeChild()) return go('#/kid'); app.innerHTML = `${topbar()}<main class="wrap welcome" id="main"></main>`; bindTop(); return welcomePage($('#main'), { demo: b === 'demo' }); }
+  // Admin has its own sign-in, separate from parent accounts (adminauth.js); a parent or pupil session never opens it.
+  if (a === 'admin') {
+    app.innerHTML = `<header class="top"><div class="top-in"><a class="brand" href="index.html" title="KitePrep home page">${LOGO}<span>KitePrep</span></a><span class="chip c-prog">Admin</span><div class="top-r"><button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header><main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
+    document.title = 'Admin · KitePrep';
+    if (!st.serverMode()) return /(^|\.)kiteprep\.com$/i.test(location.hostname) ? adminNeedsServer(m) : (b === 'library' ? libraryPage(m) : adminPage(m, b || '', c || null));
+    if (b === 'set') return adminSetPassword(m, c || '');
+    if (!(await adminCheck())) return adminSignIn(m, { onIn: () => route() });
+    m.insertAdjacentHTML('beforebegin', `<div class="wrap">${adminBar()}</div>`); document.querySelector('[data-adminout]').onclick = adminSignOut;
+    return b === 'library' ? libraryPage(m) : adminPage(m, b || '', c || null);
+  }
   if (!s || !st.family()) { return authPage(a === 'signup' ? 'signup' : 'login'); }
   const kid = st.activeChild();
   if (a === 'lesson') {
@@ -174,7 +185,6 @@ async function route() {
   if (a === 'parent' && b === 'calendar') return calendarPage(m, c || null, parentNav('calendar'));
   if (a === 'parent' && b === 'guides') return guidesPage(m, c, parentNav('guides'));
   if (a === 'parent' && b === 'account') return accountPage(m);
-  if (a === 'admin') { if (!st.isAdmin()) return go('#/parent'); return b === 'library' ? libraryPage(m) : adminPage(m, b || '', c || null); }
   if (location.hash !== '#/parent') history.replaceState(null, '', '#/parent');
   await Promise.all(st.kids().map(k => st.loadCohort(k)));
   if (location.hash.replace(/\?.*/, '') !== '#/parent') return;

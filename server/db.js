@@ -79,7 +79,19 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS skill_reports (
     id TEXT PRIMARY KEY, family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE, child_id TEXT REFERENCES children(id) ON DELETE SET NULL,
     subject TEXT NOT NULL, year INTEGER NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS skill_reports_family ON skill_reports(family_id, created_at)`
+  `CREATE INDEX IF NOT EXISTS skill_reports_family ON skill_reports(family_id, created_at)`,
+  // Admin accounts are separate from parent accounts: their own sign-in page, passwords and sessions (cookie kp_admin,
+  // sent only to /api/admin). Only addresses listed in ADMIN_EMAILS can have one.
+  `CREATE TABLE IF NOT EXISTS admins (
+    id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT, setup_hash TEXT, setup_expires INTEGER,
+    created_at INTEGER NOT NULL, last_login_at INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL REFERENCES admins(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
+  // Every change an admin makes (who, what, when).
+  `CREATE TABLE IF NOT EXISTS admin_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, admin_email TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT, created_at INTEGER NOT NULL)`,
+  // Settings admins can change without a redeploy (e.g. each tutor's ElevenLabs voice).
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL, updated_by TEXT)`
 ];
 
 export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') {
@@ -92,6 +104,8 @@ export function openDb(file = process.env.DATABASE_FILE || 'data/studywise.db') 
   try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at INTEGER'); db.exec('UPDATE users SET last_seen_at = created_at'); } catch { /* already there */ }
   // Email verification: accounts that existed before verification was added are treated as verified.
   try { db.exec('ALTER TABLE users ADD COLUMN email_verified_at INTEGER'); db.exec('UPDATE users SET email_verified_at = created_at'); } catch { /* already there */ }
+  // A plain-text copy of each email, so admins can read exactly what was sent.
+  try { db.exec('ALTER TABLE email_log ADD COLUMN body TEXT'); } catch { /* already there */ }
   const q = sql => { const st = db.prepare(sql); return { get: (...a) => st.get(...a), all: (...a) => st.all(...a), run: (...a) => st.run(...a) }; };
   const tx = fn => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   return { db, q, tx, close: () => db.close() };

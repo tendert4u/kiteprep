@@ -12,13 +12,13 @@ import { aiEnabled, aiHint, aiInsights, checkWorking, mockCheck, Anthropic } fro
 import { validateDoc, docBytes, LIMITS, createDoc } from '../assets/js/whiteboard/model.js';
 import { sendEmail, emailEnabled } from './email.js';
 import { trialEndFrom, renderTrialReportHTML, trialReportSubject, buildTrialReport, buildDaySummary, renderDaySummaryHTML, daySummarySubject, TRIAL_DAYS } from '../assets/js/trial.js';
-import { welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter, verifyEmail, resetEmail, passwordChangedEmail, accountDeletedEmail, renewalReminderEmail, inactiveWarningEmail, checkReportEmail } from '../assets/js/emails.js';
+import { trialEndingEmail, adminSetupEmail, welcomeEmail, adminSignupEmail, adminDailyEmail, dateReminderEmail, withFooter, verifyEmail, resetEmail, passwordChangedEmail, accountDeletedEmail, renewalReminderEmail, inactiveWarningEmail, checkReportEmail } from '../assets/js/emails.js';
 import { dueReminders } from '../assets/js/dates.js';
 import { adminMetrics } from '../assets/js/admin.js';
 import { members, trends, learning, attention } from '../assets/js/adminops.js';
 import { readdirSync, statSync, existsSync } from 'node:fs';
 import { backupDir } from './backup.js';
-import { speech, voiceStatus, voiceLog, voiceEnabled } from './voice.js';
+import { speech, voiceStatus, voiceLog, voiceEnabled, setVoiceOverride, CAST } from './voice.js';
 import { validateQuestion } from '../assets/js/library.js';
 import { resultFromSummary, nextSteps } from '../assets/js/freecheck.js';
 import { TOPICS } from '../assets/js/data/syllabus.js';
@@ -66,13 +66,31 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
   const need = req => auth(req) || bad('Please log in.', 401);
   // Admins: the email addresses listed in ADMIN_EMAILS (comma separated). They also get sign-up alerts and the daily summary.
   const adminEmails = () => String(process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  const isAdmin = user => !!user && adminEmails().includes(user.email);
-  const needAdmin = req => { const u = need(req); if (!isAdmin(u)) bad('Admins only.', 403); return u; };
+  const isAdmin = () => false; // parent accounts are never admins: admins sign in separately (below)
+  // Admin sessions: their own cookie, sent only to /api/admin, valid for 12 hours, and only while the address is still in ADMIN_EMAILS.
+  const ADMIN_HOURS = 12;
+  const adminCookie = (req, token, maxAge) => `kp_admin=${token}; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secureCookie(req) ? '; Secure' : ''}`;
+  function adminAuth(req) {
+    const m = (req.headers.cookie || '').match(/(?:^|;\s*)kp_admin=([A-Za-z0-9_-]+)/); if (!m) return null;
+    const a = D.q('SELECT a.*, s.expires_at FROM admin_sessions s JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = ?').get(sha(m[1]));
+    if (!a || a.expires_at < Date.now() || !adminEmails().includes(a.email)) return null;
+    return a;
+  }
+  const needAdmin = req => adminAuth(req) || bad('Admins only: please sign in on the admin page.', 401);
+  async function startAdminSession(req, a) {
+    const t = randomBytes(32).toString('base64url'); const now = Date.now();
+    D.q('DELETE FROM admin_sessions WHERE expires_at < ?').run(now);
+    D.q('INSERT INTO admin_sessions (token_hash, admin_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(sha(t), a.id, now, now + ADMIN_HOURS * 3600e3);
+    D.q('UPDATE admins SET last_login_at = ? WHERE id = ?').run(now, a.id); return adminCookie(req, t, ADMIN_HOURS * 3600);
+  }
+  const audit = (a, action, target = null, detail = null) => D.q('INSERT INTO admin_audit (admin_email, action, target, detail, created_at) VALUES (?, ?, ?, ?, ?)').run(a.email, action, target, detail == null ? null : String(detail).slice(0, 500), Date.now());
+  // Admin-chosen voices are kept in the settings table and applied when the server starts.
+  try { for (const r of D.q("SELECT key, value FROM settings WHERE key LIKE 'voice.%'").all()) setVoiceOverride(r.key.slice(6), r.value); } catch { /* fresh database */ }
   const appLink = path => publicUrl ? `${publicUrl}/app.html#${path}` : '';
   /** Send an email and record it in email_log (whether or not it was delivered). */
   async function mail(kind, { to, subject, html, text, familyId = null, childId = null, at = Date.now() }) {
     let out; try { out = await sendEmail({ to, subject, html, text }); } catch (e) { out = { sent: false, reason: e.message }; }
-    D.q('INSERT INTO email_log (kind, family_id, child_id, to_addr, subject, status, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(kind, familyId, childId, to, subject, out.sent ? 'sent' : String(out.reason || 'failed').slice(0, 200), out.id || null, at);
+    D.q('INSERT INTO email_log (kind, family_id, child_id, to_addr, subject, status, provider_id, created_at, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(kind, familyId, childId, to, subject, out.sent ? 'sent' : String(out.reason || 'failed').slice(0, 200), out.id || null, at, String(text || '').slice(0, 20000));
     return out;
   }
   const mailedAlready = (kind, familyId, childId = null) => !!D.q(`SELECT 1 FROM email_log WHERE kind = ? AND family_id = ? AND ${childId ? 'child_id = ?' : 'child_id IS NULL'} AND status = 'sent'`).get(...[kind, familyId, ...(childId ? [childId] : [])]);
@@ -90,6 +108,22 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
     if (out.sent) D.q('UPDATE trial_reports SET emailed_at = ? WHERE child_id = ?').run(Date.now(), k.id);
     return { ...out, to: email };
   }
+  /** Families whose free trial ends in the next 48 hours (confirmed email, not the demo). */
+  const trialsDue = (now = Date.now()) => D.q("SELECT f.*, u.email, u.email_verified_at FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND f.plan_status = 'trial' AND u.email_verified_at IS NOT NULL AND f.trial_ends > ? AND f.trial_ends < ? ORDER BY f.trial_ends").all(now, now + 2 * DAY);
+  /** Everything that happened lately, newest first: sign-ups, sign-ins, emails, payments, free checks, errors and admin changes. */
+  function activity(limit = 200) {
+    const ev = [];
+    const add = (rows, f) => rows.forEach(r => ev.push(f(r)));
+    add(D.q('SELECT f.id, f.parent_name, f.created_at, u.email FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 ORDER BY f.created_at DESC LIMIT 60').all(), r => ({ at: r.created_at, type: 'signup', icon: '🎉', text: `${r.parent_name} started a free trial`, who: r.email, family: r.id }));
+    add(D.q('SELECT f.id, f.parent_name, u.email, u.last_seen_at FROM families f JOIN users u ON u.family_id = f.id WHERE f.is_demo = 0 AND u.last_seen_at IS NOT NULL ORDER BY u.last_seen_at DESC LIMIT 60').all(), r => ({ at: r.last_seen_at, type: 'signin', icon: '👋', text: `${r.parent_name} used KitePrep`, who: r.email, family: r.id }));
+    add(D.q('SELECT id, kind, to_addr, subject, status, created_at, family_id FROM email_log ORDER BY id DESC LIMIT 80').all(), r => ({ at: r.created_at, type: 'email', icon: r.status === 'sent' ? '✉️' : '⚠️', text: `${r.status === 'sent' ? 'Email sent' : 'Email not sent (' + r.status + ')'}: ${r.subject}`, who: r.to_addr, family: r.family_id, email: r.id }));
+    add(D.q('SELECT i.created_at, i.amount_pence, i.status, i.description, i.family_id, f.parent_name FROM invoices i JOIN families f ON f.id = i.family_id ORDER BY i.created_at DESC LIMIT 40').all(), r => ({ at: r.created_at, type: 'payment', icon: '💷', text: `${r.parent_name}: £${(r.amount_pence / 100).toFixed(2)} ${r.status === 'paid' || r.status === 'Paid' ? 'paid' : r.status} (${r.description || 'plan'})`, family: r.family_id }));
+    add(D.q('SELECT created_at, year FROM leads ORDER BY created_at DESC LIMIT 40').all(), r => ({ at: r.created_at, type: 'lead', icon: '🧭', text: `Free readiness check emailed (Year ${r.year})` }));
+    add(D.q('SELECT source, message, created_at FROM errors ORDER BY id DESC LIMIT 30').all(), r => ({ at: r.created_at, type: 'error', icon: '🐞', text: `${r.source} error: ${String(r.message).slice(0, 120)}` }));
+    add(D.q('SELECT admin_email, action, target, detail, created_at FROM admin_audit ORDER BY id DESC LIMIT 60').all(), r => ({ at: r.created_at, type: 'admin', icon: '🛠️', text: `Admin: ${r.action}${r.target ? ' · ' + r.target : ''}${r.detail ? ' (' + r.detail + ')' : ''}`, who: r.admin_email }));
+    return ev.filter(e => e.at).sort((x, y) => y.at - x.at).slice(0, limit);
+  }
+  const sendTrialEnding = f => { const e = trialEndingEmail({ name: f.parent_name, ends: f.trial_ends, appUrl: appLink('/parent') }); return mail('trial-ending', { to: f.email, ...e, familyId: f.id }); };
   /** Hourly: day-1 summaries at 7pm on day 1, readiness reports when a trial ends, and the admins' 8am summary. */
   async function lifecycleRun(now = Date.now()) {
     const out = { day1: 0, reports: 0, admin: 0 };
@@ -102,6 +136,8 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
         const r = await mail('day1', { to: f.email, subject: daySummarySubject(sum), html: withFooter(renderDaySummaryHTML(sum, { parentName: f.parent_name, appUrl: appLink(`/parent/child/${k.id}/trial`) })), text: `${sum.child.name}: ${sum.questions} questions today. Open KitePrep for the full summary.`, familyId: f.id, childId: k.id });
         if (r.sent) out.day1++;
       }
+      // The day before the trial ends: one reminder (no card is held, so nothing is charged)
+      if (f.email_verified_at && now >= f.trial_ends - DAY && now < f.trial_ends && !mailedAlready('trial-ending', f.id)) { const r = await sendTrialEnding(f); if (r.sent) out.trialEnding = (out.trialEnding || 0) + 1; }
       // Trial over: every child gets a readiness report (built from the trial if the day-3 test wasn't taken)
       if (f.email_verified_at && now >= f.trial_ends) for (const k of kids) {
         const row = D.q('SELECT emailed_at FROM trial_reports WHERE child_id = ?').get(k.id); if (row && row.emailed_at) continue;
@@ -407,6 +443,56 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
       D.q('INSERT INTO skill_reports (id, family_id, child_id, subject, year, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(rid, u.family_id, childId, subject, year, JSON.stringify(data), at);
       return { report: skillJson(D.q('SELECT * FROM skill_reports WHERE id = ?').get(rid)) }; },
     'DELETE /api/skills/reports/:id': (req, res, [rid]) => { const u = need(req); const n = D.q('DELETE FROM skill_reports WHERE id = ? AND family_id = ?').run(rid, u.family_id).changes; if (!n) bad('Report not found', 404); return { ok: true }; },
+    /* ---- admin sign-in (separate from parent accounts) ---- */
+    'GET /api/admin/me': req => { const a = needAdmin(req); return { admin: { email: a.email, lastLogin: a.last_login_at } }; },
+    'POST /api/admin/login': async (req, res) => {
+      const b = await json(req); throttle(req.socket.remoteAddress, 'admin'); const email = String(b.email || '').trim().toLowerCase();
+      const a = D.q('SELECT * FROM admins WHERE email = ?').get(email);
+      if (!a || !a.password_hash || !adminEmails().includes(email) || !(await checkPassword(String(b.password || ''), a.password_hash))) bad('That email and password don\'t match an admin account.', 401);
+      attempts.delete('admin:' + req.socket.remoteAddress); audit(a, 'sign-in');
+      send(res, 200, { admin: { email: a.email } }, { 'Set-Cookie': await startAdminSession(req, a) });
+    },
+    'POST /api/admin/logout': (req, res) => { const m = (req.headers.cookie || '').match(/kp_admin=([A-Za-z0-9_-]+)/); if (m) D.q('DELETE FROM admin_sessions WHERE token_hash = ?').run(sha(m[1])); send(res, 200, { ok: true }, { 'Set-Cookie': adminCookie(req, '', 0) }); },
+    // First time, or a forgotten password: a one-hour link is emailed, only ever to an address in ADMIN_EMAILS. The reply is the same either way.
+    'POST /api/admin/setup': async req => {
+      const b = await json(req); throttle(req.socket.remoteAddress, 'admin-setup'); const email = String(b.email || '').trim().toLowerCase(); const now = Date.now();
+      if (adminEmails().includes(email)) {
+        let a = D.q('SELECT * FROM admins WHERE email = ?').get(email);
+        if (!a) { D.q('INSERT INTO admins (id, email, created_at) VALUES (?, ?, ?)').run(id('a_'), email, now); a = D.q('SELECT * FROM admins WHERE email = ?').get(email); }
+        if (!(a.setup_expires && a.setup_expires - 3600e3 > now - 60e3)) { // at most one link a minute
+          const t = randomBytes(32).toString('base64url'); D.q('UPDATE admins SET setup_hash = ?, setup_expires = ? WHERE id = ?').run(sha(t), now + 3600e3, a.id);
+          await mail('admin-setup', { to: email, ...adminSetupEmail({ url: linkFor(req, '/admin/set/' + t) }) });
+        }
+      }
+      return { ok: true };
+    },
+    'POST /api/admin/set-password': async (req, res) => {
+      const b = await json(req); throttle(req.socket.remoteAddress, 'admin-setup'); const pw = String(b.password || '');
+      if (pw.length < 12) bad('Please use at least 12 characters for the admin password.');
+      const a = D.q('SELECT * FROM admins WHERE setup_hash = ? AND setup_expires > ?').get(sha(String(b.token || '')), Date.now());
+      if (!a || !adminEmails().includes(a.email)) bad('This link has expired or was already used. Ask for a new one on the admin sign-in page.', 400);
+      D.q('UPDATE admins SET password_hash = ?, setup_hash = NULL, setup_expires = NULL WHERE id = ?').run(await hashPassword(pw), a.id);
+      D.q('DELETE FROM admin_sessions WHERE admin_id = ?').run(a.id); audit(a, 'set password');
+      send(res, 200, { admin: { email: a.email } }, { 'Set-Cookie': await startAdminSession(req, a) });
+    },
+    /* ---- admin actions ---- */
+    'POST /api/admin/family/:id/trial-reminder': async (req, res, [fid]) => { const a = needAdmin(req); const f = adminFamily(fid);
+      if (f.plan_status !== 'trial') bad('Only families on the free trial get a trial reminder.'); if (!f.email_verified_at) bad('This family hasn\'t confirmed their email address yet.');
+      const out = await sendTrialEnding(f); audit(a, 'trial reminder', f.email, out.sent ? 'sent' : out.reason); return { ok: true, sent: !!out.sent, reason: out.reason, to: f.email }; },
+    'GET /api/admin/trial-reminders': req => { needAdmin(req); return { due: trialsDue().map(f => ({ id: f.id, name: f.parent_name, email: f.email, trialEnds: f.trial_ends, reminded: mailedAlready('trial-ending', f.id) })) }; },
+    'POST /api/admin/trial-reminders': async req => { const a = needAdmin(req); let sent = 0, skipped = 0;
+      for (const f of trialsDue()) { if (mailedAlready('trial-ending', f.id)) { skipped++; continue; } const r = await sendTrialEnding(f); if (r.sent) sent++; else skipped++; }
+      audit(a, 'trial reminders (all due)', null, `${sent} sent, ${skipped} skipped`); return { ok: true, sent, skipped }; },
+    'POST /api/admin/voices/:who': async (req, res, [who]) => { const a = needAdmin(req); if (!CAST[who]) bad('Unknown tutor', 404);
+      const v = String((await json(req)).voiceId || '').trim(); if (v && !/^[A-Za-z0-9]{10,40}$/.test(v)) bad('That doesn\'t look like an ElevenLabs voice ID (letters and numbers, from the voice\'s page in ElevenLabs).');
+      if (v) D.q('INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by').run('voice.' + who, v, Date.now(), a.email);
+      else D.q('DELETE FROM settings WHERE key = ?').run('voice.' + who);
+      setVoiceOverride(who, v || null); audit(a, v ? 'voice changed' : 'voice reset', who, v || 'back to the server setting'); return voiceLog(); },
+    'POST /api/admin/voice-sample': async (req, res) => { needAdmin(req); const b = await json(req); const who = String(b.who || ''); if (!CAST[who]) bad('Unknown tutor', 404);
+      const out = await speech(who, String(b.text || `Hello, I'm ${CAST[who].name}.`).slice(0, 300), { fetchImpl: voiceFetch });
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': out.audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(out.audio); },
+    'GET /api/admin/email/:id': (req, res, [eid]) => { needAdmin(req); const e = D.q('SELECT e.*, f.parent_name FROM email_log e LEFT JOIN families f ON f.id = e.family_id WHERE e.id = ?').get(Number(eid)); if (!e) bad('Email not found', 404); return { email: e }; },
+    'GET /api/admin/activity': req => { needAdmin(req); return { events: activity() }; },
     'GET /api/admin/overview': req => { needAdmin(req); return adminMetrics(adminInput()); },
     'GET /api/admin/all': req => { needAdmin(req); return adminAll(); },
     'GET /api/admin/health': req => { needAdmin(req); return adminHealth(); },
@@ -427,13 +513,15 @@ export function createApp(D, { publicUrl = process.env.PUBLIC_URL, webhookSecret
         errors: D.q('SELECT source, message, url, created_at FROM errors WHERE user_id = ? ORDER BY id DESC LIMIT 15').all(f.uid) };
     },
     'POST /api/admin/family/:id/reset-link': async (req, res, [fid]) => { needAdmin(req); const f = adminFamily(fid); if (f.is_demo) bad('Not for the demo family.');
-      const t = newToken(f.uid, 'reset', 3600e3); const out = await mail('reset', { to: f.email, ...resetEmail({ name: f.uname, url: linkFor(req, '/reset/' + t) }), familyId: fid }); return { ok: true, sent: !!out.sent, to: f.email }; },
+      const t = newToken(f.uid, 'reset', 3600e3); const out = await mail('reset', { to: f.email, ...resetEmail({ name: f.uname, url: linkFor(req, '/reset/' + t) }), familyId: fid }); audit(adminAuth(req), 'password reset link', f.email); return { ok: true, sent: !!out.sent, to: f.email }; },
     'POST /api/admin/family/:id/verify-link': async (req, res, [fid]) => { needAdmin(req); const f = adminFamily(fid); if (f.email_verified_at) return { ok: true, already: true };
       const out = await sendVerify(req, D.q('SELECT * FROM users WHERE id = ?').get(f.uid)); return { ok: true, sent: !!out.sent, to: f.email }; },
     'POST /api/admin/family/:id/extend-trial': async (req, res, [fid]) => { needAdmin(req); const f = adminFamily(fid); const days = Math.round(Number((await json(req)).days));
       if (!(days >= 1 && days <= 14)) bad('Choose between 1 and 14 days.'); if (!['trial'].includes(f.plan_status)) bad('Only families on the free trial can have it extended.');
-      const ends = Math.max(f.trial_ends || 0, Date.now()) + days * DAY; D.q('UPDATE families SET trial_ends = ?, renews_at = ?, updated_at = ? WHERE id = ?').run(ends, ends, Date.now(), fid); return { ok: true, trialEnds: ends }; },
-    'GET /api/admin/emails': req => { needAdmin(req); return { emails: D.q('SELECT id, kind, to_addr, subject, status, created_at FROM email_log ORDER BY id DESC LIMIT 100').all() }; },
+      const ends = Math.max(f.trial_ends || 0, Date.now()) + days * DAY; D.q('UPDATE families SET trial_ends = ?, renews_at = ?, updated_at = ? WHERE id = ?').run(ends, ends, Date.now(), fid); audit(adminAuth(req), 'trial extended', f.email, `${days} day${days > 1 ? 's' : ''}`); return { ok: true, trialEnds: ends }; },
+    'GET /api/admin/emails': req => { needAdmin(req); const u = new URL(req.url, 'http://x'); const kind = u.searchParams.get('kind') || ''; const q = (u.searchParams.get('q') || '').toLowerCase(); const failed = u.searchParams.get('failed') === '1';
+      const rows = D.q(`SELECT id, kind, to_addr, subject, status, created_at, family_id FROM email_log WHERE (? = '' OR kind = ?) ${failed ? "AND status != 'sent'" : ''} AND (? = '' OR lower(to_addr) LIKE ? OR lower(subject) LIKE ?) ORDER BY id DESC LIMIT 300`).all(kind, kind, q, '%' + q + '%', '%' + q + '%');
+      return { emails: rows, kinds: D.q('SELECT kind, COUNT(*) n FROM email_log GROUP BY kind ORDER BY n DESC').all() }; },
     'POST /api/ai/hint': async req => {
       const u = need(req); aiGuard(u); const b = await json(req);
       if (typeof b.prompt !== 'string' || !b.prompt.trim()) bad('Missing question');

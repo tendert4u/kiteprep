@@ -958,3 +958,15 @@ main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
 .fwb-rs { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 58%, transparent 58%, transparent 70%, var(--muted) 70%, var(--muted) 78%, transparent 78%); }
 @media (max-width: 640px) { .fwb-fab { right: 12px; bottom: 12px; padding: 12px 14px; } .fwb-fab b { display: none; } }
 @media print { .fwb-fab, .fwb { display: none; } }
+
+/* ---------- admin sign-in and tools ---------- */
+.adminauth { max-width: 460px; margin: 40px auto 10px; } .adminauth .stack { display: flex; flex-direction: column; gap: 10px; } .adminauth label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.adminauth-more { margin-top: 18px; } .adminauth-more summary { cursor: pointer; font-weight: 700; color: var(--brand); } .adminauth-note { max-width: 460px; margin: 0 auto; text-align: center; }
+.adminbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0 0; font-size: .9rem; color: var(--muted); }
+.vcast { display: flex; flex-direction: column; gap: 10px; } .vrow { display: grid; grid-template-columns: minmax(160px, 1.3fr) minmax(180px, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.vrow .vid input { width: 100%; font-family: ui-monospace, monospace; } .vrow .vbtns { display: flex; gap: 6px; flex-wrap: wrap; } .vrow .vmeta { grid-column: 1 / -1; }
+@media (max-width: 720px) { .vrow { grid-template-columns: 1fr; } }
+.efilters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0 10px; } .efilters input[type=search] { flex: 1 1 220px; } .efilters .chk { display: flex; gap: 6px; align-items: center; font-size: .9rem; }
+.emailbody { white-space: pre-wrap; word-break: break-word; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-height: 60vh; overflow: auto; font: inherit; font-size: .92rem; }
+.actfeed { list-style: none; margin: 0; padding: 0; } .actfeed li { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); } .actfeed li:first-child { border-top: 0; } .actfeed .ai { font-size: 1.2rem; width: 28px; text-align: center; flex: none; } .actfeed small { display: block; }
+.vrow .vid input, .efilters input[type=search], .efilters select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-size: .92rem; }

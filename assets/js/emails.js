@@ -105,6 +105,16 @@ export function renewalReminderEmail({ name, planName, amount, renews, cycle, ap
   const html = shell('KitePrep · plan reminder', 'Your plan renews soon', `${hello(name)}${p(`Your <b>${esc(planName)}</b> plan renews on <b>${when}</b>, and we'll take <b>£${Number(amount).toFixed(2)}</b> (${cycle === 'yearly' ? 'yearly' : 'monthly'}).`)}${p('Nothing to do if you\'re staying with us. If you want to change or cancel your plan, you can do it in two clicks before then.')}${btn(appUrl, 'Manage my plan')}${p(`<span style="color:${C.muted}">Changed your mind after a charge? You can have a full refund within 14 days of any payment.</span>`)}`);
   return { subject: `Your KitePrep plan renews on ${new Date(renews).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, html: withFooter(html), text: `Your ${planName} plan renews on ${when} (£${Number(amount).toFixed(2)}). Manage or cancel it in KitePrep: ${appUrl}` };
 }
+/** Sent the day before a free trial ends (automatically, or by an admin). No card is held, so nothing is charged. */
+export function trialEndingEmail({ name, ends, appUrl = '' }) {
+  const when = new Date(ends).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  const html = shell('KitePrep · free trial', 'Your free trial ends soon', `${hello(name)}${p(`Your KitePrep free trial ends on <b>${when}</b>.`)}${p('If your child hasn\'t taken the day-3 readiness test yet, there\'s still time: it takes about 25 minutes, and you\'ll get their readiness report straight after.')}${p('To keep learning after the trial, choose a plan in KitePrep. We don\'t hold any card details, so nothing is charged unless you choose a plan, and all your child\'s progress is kept either way.')}${btn(appUrl, 'Open KitePrep')}`);
+  return { subject: `Your KitePrep free trial ends ${new Date(ends).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}`, html: withFooter(html), text: `Your KitePrep free trial ends on ${when}. Choose a plan in KitePrep to keep learning (nothing is charged unless you choose one): ${appUrl}` };
+}
+export function adminSetupEmail({ url }) {
+  const html = shell('KitePrep admin', 'Set your admin password', `${p('Someone asked to set the password for this KitePrep admin account. If it was you, use the button below within an hour.')}${btn(url, 'Set my admin password')}${p('If it wasn\'t you, ignore this email: nothing changes.')}`);
+  return { subject: 'Set your KitePrep admin password', html, text: `Set your KitePrep admin password (link works for 1 hour): ${url}` };
+}
 export function inactiveWarningEmail({ name, appUrl = '' }) {
   const html = shell('KitePrep account', 'We\'ll delete your account in 30 days', `${hello(name)}${p('Nobody has signed in to your KitePrep account for 2 years. To protect your family\'s data, we\'ll delete the account and your children\'s learning records in 30 days.')}${p('Want to keep it? Just sign in before then.')}${btn(appUrl, 'Sign in to keep my account')}`);
   return { subject: 'Your KitePrep account will be deleted in 30 days', html: withFooter(html), text: `Nobody has signed in to your KitePrep account for 2 years. Sign in within 30 days to keep it: ${appUrl}` };
