@@ -47,7 +47,7 @@ function topbar() {
   else right = `<a class="btn sm ghost" href="index.html">About</a>`;
   const view = c ? 'pupil' : location.hash.startsWith('#/tutor') ? 'tutor' : 'parent';
   const viewAs = s && f ? `<label class="viewas"><span>View as</span><select data-viewas aria-label="View as">${[['pupil', 'Pupil'], ['parent', 'Parent'], ['tutor', 'Tutor']].map(([k, l]) => `<option value="${k}"${view === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
-  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : '#/'}">${LOGO}<span>KitePrep</span></a>${viewAs}<div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
+  return `<header class="top"><div class="top-in"><a class="brand" href="${c ? '#/kid' : s ? '#/parent' : 'index.html'}" title="${s ? 'My dashboard' : 'KitePrep home page'}">${LOGO}<span>KitePrep</span></a>${viewAs}<div class="top-r">${right}<button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header>`;
 }
 
 function authPage(mode = 'login') {
