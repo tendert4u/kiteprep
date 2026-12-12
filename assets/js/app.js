@@ -120,7 +120,9 @@ async function route() {
   if (a === 'admin') {
     app.innerHTML = `<header class="top"><div class="top-in"><a class="brand" href="index.html" title="KitePrep home page">${LOGO}<span>KitePrep</span></a><span class="chip c-prog">Admin</span><div class="top-r"><button class="btn sm ghost theme" data-themetoggle aria-label="Switch between light and dark mode" title="Light / dark mode">🌓</button></div></div></header><main class="wrap" id="main"></main>`; bindTop(); const m = $('#main');
     document.title = 'Admin · KitePrep';
-    if (!st.serverMode()) return /(^|\.)kiteprep\.com$/i.test(location.hostname) ? adminNeedsServer(m) : (b === 'library' ? libraryPage(m) : adminPage(m, b || '', c || null));
+    // Without the server there is nothing to sign in to. The example dashboard only shows in a local copy or the Claude preview, never on a public web address.
+    const previewHost = /^(localhost|127\.0\.0\.1|\[::1\])$|(^|\.)claudeusercontent\.com$|(^|\.)claude\.ai$/i.test(location.hostname) || location.protocol === 'file:';
+    if (!st.serverMode()) return previewHost ? (b === 'library' ? libraryPage(m) : adminPage(m, b || '', c || null)) : adminNeedsServer(m);
     if (b === 'set') return adminSetPassword(m, c || '');
     if (!(await adminCheck())) return adminSignIn(m, { onIn: () => route() });
     m.insertAdjacentHTML('beforebegin', `<div class="wrap">${adminBar()}</div>`); document.querySelector('[data-adminout]').onclick = adminSignOut;

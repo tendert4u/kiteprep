@@ -48,7 +48,8 @@ export function adminSetPassword(root, token) {
 }
 /** On the static website (no KitePrep server) there is no admin: say so, and show nothing else. */
 export function adminNeedsServer(root) {
-  root.innerHTML = shell('Admin needs the KitePrep server', `<p>The admin dashboard shows real families, emails and payments, so it only works when KitePrep runs on its server, with your admin address set in <code>ADMIN_EMAILS</code>.</p>
-    <p class="muted">This copy of the website is running without the server, so there is nothing to sign in to here. See <code>docs/DEPLOY.md</code> for how to run the server.</p>`);
+  root.innerHTML = shell('The admin sign-in isn\'t switched on here', `<p>This copy of KitePrep can't reach its server, so there is no sign-in on this address yet. The admin dashboard only opens when the KitePrep server is running and your email is set as <code>ADMIN_EMAILS</code>.</p>
+    <p><b>Check:</b> open <a class="link" href="api/health">${esc(location.host)}/api/health</a>. If the server is running it shows a short line starting <code>{"ok":true</code>. Anything else means the server program isn't running on this address.</p>
+    <p class="muted">On Hostinger: use a <b>Web App</b> (Node.js) site, upload <b>KitePrep-server.zip</b>, start command <code>npm start</code> (entry file <code>server/server.js</code>), Node.js 22 or 24.</p>`);
 }
 export const adminBar = () => `<div class="adminbar"><span>🔒 Signed in as admin${who ? `: <b>${esc(who.email)}</b>` : ''}</span><button class="btn sm ghost" data-adminout>Sign out</button></div>`;
