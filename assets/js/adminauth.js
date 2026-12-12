@@ -17,11 +17,11 @@ const shell = (title, body) => `<section class="card adminauth"><p class="eyebro
 /** Sign in, or ask for a set-password link (first time, or forgotten password). */
 export function adminSignIn(root, { onIn }) {
   root.innerHTML = shell('Admin sign-in', `
-    <form data-in class="stack"><label>Admin email<input name="email" type="email" autocomplete="username" required></label>
+    <form data-in class="adminform"><label>Admin email<input name="email" type="email" autocomplete="username" required></label>
       <label>Admin password<input name="password" type="password" autocomplete="current-password" required></label>
       <button class="btn primary">Sign in</button><p class="bad sm" data-err hidden></p></form>
     <details class="adminauth-more"><summary>First time here, or forgotten the admin password?</summary>
-      <form data-setup class="stack"><p class="muted sm">Enter your admin email. If it's on the admin list, we'll email you a link to set a password. The link works for one hour.</p>
+      <form data-setup class="adminform"><p class="muted sm">Enter your admin email. If it's on the admin list, we'll email you a link to set a password. The link works for one hour.</p>
         <label>Admin email<input name="email" type="email" autocomplete="username" required></label><button class="btn">Email me a link</button><p class="muted sm" data-done hidden></p></form></details>`);
   const f = $('[data-in]', root); const err = $('[data-err]', root);
   f.onsubmit = async e => { e.preventDefault(); err.hidden = true; const b = f.querySelector('button'); b.disabled = true;
@@ -35,7 +35,7 @@ export function adminSignIn(root, { onIn }) {
 }
 /** From the emailed link: choose the admin password (12+ characters). */
 export function adminSetPassword(root, token) {
-  root.innerHTML = shell('Set your admin password', `<form data-set class="stack"><p class="muted">Use at least 12 characters. A short phrase is easy to remember and hard to guess. This password is only for the admin dashboard.</p>
+  root.innerHTML = shell('Set your admin password', `<form data-set class="adminform"><p class="muted">Use at least 12 characters. A short phrase is easy to remember and hard to guess. This password is only for the admin dashboard.</p>
     <label>New admin password<input name="p1" type="password" autocomplete="new-password" minlength="12" required></label>
     <label>Type it again<input name="p2" type="password" autocomplete="new-password" minlength="12" required></label>
     <button class="btn primary">Save and sign in</button><p class="bad sm" data-err hidden></p></form>`);

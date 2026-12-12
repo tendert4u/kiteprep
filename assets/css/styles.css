@@ -960,7 +960,7 @@ main:has(> .sidenav) > .sidenav a span { font-size: 1.25rem; }
 @media print { .fwb-fab, .fwb { display: none; } }
 
 /* ---------- admin sign-in and tools ---------- */
-.adminauth { max-width: 460px; margin: 40px auto 10px; } .adminauth .stack { display: flex; flex-direction: column; gap: 10px; } .adminauth label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.adminauth { max-width: 460px; margin: 40px auto 10px; } .adminauth .adminform { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; } .adminauth .adminform input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 400; } .adminauth label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
 .adminauth-more { margin-top: 18px; } .adminauth-more summary { cursor: pointer; font-weight: 700; color: var(--brand); } .adminauth-note { max-width: 460px; margin: 0 auto; text-align: center; }
 .adminbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0 0; font-size: .9rem; color: var(--muted); }
 .vcast { display: flex; flex-direction: column; gap: 10px; } .vrow { display: grid; grid-template-columns: minmax(160px, 1.3fr) minmax(180px, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
